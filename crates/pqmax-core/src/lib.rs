@@ -48,8 +48,12 @@ impl Profile {
     pub fn from_code(c: u8) -> Result<Self> {
         match c {
             1 => Ok(Profile::Standard),
-            2 => Err(Error::Unsupported("profile Max is implemented in milestone M3; this build reads Standard only".into())),
-            other => Err(Error::Malformed(format!("profile byte {other:#04x} is not defined"))),
+            2 => Err(Error::Unsupported(
+                "profile Max is implemented in milestone M3; this build reads Standard only".into(),
+            )),
+            other => Err(Error::Malformed(format!(
+                "profile byte {other:#04x} is not defined"
+            ))),
         }
     }
     pub fn name(self) -> &'static str {
@@ -115,11 +119,23 @@ impl fmt::Display for Error {
             Error::Malformed(m) => write!(f, "malformed input: {m}"),
             Error::Unsupported(m) => write!(f, "unsupported: {m}"),
             Error::KdfParams(m) => write!(f, "password stanza refused: {m}"),
-            Error::NoKey => write!(f, "key: no recipient stanza opens with the supplied key or passphrase"),
+            Error::NoKey => write!(
+                f,
+                "key: no recipient stanza opens with the supplied key or passphrase"
+            ),
             Error::BadKey(m) => write!(f, "key rejected: {m}"),
-            Error::HeaderAuth => write!(f, "header: authentication failed (header modified or wrong file key)"),
-            Error::Chunk(n) => write!(f, "chunk {n}: authentication failed (file modified, reordered, truncated or extended)"),
-            Error::FileTag => write!(f, "file tag: authentication failed (chunks modified, dropped or reordered)"),
+            Error::HeaderAuth => write!(
+                f,
+                "header: authentication failed (header modified or wrong file key)"
+            ),
+            Error::Chunk(n) => write!(
+                f,
+                "chunk {n}: authentication failed (file modified, reordered, truncated or extended)"
+            ),
+            Error::FileTag => write!(
+                f,
+                "file tag: authentication failed (chunks modified, dropped or reordered)"
+            ),
             Error::Metadata(m) => write!(f, "metadata: {m}"),
             Error::Signature(m) => write!(f, "signature: {m}"),
             Error::Truncated => write!(f, "file is truncated"),

@@ -1,8 +1,8 @@
-# pqmax decision record (M1)
+# pqmax decision record (M1, M2)
 
 M1 sets the libraries, their versions and their FIPS status, and records the known-answer gate. Evidence lives in `evidence/m1/`; vector provenance is in `tests/vectors/MANIFEST.md`; fetched sources are in the workspace's `research-inbox/cryptography/`. Director decisions cited by date are from the M1 thread, 2026-12-14.
 
-FIPS wording used throughout (Director): **"AWS-LC FIPS-branch 4.3.0 in FIPS mode; not a CMVP-validated configuration on this PC."** pqmax never claims "FIPS validated".
+Claim wording used throughout (owner, M2 plan): **"AWS-LC FIPS-branch 4.3.0 in FIPS mode; not a CMVP-validated configuration on this PC; ML-DSA-87 is not an approved service."** pqmax never writes "FIPS validated" or "CNSA 2.0 compliant" without that qualifier: AWS-LC FIPS-branch 4.3.0 in FIPS mode; not a CMVP-validated configuration on this PC; ML-DSA-87 is not an approved service.
 
 ## Algorithms
 
@@ -94,15 +94,94 @@ Tested operational environments, Security Policy Table 3, word for word (identic
 - **Serpent-256-CTR:** build it as described under "CTR mode".
 - **CNSA ordering (R12):** in every concatenated KDF input, the approved secret (ML-KEM) comes first.
 
+## M2 decisions (Standard profile)
+
+M2 evidence: `evidence/m2/`. Format: `FORMAT.md`.
+
+**Shipped crates and dependencies.** `pqmax-core` (library) and `pqmax-cli` (binary `pqmax`), both `#![forbid(unsafe_code)]`. Normal dependencies, all named in SPEC §4:
+
+- `aws-lc-rs` =1.20.0 with `fips` and `alloc` (no `unstable`);
+- `zeroize` =1.9.2;
+- `subtle` =2.6.1;
+- `clap` =4.6.10 (std, derive, help, usage, error-context, wrap_help);
+- `rpassword` =7.5.5.
+
+There is no serde, no network crate and no `aws-lc-sys` in the shipped tree (`evidence/m2/summary.md`, cargo tree). liboqs is not linked into the M2 binary, so OI-7 does not apply to it.
+
+**Certified-module check (OI-2), done once, 2026-12-13.** The certified module (AWS-LC FIPS 3.1.0, CMVP #5298/#5314) is not adopted, and AWS-LC FIPS-branch 4.3.0 is kept.
+
+- aws-lc-fips-sys **0.13.11** is the crates.io release that bundles AWS-LC FIPS **3.1.0** (`AWSLC_VERSION_NUMBER_STRING "3.1.0"`; crate SHA-256 `df6ea8e07e2df15b9f09f2ac5ee2977369b06d116f0c4eb5fa4ad443b73c7f53`). Neighbouring releases: 0.13.10 bundles 3.0.0, 0.13.12 bundles 3.2.0, 0.13.17 bundles 3.6.0, and 0.14.5 (shipped) bundles 4.3.0.
+- With aws-lc-rs 1.15.4 and `fips`, it **builds on this PC** in 72 s (measured, separate scratch target `E:/tools/certmod-target`). `try_fips_mode` reports FIPS mode on, and an ML-KEM-1024 keygen/encapsulate/decapsulate round trip succeeds.
+- **ML-DSA-87 is not exposed.** The 3.1.0 module has no ML-DSA in its FIPS boundary (`include/openssl/nid.h` has no `NID_MLDSA87`). aws-lc-rs 1.15.4 compiles its ML-DSA module only under `#[cfg(all(feature = "unstable", not(feature = "fips")))]` (`src/lib.rs`).
+- pqmax Standard needs ML-DSA-87 for signatures (SPEC §3), and the M1 ML-DSA-87 vectors cannot run against this build. The adoption rule ("every M1 vector passes again") therefore fails, and the M1 vectors were not re-run against it.
+- The certified module would not remove the claim qualifier anyway: Windows is not a tested environment on either certificate.
+
+**PBKDF2 ceiling 2^26 = 67,108,864 iterations.**
+
+- The parser refuses a stored count outside [600,000, 2^26] before any derivation, with an error that names the stanza and the field (exit 5). The encoder refuses the same.
+- Calibration measured 2,049,000 iterations for 1 s + 10 % on this PC, so the ceiling is about 33× that count.
+- Worst single tamper case measured: 24.54 s, at a flipped stored count of 34,154,432, with 4 threads busy. A stanza at the ceiling is estimated at about 39 s.
+- Open for the Director: a hostile file can carry 64 password stanzas (FORMAT.md §10, choice 7).
+
+**Signer key on decrypt (`--signer <pub>`).** This is an addition to SPEC §7, because the signature block holds only the signer's fingerprint (SPEC §6.6). A signed file without `--signer` is refused (exit 8), and so is `--signer` on an unsigned file. Both signatures must verify.
+
+**Safe output.**
+
+- The temporary file `.pqmax-tmp-<16 hex>` is opened with `FILE_FLAG_DELETE_ON_CLOSE` (std `OpenOptionsExt`, no `unsafe`, no new crate).
+- Commit sets the mtime, flushes, then calls `hard_link` (which never replaces a file), and closes the handle.
+- Ctrl+C, a kill, or any error leaves nothing. This is tested with a real CTRL_C_EVENT and with TerminateProcess during a 1 GiB decrypt.
+- Power loss can still leave the temporary file (FORMAT.md §8).
+- The HIDDEN attribute is not used, because the final hard link would inherit it.
+
+**FIPS module DLL.** On Windows, aws-lc-fips-sys 0.14.5 builds the module as `aws_lc_fips_0_14_5_crypto.dll`, and `pqmax.exe` needs it next to it or on PATH. `scripts/package.ps1` copies the exe and the exact DLL it links (found from Cargo's build-script output) into one folder, writes SHA-256 sums, and starts the packaged exe with a minimal PATH. It never overwrites.
+
+**Clean-clone build.**
+
+- `scripts/bootstrap.ps1 [-VendorPath <dir>]` vendors liboqs-rust 7f4f8a7 with liboqs 2966c35 and applies PR #52 (patch SHA-256 checked before and after).
+- It checks the tools and sets CARGO_HOME, CARGO_TARGET_DIR, LIBCLANG_PATH, the NASM PATH, `PROCESSOR_ARCHITECTURE=AMD64` and the job caps.
+- It writes `.cargo/config.toml`, including `[patch]` and `[env]`.
+- It is idempotent, and it refuses rather than deletes or overwrites.
+- `pqmax-core/build.rs` refuses a build where `PROCESSOR_ARCHITECTURE` is not AMD64.
+- `pqmax-kat/build.rs` also refuses a missing `[patch]` (oqs resolved from git) and a `plat_local.h` that is not the PR #52 post-image (SHA-256). It uses `sha2` =0.11.3, already pinned, as a build-dependency.
+
+**Wycheproof (allowed source, M2).**
+
+- One pinned commit: C2SP/wycheproof `c0cfeee0654850a5f407628a00381e6e685227cd`.
+- 22 files, each matching its git blob hash (`tests/vectors/MANIFEST.md`; `research-inbox/cryptography/wycheproof/source.md`).
+- **PBKDF2-HMAC-SHA-384 and -SHA-512: 58/58 each, 0 failures. This closes the M1 gap with official vectors.**
+- All reachable sets pass with 0 failures. Unreachable sets are listed with reasons (`evidence/m2/summary.md`).
+
+**ML-DSA-87 two-way cross-check.** aws-lc-rs ↔ liboqs (oqs feature `ml_dsa`, test crate only), empty context:
+
+- 100 key/message pairs each way, including empty, 1 MiB and 65,537-byte messages;
+- 0 failures;
+- a bit-flipped signature and a modified message were rejected in every pair.
+
+This is a cross-check, not a KAT.
+
+**Passphrase generation waits for a decision.** `eff-wordlist` 1.0.3 (crates.io) is AGPL-3.0 and depends on `rand` 0.8, so it is not adopted. Fetching the list from eff.org needs the Director's approval. Until then, `pqmax passphrase` reports "unsupported" (exit 4), and new passphrases must have at least 20 characters.
+
+### Inherited rules: where each is tested
+
+| Rule | Test (M2 unless stated) |
+|---|---|
+| ML-KEM key validation on use | `standard_roundtrip.rs::rule_malformed_mlkem_key_rejected`; Wycheproof MLKEMEncapsTest key check 269/269 and MLKEMDecapsValidationTest 9/9 |
+| ML-DSA empty context | `standard_roundtrip.rs::rule_mldsa_empty_context_signatures`; ML-DSA-87 cross-check (liboqs `verify_with_ctx_str` with an empty context) |
+| CNSA ordering (ML-KEM secret first) | `standard_roundtrip.rs::rule_cnsa_secret_first` |
+| PBKDF2 floor and ceiling before derivation | `standard_roundtrip.rs::rule_pbkdf2_floor_and_ceiling`; `standard_tamper.rs::stored_iterations_below_floor_and_above_ceiling` |
+| Unknown fields refused | `standard_roundtrip.rs::rule_unknown_metadata_and_trailing_refused` |
+| SLH-DSA length gate | Max only (M3); M1 construction check 4/4 (`evidence/m1/kat-summary.md`) |
+| Serpent-256-CTR construction | Max only (M3); M1 construction check 5/5 |
+
 ## Open items
 
 | ID | Item | Status |
 |---|---|---|
 | OI-1 | aws-lc-rs FIPS build fallback | Not needed: the `fips` build succeeds on Windows MSVC (`evidence/m1/build-awslc-fips.log`). It needs NASM, libclang, `PROCESSOR_ARCHITECTURE=AMD64` and a short target path (`reports/installs.md`). |
-| OI-2 | FIPS claim | AWS-LC FIPS-branch 4.3.0 in FIPS mode; not a CMVP-validated configuration on this PC (OS and version mismatch with #5298/#5314; ML-DSA not an approved service there). For the owner brief. |
+| OI-2 | FIPS claim | AWS-LC FIPS-branch 4.3.0 in FIPS mode; not a CMVP-validated configuration on this PC; ML-DSA-87 is not an approved service. (OS and version mismatch with #5298/#5314.) **M2 certified-module check:** AWS-LC FIPS 3.1.0 (aws-lc-fips-sys 0.13.11) builds on this PC with ML-KEM-1024, but it does not expose ML-DSA-87, so it is not adopted and 4.3.0 is kept (see M2 decisions). For the owner brief. |
 | OI-3 | liboqs source | liboqs-rust 7f4f8a7 is unreleased (git dependency). Correction: liboqs 2966c35 is **0.16.0 final + 11 commits** (`CMakeLists.txt` `OQS_VERSION_PRE_RELEASE ""`; GitHub compare 0.16.0…2966c35: ahead 11, behind 0), not 0.16.0-rc1. The crate's `+liboqs-0.16.0-rc1` version string is stale. #2587 is missing (see the length gate). |
 | OI-4 | Classic McEliece future | liboqs 0.17.0 turns it off by default; 0.18.0 plans to remove it. Future liboqs releases may stop shipping it. For the owner brief. |
 | OI-5 | HQC CVE-2025-52473 and CVE-2025-48946 | **CVE-2025-48946** (GHSA-3rxw-4v8q-9gq5, an HQC design flaw): liboqs 0.13.0 "Disabled HQC by default until a new security flaw is fixed" (PR #2122). 0.16.0 replaced HQC with the official 2025-08-22 implementation (PR #2407) and enabled it by default again, but no release note or advisory in the filed sources says CVE-2025-48946 is fixed. Status: not confirmed fixed. **CVE-2025-52473**: not confirmed fixed. The 0.14.0 mitigation ("Disabled compiler optimizations for HQC", commit 4215362) is not in 2966c35. 0.16.0 replaced the code with the official 2025-08-22 implementation, which compiles at normal optimisation. The CVE is scoped to "Clang 17-20 for optimizations above -O0" (GHSA-qq3m-rq9v-jfgm); our HQC build uses MSVC cl 19.52, outside that scope. No upstream statement confirms the new code is free of the issue. **Gate (owner, M2 plan):** before HQC-256 ships in Max (M3), confirm both CVEs are fixed in the pinned implementation; if either is not, stop and escalate to the Director as a blocker. HQC is not used by Standard, so M2 is not blocked. |
 | OI-6 | Patched vendored liboqs | `patches/liboqs-slhdsa-pr52.diff` = slhdsa-c PR #52 "Fix endianness detection when `__BYTE_ORDER__` is undefined (MSVC)", merge commit c950277256135e43338f1da4764b442cefe47adc, merged 2026-10-24. Fixes liboqs issue #2516 (open). Diff SHA-256 `7d4221217d0f166bddfee6068cfb9d44653628c413c98ac79c5f68015cf86e5a` (byte-identical to `https://github.com/pq-code-package/slhdsa-c/pull/52.diff`). Patched file `src/sig/slh_dsa/slh_dsa_c/plat_local.h`: before SHA-256 `ecf0489257d61907bc61a5138d528339d22674b197455727ad993a43ffeceaf4` (git blob f1bf1e3 = the PR's pre-image), after SHA-256 `affe337c8e750a208081ba14d518e63a4ba5c595b5c73d781c0a1261c0eefa8a` (blob d911eec = the PR's post-image). Applied by `scripts/vendor-liboqs-rust.sh` to `E:/tools/liboqs-rust-pr52` (a short path; liboqs paths exceed MAX_PATH under the workspace) and used through `[patch]`. Build check `evidence/m1/slhdsa-msvc-branch-check.txt`: on MSVC, `__BYTE_ORDER__` and `SLH_SYS_LITTLE_ENDIAN` are both undefined. PR #52 alone does not define `SLH_SYS_LITTLE_ENDIAN` (liboqs 0.17.0 gets that from a later slhdsa-c change to `slh_sys.h`, outside PR #52), so MSVC compiles PR #52's portable branch: `rev8_be32` reads bytes in memory order and is correct on any endianness. Unpatched, `rev8_be32(x)` is the identity macro. No big-endian or identity branch remains in the patched file. Drop the patch when liboqs ≥ 0.17.0 is adopted. |
-| OI-7 | Mixed C runtimes | liboqs forces `/MT` on MSVC (`.CMake/compiler_opts.cmake:229`) while Rust and AWS-LC use `/MD`; the linker warns LNK4098. The KATs are unaffected. M2 should check that no memory allocated by one runtime is freed by the other (the safe oqs API copies into Rust-owned buffers), or align the runtimes. |
+| OI-7 | Mixed C runtimes | liboqs forces `/MT` on MSVC (`.CMake/compiler_opts.cmake:229`) while Rust and AWS-LC use `/MD`; the linker warns LNK4098. The KATs are unaffected. M2 should check that no memory allocated by one runtime is freed by the other (the safe oqs API copies into Rust-owned buffers), or align the runtimes. **M2:** the shipped Standard binary does not link liboqs, so OI-7 affects only pqmax-kat. It carries over to M3, when Max links liboqs. |
 | — | PBKDF2-HMAC-SHA-384/512 official vectors | Missing (no NIST/IETF set; Wycheproof not an allowed origin). Cross-check only. Acceptance §7 is short until the owner decides (Director will raise at M1 close). |

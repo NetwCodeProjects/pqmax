@@ -43,8 +43,16 @@ pub const LABEL_SIG_BLOCK: &[u8] = b"pqmax v1 standard signature-block";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Stanza {
-    PublicKey { ct: Vec<u8>, eph_pub: Vec<u8>, wrapped: Vec<u8> },
-    Password { salt: [u8; 32], iterations: u32, wrapped: Vec<u8> },
+    PublicKey {
+        ct: Vec<u8>,
+        eph_pub: Vec<u8>,
+        wrapped: Vec<u8>,
+    },
+    Password {
+        salt: [u8; 32],
+        iterations: u32,
+        wrapped: Vec<u8>,
+    },
 }
 
 impl Stanza {
@@ -63,13 +71,21 @@ impl Stanza {
     fn encode(&self, out: &mut Vec<u8>) {
         out.push(self.type_code());
         match self {
-            Stanza::PublicKey { ct, eph_pub, wrapped } => {
+            Stanza::PublicKey {
+                ct,
+                eph_pub,
+                wrapped,
+            } => {
                 out.extend((PUBKEY_STANZA_LEN as u32).to_be_bytes());
                 out.extend(ct);
                 out.extend(eph_pub);
                 out.extend(wrapped);
             }
-            Stanza::Password { salt, iterations, wrapped } => {
+            Stanza::Password {
+                salt,
+                iterations,
+                wrapped,
+            } => {
                 out.extend((PASSWORD_STANZA_LEN as u32).to_be_bytes());
                 out.extend(salt);
                 out.extend(iterations.to_be_bytes());
@@ -111,7 +127,13 @@ impl Header {
 }
 
 /// Serialises every header field before the MAC.
-pub fn encode_header_body(profile: Profile, flags: u8, file_salt: &[u8; 32], payload_salt: &[u8; 32], stanzas: &[Stanza]) -> Vec<u8> {
+pub fn encode_header_body(
+    profile: Profile,
+    flags: u8,
+    file_salt: &[u8; 32],
+    payload_salt: &[u8; 32],
+    stanzas: &[Stanza],
+) -> Vec<u8> {
     let mut out = Vec::with_capacity(100 + stanzas.len() * (5 + PUBKEY_STANZA_LEN));
     out.extend(MAGIC);
     out.extend(FORMAT_VERSION.to_be_bytes());
@@ -138,7 +160,11 @@ impl<R: Read> Taker<'_, R> {
         let start = self.raw.len();
         self.raw.resize(start + n, 0);
         self.inner.read_exact(&mut self.raw[start..]).map_err(|e| {
-            if e.kind() == std::io::ErrorKind::UnexpectedEof { Error::Truncated } else { Error::Io("reading header".into(), e) }
+            if e.kind() == std::io::ErrorKind::UnexpectedEof {
+                Error::Truncated
+            } else {
+                Error::Io("reading header".into(), e)
+            }
         })?;
         Ok(&self.raw[start..])
     }
@@ -164,28 +190,40 @@ impl<R: Read> Taker<'_, R> {
 /// stanza count, each stanza type and exact length, password iteration bounds.
 /// No key derivation happens here.
 pub fn parse_header<R: Read>(input: &mut R) -> Result<Header> {
-    let mut t = Taker { inner: input, raw: Vec::with_capacity(4096) };
+    let mut t = Taker {
+        inner: input,
+        raw: Vec::with_capacity(4096),
+    };
     if t.take(MAGIC.len())? != MAGIC {
         return Err(Error::Malformed("magic: not a pqmax file".into()));
     }
     let version = t.u16()?;
     if version != FORMAT_VERSION {
-        return Err(Error::Unsupported(format!("format version {version}; this build reads version {FORMAT_VERSION}")));
+        return Err(Error::Unsupported(format!(
+            "format version {version}; this build reads version {FORMAT_VERSION}"
+        )));
     }
     let profile = Profile::from_code(t.u8()?)?;
     let flags = t.u8()?;
     if flags & !KNOWN_FLAGS != 0 {
-        return Err(Error::Malformed(format!("flags: undefined bits set ({flags:#04x})")));
+        return Err(Error::Malformed(format!(
+            "flags: undefined bits set ({flags:#04x})"
+        )));
     }
     let file_salt = t.arr32()?;
     let payload_salt = t.arr32()?;
     let chunk = t.u32()?;
     if chunk as usize != crate::CHUNK_SIZE {
-        return Err(Error::Malformed(format!("chunk size {chunk}; version 1 requires {}", crate::CHUNK_SIZE)));
+        return Err(Error::Malformed(format!(
+            "chunk size {chunk}; version 1 requires {}",
+            crate::CHUNK_SIZE
+        )));
     }
     let count = t.u16()?;
     if count == 0 || count > MAX_STANZAS {
-        return Err(Error::Malformed(format!("stanza count {count}; allowed 1..={MAX_STANZAS}")));
+        return Err(Error::Malformed(format!(
+            "stanza count {count}; allowed 1..={MAX_STANZAS}"
+        )));
     }
     let mut stanzas = Vec::with_capacity(count as usize);
     for i in 0..count {
@@ -194,11 +232,21 @@ pub fn parse_header<R: Read>(input: &mut R) -> Result<Header> {
         let expect = match ty {
             STANZA_PUBKEY_STANDARD => PUBKEY_STANZA_LEN,
             STANZA_PASSWORD_STANDARD => PASSWORD_STANZA_LEN,
-            0x11 | 0x12 => return Err(Error::Unsupported(format!("stanza {i}: Max stanza type {ty:#04x} (milestone M3)"))),
-            _ => return Err(Error::Malformed(format!("stanza {i}: unknown type {ty:#04x}"))),
+            0x11 | 0x12 => {
+                return Err(Error::Unsupported(format!(
+                    "stanza {i}: Max stanza type {ty:#04x} (milestone M3)"
+                )));
+            }
+            _ => {
+                return Err(Error::Malformed(format!(
+                    "stanza {i}: unknown type {ty:#04x}"
+                )));
+            }
         };
         if len != expect {
-            return Err(Error::Malformed(format!("stanza {i}: length {len}, type {ty:#04x} requires {expect}")));
+            return Err(Error::Malformed(format!(
+                "stanza {i}: length {len}, type {ty:#04x} requires {expect}"
+            )));
         }
         let body = t.take(len)?.to_vec();
         stanzas.push(match ty {
@@ -215,26 +263,48 @@ pub fn parse_header<R: Read>(input: &mut R) -> Result<Header> {
                     Error::KdfParams(m) => Error::KdfParams(format!("stanza {i}: {m}")),
                     other => other,
                 })?;
-                Stanza::Password { salt, iterations, wrapped: body[36..].to_vec() }
+                Stanza::Password {
+                    salt,
+                    iterations,
+                    wrapped: body[36..].to_vec(),
+                }
             }
         });
     }
-    if flags & FLAG_SECRET_KEY != 0 && stanzas.iter().any(|s| !matches!(s, Stanza::Password { .. })) {
-        return Err(Error::Malformed("secret-key file: only password stanzas are allowed".into()));
+    if flags & FLAG_SECRET_KEY != 0
+        && stanzas
+            .iter()
+            .any(|s| !matches!(s, Stanza::Password { .. }))
+    {
+        return Err(Error::Malformed(
+            "secret-key file: only password stanzas are allowed".into(),
+        ));
     }
     let mut mac = [0u8; HEADER_MAC_LEN];
     mac.copy_from_slice(t.take(HEADER_MAC_LEN)?);
-    Ok(Header { profile, flags, file_salt, payload_salt, stanzas, mac, raw: t.raw })
+    Ok(Header {
+        profile,
+        flags,
+        file_salt,
+        payload_salt,
+        stanzas,
+        mac,
+        raw: t.raw,
+    })
 }
 
 /// Iteration count must lie in [floor, ceiling] (FORMAT.md §3.3). Checked by the
 /// parser before any PBKDF2 call and by the encoder before writing.
 pub fn check_iterations(iterations: u32) -> Result<()> {
     if iterations < PBKDF2_MIN_ITERATIONS {
-        return Err(Error::KdfParams(format!("iterations {iterations} below the floor {PBKDF2_MIN_ITERATIONS}")));
+        return Err(Error::KdfParams(format!(
+            "iterations {iterations} below the floor {PBKDF2_MIN_ITERATIONS}"
+        )));
     }
     if iterations > PBKDF2_MAX_ITERATIONS {
-        return Err(Error::KdfParams(format!("iterations {iterations} above the ceiling {PBKDF2_MAX_ITERATIONS}")));
+        return Err(Error::KdfParams(format!(
+            "iterations {iterations} above the ceiling {PBKDF2_MAX_ITERATIONS}"
+        )));
     }
     Ok(())
 }
@@ -286,7 +356,11 @@ pub fn kem_kek(file_salt: &[u8; 32], ikm: &[u8], info: &[u8]) -> Result<Zeroizin
 
 /// PK = PBKDF2-HMAC-SHA-384(passphrase, salt, iterations, 32 bytes). Refuses
 /// counts outside the bounds before running.
-pub fn password_key(passphrase: &[u8], salt: &[u8; 32], iterations: u32) -> Result<Zeroizing<[u8; 32]>> {
+pub fn password_key(
+    passphrase: &[u8],
+    salt: &[u8; 32],
+    iterations: u32,
+) -> Result<Zeroizing<[u8; 32]>> {
     check_iterations(iterations)?;
     let mut pk = Zeroizing::new([0u8; 32]);
     let n = std::num::NonZeroU32::new(iterations).ok_or(Error::Crypto("iterations"))?;
@@ -295,7 +369,11 @@ pub fn password_key(passphrase: &[u8], salt: &[u8; 32], iterations: u32) -> Resu
 }
 
 /// PBKDF2 without the bounds check: only for measuring speed in calibration.
-pub(crate) fn password_key_unchecked(passphrase: &[u8], salt: &[u8; 32], iterations: u32) -> Zeroizing<[u8; 32]> {
+pub(crate) fn password_key_unchecked(
+    passphrase: &[u8],
+    salt: &[u8; 32],
+    iterations: u32,
+) -> Zeroizing<[u8; 32]> {
     let mut pk = Zeroizing::new([0u8; 32]);
     if let Some(n) = std::num::NonZeroU32::new(iterations) {
         pbkdf2::derive(pbkdf2::PBKDF2_HMAC_SHA384, n, salt, passphrase, &mut pk[..]);
@@ -306,17 +384,29 @@ pub(crate) fn password_key_unchecked(passphrase: &[u8], salt: &[u8; 32], iterati
 /// AES-256-GCM(key, nonce = 0, aad = empty) over the 64-byte file key. Each
 /// wrapping key is used exactly once (fresh KEM secret or fresh salt).
 pub fn wrap_file_key(key: &[u8; 32], fk: &[u8; FILE_KEY_LEN]) -> Result<Vec<u8>> {
-    let k = aead::LessSafeKey::new(aead::UnboundKey::new(&aead::AES_256_GCM, key).map_err(|_| Error::Crypto("wrap key"))?);
+    let k = aead::LessSafeKey::new(
+        aead::UnboundKey::new(&aead::AES_256_GCM, key).map_err(|_| Error::Crypto("wrap key"))?,
+    );
     let mut buf = fk.to_vec();
-    k.seal_in_place_append_tag(aead::Nonce::assume_unique_for_key([0u8; 12]), aead::Aad::empty(), &mut buf)
-        .map_err(|_| Error::Crypto("AES-256-GCM wrap"))?;
+    k.seal_in_place_append_tag(
+        aead::Nonce::assume_unique_for_key([0u8; 12]),
+        aead::Aad::empty(),
+        &mut buf,
+    )
+    .map_err(|_| Error::Crypto("AES-256-GCM wrap"))?;
     Ok(buf)
 }
 
 pub fn unwrap_file_key(key: &[u8; 32], wrapped: &[u8]) -> Option<Zeroizing<[u8; FILE_KEY_LEN]>> {
     let k = aead::LessSafeKey::new(aead::UnboundKey::new(&aead::AES_256_GCM, key).ok()?);
     let mut buf = Zeroizing::new(wrapped.to_vec());
-    let pt = k.open_in_place(aead::Nonce::assume_unique_for_key([0u8; 12]), aead::Aad::empty(), &mut buf).ok()?;
+    let pt = k
+        .open_in_place(
+            aead::Nonce::assume_unique_for_key([0u8; 12]),
+            aead::Aad::empty(),
+            &mut buf,
+        )
+        .ok()?;
     if pt.len() != FILE_KEY_LEN {
         return None;
     }
@@ -326,42 +416,98 @@ pub fn unwrap_file_key(key: &[u8; 32], wrapped: &[u8]) -> Option<Zeroizing<[u8; 
 }
 
 /// Builds a public-key stanza for one recipient (SPEC §6.2).
-pub fn seal_pubkey_stanza(fk: &[u8; FILE_KEY_LEN], file_salt: &[u8; 32], to: &PublicBundle) -> Result<Stanza> {
-    let ek = kem::EncapsulationKey::new(&kem::ML_KEM_1024, &to.mlkem_ek).map_err(|_| Error::BadKey("ML-KEM-1024 encapsulation key length".into()))?;
+pub fn seal_pubkey_stanza(
+    fk: &[u8; FILE_KEY_LEN],
+    file_salt: &[u8; 32],
+    to: &PublicBundle,
+) -> Result<Stanza> {
+    let ek = kem::EncapsulationKey::new(&kem::ML_KEM_1024, &to.mlkem_ek)
+        .map_err(|_| Error::BadKey("ML-KEM-1024 encapsulation key length".into()))?;
     // FIPS 203 §7.2 input checks run inside encapsulate (aws-lc-rs `new` checks length only).
-    let (ct, ss_mlkem) = ek.encapsulate().map_err(|_| Error::BadKey("ML-KEM-1024 encapsulation key failed validation".into()))?;
-    let eph = agreement::PrivateKey::generate(&agreement::ECDH_P384).map_err(|_| Error::Crypto("ECDH key generation"))?;
-    let eph_pub = eph.compute_public_key().map_err(|_| Error::Crypto("ECDH public key"))?.as_ref().to_vec();
-    let ss_ecdh = agreement::agree(&eph, agreement::UnparsedPublicKey::new(&agreement::ECDH_P384, &to.ecdh_pub), Error::BadKey("ECDH P-384 public key failed validation".into()), |z| Ok(Zeroizing::new(z.to_vec())))?;
+    let (ct, ss_mlkem) = ek
+        .encapsulate()
+        .map_err(|_| Error::BadKey("ML-KEM-1024 encapsulation key failed validation".into()))?;
+    let eph = agreement::PrivateKey::generate(&agreement::ECDH_P384)
+        .map_err(|_| Error::Crypto("ECDH key generation"))?;
+    let eph_pub = eph
+        .compute_public_key()
+        .map_err(|_| Error::Crypto("ECDH public key"))?
+        .as_ref()
+        .to_vec();
+    let ss_ecdh = agreement::agree(
+        &eph,
+        agreement::UnparsedPublicKey::new(&agreement::ECDH_P384, &to.ecdh_pub),
+        Error::BadKey("ECDH P-384 public key failed validation".into()),
+        |z| Ok(Zeroizing::new(z.to_vec())),
+    )?;
     let ikm = kem_ikm(ss_mlkem.as_ref(), &ss_ecdh);
     let info = kem_info(ct.as_ref(), &eph_pub, &to.fingerprint());
     let kek = kem_kek(file_salt, &ikm, &info)?;
-    Ok(Stanza::PublicKey { ct: ct.as_ref().to_vec(), eph_pub, wrapped: wrap_file_key(&kek, fk)? })
+    Ok(Stanza::PublicKey {
+        ct: ct.as_ref().to_vec(),
+        eph_pub,
+        wrapped: wrap_file_key(&kek, fk)?,
+    })
 }
 
 /// Tries to open a public-key stanza with `me`. `None` means "not for this key".
-pub fn open_pubkey_stanza(stanza: &Stanza, file_salt: &[u8; 32], me: &SecretBundle) -> Option<Zeroizing<[u8; FILE_KEY_LEN]>> {
-    let Stanza::PublicKey { ct, eph_pub, wrapped } = stanza else { return None };
+pub fn open_pubkey_stanza(
+    stanza: &Stanza,
+    file_salt: &[u8; 32],
+    me: &SecretBundle,
+) -> Option<Zeroizing<[u8; FILE_KEY_LEN]>> {
+    let Stanza::PublicKey {
+        ct,
+        eph_pub,
+        wrapped,
+    } = stanza
+    else {
+        return None;
+    };
     let dk = kem::DecapsulationKey::new(&kem::ML_KEM_1024, &me.mlkem_dk).ok()?;
     let ss_mlkem = dk.decapsulate(kem::Ciphertext::from(&ct[..])).ok()?;
     let d = agreement::PrivateKey::from_private_key(&agreement::ECDH_P384, &me.ecdh_d).ok()?;
-    let ss_ecdh = agreement::agree(&d, agreement::UnparsedPublicKey::new(&agreement::ECDH_P384, eph_pub), (), |z| Ok(Zeroizing::new(z.to_vec()))).ok()?;
+    let ss_ecdh = agreement::agree(
+        &d,
+        agreement::UnparsedPublicKey::new(&agreement::ECDH_P384, eph_pub),
+        (),
+        |z| Ok(Zeroizing::new(z.to_vec())),
+    )
+    .ok()?;
     let ikm = kem_ikm(ss_mlkem.as_ref(), &ss_ecdh);
     let info = kem_info(ct, eph_pub, &me.public.fingerprint());
     let kek = kem_kek(file_salt, &ikm, &info).ok()?;
     unwrap_file_key(&kek, wrapped)
 }
 
-pub fn seal_password_stanza(fk: &[u8; FILE_KEY_LEN], passphrase: &[u8], iterations: u32) -> Result<Stanza> {
+pub fn seal_password_stanza(
+    fk: &[u8; FILE_KEY_LEN],
+    passphrase: &[u8],
+    iterations: u32,
+) -> Result<Stanza> {
     check_iterations(iterations)?;
     let mut salt = [0u8; 32];
     crate::random_fill(&mut salt)?;
     let pk = password_key(passphrase, &salt, iterations)?;
-    Ok(Stanza::Password { salt, iterations, wrapped: wrap_file_key(&pk, fk)? })
+    Ok(Stanza::Password {
+        salt,
+        iterations,
+        wrapped: wrap_file_key(&pk, fk)?,
+    })
 }
 
-pub fn open_password_stanza(stanza: &Stanza, passphrase: &[u8]) -> Result<Option<Zeroizing<[u8; FILE_KEY_LEN]>>> {
-    let Stanza::Password { salt, iterations, wrapped } = stanza else { return Ok(None) };
+pub fn open_password_stanza(
+    stanza: &Stanza,
+    passphrase: &[u8],
+) -> Result<Option<Zeroizing<[u8; FILE_KEY_LEN]>>> {
+    let Stanza::Password {
+        salt,
+        iterations,
+        wrapped,
+    } = stanza
+    else {
+        return Ok(None);
+    };
     let pk = password_key(passphrase, salt, *iterations)?;
     Ok(unwrap_file_key(&pk, wrapped))
 }
@@ -396,7 +542,10 @@ impl FileKeys {
 
 /// Opens the file key from any stanza the identity can open, then verifies the
 /// header MAC under it. Tries every stanza; fails only after all fail.
-pub fn recover_file_key(header: &Header, identity: &crate::payload::Identity<'_>) -> Result<(Zeroizing<[u8; FILE_KEY_LEN]>, FileKeys)> {
+pub fn recover_file_key(
+    header: &Header,
+    identity: &crate::payload::Identity<'_>,
+) -> Result<(Zeroizing<[u8; FILE_KEY_LEN]>, FileKeys)> {
     for s in &header.stanzas {
         let fk = match identity {
             crate::payload::Identity::Secret(me) => open_pubkey_stanza(s, &header.file_salt, me),
@@ -404,7 +553,8 @@ pub fn recover_file_key(header: &Header, identity: &crate::payload::Identity<'_>
         };
         if let Some(fk) = fk {
             let keys = FileKeys::derive(&fk, &header.payload_salt)?;
-            hmac::verify(&keys.header_mac_key(), header.mac_input(), &header.mac).map_err(|_| Error::HeaderAuth)?;
+            hmac::verify(&keys.header_mac_key(), header.mac_input(), &header.mac)
+                .map_err(|_| Error::HeaderAuth)?;
             return Ok((fk, keys));
         }
     }

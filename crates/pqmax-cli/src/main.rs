@@ -85,7 +85,12 @@ enum Cmd {
     /// Decrypt a file. Restores the original name unless -o names a file.
     Decrypt {
         /// Your secret key (.key).
-        #[arg(short = 'i', long = "identity", value_name = "KEY", conflicts_with = "password")]
+        #[arg(
+            short = 'i',
+            long = "identity",
+            value_name = "KEY",
+            conflicts_with = "password"
+        )]
         identity: Option<PathBuf>,
         /// Decrypt with a passphrase.
         #[arg(long)]
@@ -123,7 +128,11 @@ impl Ui {
         println!("{label:<11} {value}");
     }
     fn error(&self, op: &str, e: &Error) {
-        let (red, reset) = if self.color { ("\x1b[31m", "\x1b[0m") } else { ("", "") };
+        let (red, reset) = if self.color {
+            ("\x1b[31m", "\x1b[0m")
+        } else {
+            ("", "")
+        };
         let mut err = std::io::stderr().lock();
         let _ = writeln!(err, "{red}pqmax: {op} failed{reset}");
         let _ = writeln!(err, "  cause   {e}");
@@ -134,12 +143,18 @@ impl Ui {
 fn remedy(e: &Error) -> &'static str {
     match e {
         Error::Io(..) => "check the path and permissions",
-        Error::Malformed(_) | Error::Truncated => "the input is not a valid pqmax file or key, or it is damaged; nothing was written",
+        Error::Malformed(_) | Error::Truncated => {
+            "the input is not a valid pqmax file or key, or it is damaged; nothing was written"
+        }
         Error::Unsupported(_) => "use a build that supports this feature; nothing was written",
-        Error::KdfParams(_) => "the password stanza asks for work outside the allowed range; the file may have been tampered with",
+        Error::KdfParams(_) => {
+            "the password stanza asks for work outside the allowed range; the file may have been tampered with"
+        }
         Error::NoKey => "use the secret key or passphrase the file was encrypted to",
         Error::BadKey(_) => "obtain a valid public key from the recipient",
-        Error::HeaderAuth | Error::Chunk(_) | Error::FileTag | Error::Metadata(_) => "the file was modified or damaged; no output was written",
+        Error::HeaderAuth | Error::Chunk(_) | Error::FileTag | Error::Metadata(_) => {
+            "the file was modified or damaged; no output was written"
+        }
         Error::Signature(_) => "check the --signer key; the output was not written",
         Error::OutputExists(_) => "choose another output path or remove the existing file",
         Error::Passphrase(_) => "enter a passphrase of at least 20 characters",
@@ -149,28 +164,80 @@ fn remedy(e: &Error) -> &'static str {
 
 fn main() -> ExitCode {
     let mut cmd = Cli::command();
-    if let Some(w) = std::env::var("COLUMNS").ok().and_then(|c| c.parse::<usize>().ok()) {
+    if let Some(w) = std::env::var("COLUMNS")
+        .ok()
+        .and_then(|c| c.parse::<usize>().ok())
+    {
         cmd = cmd.term_width(w);
     }
-    let cli = match cmd.try_get_matches().and_then(|m| Cli::from_arg_matches(&m)) {
+    let cli = match cmd
+        .try_get_matches()
+        .and_then(|m| Cli::from_arg_matches(&m))
+    {
         Ok(c) => c,
         Err(e) => {
             let _ = e.print();
             return ExitCode::from(if e.use_stderr() { 2 } else { 0 });
         }
     };
-    let color = !cli.no_color && std::env::var_os("NO_COLOR").is_none() && std::io::stderr().is_terminal();
+    let color =
+        !cli.no_color && std::env::var_os("NO_COLOR").is_none() && std::io::stderr().is_terminal();
     let ui = Ui { color };
     let (op, result) = match cli.cmd {
-        Cmd::Keygen { profile, sign, out, passphrase_file } => ("keygen", keygen(&ui, profile, sign, &out, passphrase_file.as_deref())),
-        Cmd::Passphrase { words } => ("passphrase", passphrase(words)),
-        Cmd::Encrypt { recipients, password, keyfile, yubikey, sign, input, output, passphrase_file, sign_passphrase_file } => (
-            "encrypt",
-            encrypt(&ui, &recipients, password, keyfile.as_deref(), yubikey, sign.as_deref(), &input, &output, passphrase_file.as_deref(), sign_passphrase_file.as_deref()),
+        Cmd::Keygen {
+            profile,
+            sign,
+            out,
+            passphrase_file,
+        } => (
+            "keygen",
+            keygen(&ui, profile, sign, &out, passphrase_file.as_deref()),
         ),
-        Cmd::Decrypt { identity, password, input, output, signer, passphrase_file } => {
-            ("decrypt", decrypt(&ui, identity.as_deref(), password, &input, output.as_deref(), signer.as_deref(), passphrase_file.as_deref()))
-        }
+        Cmd::Passphrase { words } => ("passphrase", passphrase(words)),
+        Cmd::Encrypt {
+            recipients,
+            password,
+            keyfile,
+            yubikey,
+            sign,
+            input,
+            output,
+            passphrase_file,
+            sign_passphrase_file,
+        } => (
+            "encrypt",
+            encrypt(
+                &ui,
+                &recipients,
+                password,
+                keyfile.as_deref(),
+                yubikey,
+                sign.as_deref(),
+                &input,
+                &output,
+                passphrase_file.as_deref(),
+                sign_passphrase_file.as_deref(),
+            ),
+        ),
+        Cmd::Decrypt {
+            identity,
+            password,
+            input,
+            output,
+            signer,
+            passphrase_file,
+        } => (
+            "decrypt",
+            decrypt(
+                &ui,
+                identity.as_deref(),
+                password,
+                &input,
+                output.as_deref(),
+                signer.as_deref(),
+                passphrase_file.as_deref(),
+            ),
+        ),
         Cmd::Inspect { file, json } => ("inspect", inspect(&ui, &file, json)),
         Cmd::Fingerprint { public_key } => ("fingerprint", fingerprint(&ui, &public_key)),
     };
@@ -186,15 +253,31 @@ fn main() -> ExitCode {
 type Res = Result<(), Error>;
 
 /// Reads a passphrase from a file (one trailing newline removed) or the console.
-fn read_passphrase(file: Option<&Path>, prompt: &str, confirm: bool) -> Result<Zeroizing<String>, Error> {
+fn read_passphrase(
+    file: Option<&Path>,
+    prompt: &str,
+    confirm: bool,
+) -> Result<Zeroizing<String>, Error> {
     if let Some(p) = file {
-        let raw = Zeroizing::new(fs::read_to_string(p).map_err(|e| Error::Io(format!("reading passphrase file {}", p.display()), e))?);
-        let t = raw.strip_suffix("\r\n").or_else(|| raw.strip_suffix('\n')).unwrap_or(&raw);
+        let raw = Zeroizing::new(
+            fs::read_to_string(p)
+                .map_err(|e| Error::Io(format!("reading passphrase file {}", p.display()), e))?,
+        );
+        let t = raw
+            .strip_suffix("\r\n")
+            .or_else(|| raw.strip_suffix('\n'))
+            .unwrap_or(&raw);
         return Ok(Zeroizing::new(t.to_string()));
     }
-    let a = Zeroizing::new(rpassword::prompt_password(prompt).map_err(|e| Error::Io("reading passphrase from the console".into(), e))?);
+    let a = Zeroizing::new(
+        rpassword::prompt_password(prompt)
+            .map_err(|e| Error::Io("reading passphrase from the console".into(), e))?,
+    );
     if confirm {
-        let b = Zeroizing::new(rpassword::prompt_password("Repeat passphrase: ").map_err(|e| Error::Io("reading passphrase from the console".into(), e))?);
+        let b = Zeroizing::new(
+            rpassword::prompt_password("Repeat passphrase: ")
+                .map_err(|e| Error::Io("reading passphrase from the console".into(), e))?,
+        );
         if *a != *b {
             return Err(Error::Passphrase("the two entries differ".into()));
         }
@@ -205,25 +288,31 @@ fn read_passphrase(file: Option<&Path>, prompt: &str, confirm: bool) -> Result<Z
 fn new_passphrase(file: Option<&Path>) -> Result<Zeroizing<String>, Error> {
     let p = read_passphrase(file, "New passphrase: ", true)?;
     if p.chars().count() < MIN_PASSPHRASE_CHARS {
-        return Err(Error::Passphrase(format!("at least {MIN_PASSPHRASE_CHARS} characters are required (Standard profile)")));
+        return Err(Error::Passphrase(format!(
+            "at least {MIN_PASSPHRASE_CHARS} characters are required (Standard profile)"
+        )));
     }
     Ok(p)
 }
 
-fn calibrated(ui: &Ui) -> Result<u32, Error> {
-    let (n, probe) = payload::calibrate_iterations(Duration::from_secs(1))?;
-    let _ = ui;
-    let _ = probe;
+/// PBKDF2 iteration count for a new password stanza: measured here to take at
+/// least 1 s (+10 %), clamped to [600,000, 2^26] (FORMAT.md §3.3).
+fn calibrated() -> Result<u32, Error> {
+    let (n, _probe_time) = payload::calibrate_iterations(Duration::from_secs(1))?;
     Ok(n)
 }
 
 fn max_only(what: &str) -> Error {
-    Error::Unsupported(format!("{what} is a Max-profile factor (milestone M3); Standard files do not use it"))
+    Error::Unsupported(format!(
+        "{what} is a Max-profile factor (milestone M3); Standard files do not use it"
+    ))
 }
 
 fn keygen(ui: &Ui, profile: ProfileArg, sign: bool, out: &Path, pf: Option<&Path>) -> Res {
     if matches!(profile, ProfileArg::Max) {
-        return Err(Error::Unsupported("--profile max is implemented in milestone M3".into()));
+        return Err(Error::Unsupported(
+            "--profile max is implemented in milestone M3".into(),
+        ));
     }
     let pub_path = with_ext(out, "pub");
     let key_path = with_ext(out, "key");
@@ -233,15 +322,34 @@ fn keygen(ui: &Ui, profile: ProfileArg, sign: bool, out: &Path, pf: Option<&Path
         }
     }
     let pass = new_passphrase(pf)?;
-    let iterations = calibrated(ui)?;
+    let iterations = calibrated()?;
     let sb = SecretBundle::generate(Profile::Standard, sign)?;
     payload::write_secret_key_file(&key_path, &sb, pass.as_bytes(), iterations)?;
-    let mut f = fs::OpenOptions::new().write(true).create_new(true).open(&pub_path).map_err(|e| Error::Io(format!("creating {}", pub_path.display()), e))?;
-    f.write_all(&sb.public.to_bytes()).map_err(|e| Error::Io(format!("writing {}", pub_path.display()), e))?;
+    let mut f = fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&pub_path)
+        .map_err(|e| Error::Io(format!("creating {}", pub_path.display()), e))?;
+    f.write_all(&sb.public.to_bytes())
+        .map_err(|e| Error::Io(format!("writing {}", pub_path.display()), e))?;
     let fp = sb.public.fingerprint();
     ui.line("public", pub_path.display());
-    ui.line("secret", format!("{} (PBKDF2-HMAC-SHA-384, {} iterations)", key_path.display(), group(iterations as u64)));
-    ui.line("profile", if sign { "standard, signing" } else { "standard" });
+    ui.line(
+        "secret",
+        format!(
+            "{} (PBKDF2-HMAC-SHA-384, {} iterations)",
+            key_path.display(),
+            group(iterations as u64)
+        ),
+    );
+    ui.line(
+        "profile",
+        if sign {
+            "standard, signing"
+        } else {
+            "standard"
+        },
+    );
     ui.line("fingerprint", fingerprint_hex(&fp));
     ui.line("short", fingerprint_short(&fp));
     Ok(())
@@ -261,7 +369,18 @@ fn passphrase(_words: Option<u32>) -> Res {
 }
 
 #[allow(clippy::too_many_arguments)]
-fn encrypt(ui: &Ui, recipients: &[PathBuf], password: bool, keyfile: Option<&Path>, yubikey: bool, sign: Option<&Path>, input: &Path, output: &Path, pf: Option<&Path>, spf: Option<&Path>) -> Res {
+fn encrypt(
+    ui: &Ui,
+    recipients: &[PathBuf],
+    password: bool,
+    keyfile: Option<&Path>,
+    yubikey: bool,
+    sign: Option<&Path>,
+    input: &Path,
+    output: &Path,
+    pf: Option<&Path>,
+    spf: Option<&Path>,
+) -> Res {
     if keyfile.is_some() {
         return Err(max_only("--keyfile"));
     }
@@ -269,9 +388,14 @@ fn encrypt(ui: &Ui, recipients: &[PathBuf], password: bool, keyfile: Option<&Pat
         return Err(max_only("--yubikey"));
     }
     if recipients.is_empty() && !password {
-        return Err(Error::Malformed("no recipients: give -r <pub> and/or --password".into()));
+        return Err(Error::Malformed(
+            "no recipients: give -r <pub> and/or --password".into(),
+        ));
     }
-    let pubs = recipients.iter().map(|p| payload::read_public_key_file(p)).collect::<Result<Vec<_>, _>>()?;
+    let pubs = recipients
+        .iter()
+        .map(|p| payload::read_public_key_file(p))
+        .collect::<Result<Vec<_>, _>>()?;
     let signer = match sign {
         Some(k) => {
             let pass = read_passphrase(spf, &format!("Passphrase for {}: ", k.display()), false)?;
@@ -279,32 +403,64 @@ fn encrypt(ui: &Ui, recipients: &[PathBuf], password: bool, keyfile: Option<&Pat
         }
         None => None,
     };
-    let pass = if password { Some(new_passphrase(pf)?) } else { None };
-    let iterations = if password { calibrated(ui)? } else { 0 };
+    let pass = if password {
+        Some(new_passphrase(pf)?)
+    } else {
+        None
+    };
+    let iterations = if password { calibrated()? } else { 0 };
     let mut specs: Vec<RecipientSpec<'_>> = pubs.iter().map(RecipientSpec::Public).collect();
     if let Some(p) = &pass {
-        specs.push(RecipientSpec::Passphrase { passphrase: p.as_bytes(), iterations });
+        specs.push(RecipientSpec::Passphrase {
+            passphrase: p.as_bytes(),
+            iterations,
+        });
     }
-    let req = EncryptRequest { recipients: specs, signer: signer.as_ref(), secret_key_file: false };
+    let req = EncryptRequest {
+        recipients: specs,
+        signer: signer.as_ref(),
+        secret_key_file: false,
+    };
     payload::encrypt_file(input, output, &req)?;
-    ui.line("encrypted", format!("{} -> {}", input.display(), output.display()));
+    ui.line(
+        "encrypted",
+        format!("{} -> {}", input.display(), output.display()),
+    );
     ui.line("profile", "standard");
     let mut who = Vec::new();
     if !pubs.is_empty() {
-        who.push(format!("{} public key{}", pubs.len(), if pubs.len() == 1 { "" } else { "s" }));
+        who.push(format!(
+            "{} public key{}",
+            pubs.len(),
+            if pubs.len() == 1 { "" } else { "s" }
+        ));
     }
     if password {
-        who.push(format!("1 passphrase (PBKDF2-HMAC-SHA-384, {} iterations)", group(iterations as u64)));
+        who.push(format!(
+            "1 passphrase (PBKDF2-HMAC-SHA-384, {} iterations)",
+            group(iterations as u64)
+        ));
     }
     ui.line("recipients", who.join(", "));
-    ui.line("signed", match &signer {
-        Some(s) => format!("yes, {}", fingerprint_short(&s.public.fingerprint())),
-        None => "no".into(),
-    });
+    ui.line(
+        "signed",
+        match &signer {
+            Some(s) => format!("yes, {}", fingerprint_short(&s.public.fingerprint())),
+            None => "no".into(),
+        },
+    );
     Ok(())
 }
 
-fn decrypt(ui: &Ui, identity: Option<&Path>, password: bool, input: &Path, output: Option<&Path>, signer: Option<&Path>, pf: Option<&Path>) -> Res {
+fn decrypt(
+    ui: &Ui,
+    identity: Option<&Path>,
+    password: bool,
+    input: &Path,
+    output: Option<&Path>,
+    signer: Option<&Path>,
+    pf: Option<&Path>,
+) -> Res {
     let signer = signer.map(payload::read_public_key_file).transpose()?;
     let dest = match output {
         None => Destination::Dir(PathBuf::from(".")),
@@ -319,14 +475,32 @@ fn decrypt(ui: &Ui, identity: Option<&Path>, password: bool, input: &Path, outpu
         }
         (None, true) => {
             let pass = read_passphrase(pf, "Passphrase: ", false)?;
-            payload::decrypt_file(input, &dest, &Identity::Passphrase(pass.as_bytes()), signer.as_ref())?
+            payload::decrypt_file(
+                input,
+                &dest,
+                &Identity::Passphrase(pass.as_bytes()),
+                signer.as_ref(),
+            )?
         }
-        _ => return Err(Error::Malformed("give exactly one of -i <key> or --password".into())),
+        _ => {
+            return Err(Error::Malformed(
+                "give exactly one of -i <key> or --password".into(),
+            ));
+        }
     };
-    ui.line("decrypted", format!("{} -> {}", input.display(), path.display()));
+    ui.line(
+        "decrypted",
+        format!("{} -> {}", input.display(), path.display()),
+    );
     ui.line("size", format!("{} bytes", group(d.meta.size)));
     if let Some(fp) = d.signer_fingerprint {
-        ui.line("signature", format!("verified (ML-DSA-87 + ECDSA P-384), {}", fingerprint_short(&fp)));
+        ui.line(
+            "signature",
+            format!(
+                "verified (ML-DSA-87 + ECDSA P-384), {}",
+                fingerprint_short(&fp)
+            ),
+        );
     }
     Ok(())
 }
@@ -336,7 +510,11 @@ fn inspect(ui: &Ui, file: &Path, json: bool) -> Res {
     let h = &i.header;
     let stanzas: Vec<&str> = h.stanzas.iter().map(|s| s.type_name()).collect();
     if json {
-        let list = stanzas.iter().map(|s| format!("\"{s}\"")).collect::<Vec<_>>().join(", ");
+        let list = stanzas
+            .iter()
+            .map(|s| format!("\"{s}\""))
+            .collect::<Vec<_>>()
+            .join(", ");
         println!(
             "{{\"format_version\": 1, \"profile\": \"{}\", \"signed\": {}, \"secret_key_file\": {}, \"stanzas\": [{list}], \"chunk_size\": {}, \"chunks\": {}, \"stream_bytes\": {}, \"file_bytes\": {}}}",
             h.profile.name(),
@@ -351,14 +529,37 @@ fn inspect(ui: &Ui, file: &Path, json: bool) -> Res {
     }
     ui.line("format", "pqmax version 1");
     ui.line("profile", h.profile.name());
-    ui.line("algorithms", "ML-KEM-1024 + ECDH P-384, HKDF-SHA-384, AES-256-GCM, HMAC-SHA-384");
-    ui.line("signed", if h.signed() { "yes (ML-DSA-87 + ECDSA P-384; signer hidden until decryption)" } else { "no" });
+    ui.line(
+        "algorithms",
+        "ML-KEM-1024 + ECDH P-384, HKDF-SHA-384, AES-256-GCM, HMAC-SHA-384",
+    );
+    ui.line(
+        "signed",
+        if h.signed() {
+            "yes (ML-DSA-87 + ECDSA P-384; signer hidden until decryption)"
+        } else {
+            "no"
+        },
+    );
     if h.is_secret_key() {
         ui.line("kind", "secret-key file");
     }
-    ui.line("stanzas", format!("{}: {}", stanzas.len(), stanzas.join("; ")));
-    ui.line("chunks", format!("{} x {} bytes", i.chunks, group(pqmax_core::CHUNK_SIZE as u64)));
-    ui.line("stream", format!("{} bytes (metadata + contents)", group(i.stream_len)));
+    ui.line(
+        "stanzas",
+        format!("{}: {}", stanzas.len(), stanzas.join("; ")),
+    );
+    ui.line(
+        "chunks",
+        format!(
+            "{} x {} bytes",
+            i.chunks,
+            group(pqmax_core::CHUNK_SIZE as u64)
+        ),
+    );
+    ui.line(
+        "stream",
+        format!("{} bytes (metadata + contents)", group(i.stream_len)),
+    );
     ui.line("file", format!("{} bytes", group(i.total_len)));
     Ok(())
 }
@@ -368,7 +569,14 @@ fn fingerprint(ui: &Ui, p: &Path) -> Res {
     let fp = b.fingerprint();
     ui.line("fingerprint", fingerprint_hex(&fp));
     ui.line("short", fingerprint_short(&fp));
-    ui.line("profile", if b.signing.is_some() { "standard, signing" } else { "standard" });
+    ui.line(
+        "profile",
+        if b.signing.is_some() {
+            "standard, signing"
+        } else {
+            "standard"
+        },
+    );
     Ok(())
 }
 

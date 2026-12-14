@@ -46,7 +46,11 @@ impl PublicBundle {
         out.extend(PUB_MAGIC);
         out.extend(BUNDLE_VERSION.to_be_bytes());
         out.push(self.profile.code());
-        out.push(if self.signing.is_some() { BUNDLE_FLAG_SIGNING } else { 0 });
+        out.push(if self.signing.is_some() {
+            BUNDLE_FLAG_SIGNING
+        } else {
+            0
+        });
         out.extend(&self.mlkem_ek);
         out.extend(&self.ecdh_pub);
         if let Some(s) = &self.signing {
@@ -58,7 +62,9 @@ impl PublicBundle {
 
     pub fn from_bytes(b: &[u8]) -> Result<Self> {
         if b.len() < PUB_PREFIX_LEN || b[..8] != PUB_MAGIC {
-            return Err(Error::Malformed("public key: magic (not a pqmax public key)".into()));
+            return Err(Error::Malformed(
+                "public key: magic (not a pqmax public key)".into(),
+            ));
         }
         let version = u16::from_be_bytes([b[8], b[9]]);
         if version != BUNDLE_VERSION {
@@ -70,9 +76,16 @@ impl PublicBundle {
             return Err(Error::Malformed(format!("public key flags {flags:#04x}")));
         }
         let signing = flags & BUNDLE_FLAG_SIGNING != 0;
-        let want = if signing { PUB_LEN_STANDARD_SIGNING } else { PUB_LEN_STANDARD };
+        let want = if signing {
+            PUB_LEN_STANDARD_SIGNING
+        } else {
+            PUB_LEN_STANDARD
+        };
         if b.len() != want {
-            return Err(Error::Malformed(format!("public key length {} (expected {want})", b.len())));
+            return Err(Error::Malformed(format!(
+                "public key length {} (expected {want})",
+                b.len()
+            )));
         }
         let mut at = PUB_PREFIX_LEN;
         let mut take = |n: usize| {
@@ -82,13 +95,26 @@ impl PublicBundle {
         };
         let mlkem_ek = take(MLKEM1024_EK_LEN);
         let ecdh_pub = take(P384_PUB_LEN);
-        let signing = signing.then(|| SigningPublic { mldsa_pk: take(MLDSA87_PK_LEN), ecdsa_pub: take(P384_PUB_LEN) });
-        for (name, p) in [("ECDH P-384", &ecdh_pub)].into_iter().chain(signing.iter().map(|s| ("ECDSA P-384", &s.ecdsa_pub))) {
+        let signing = signing.then(|| SigningPublic {
+            mldsa_pk: take(MLDSA87_PK_LEN),
+            ecdsa_pub: take(P384_PUB_LEN),
+        });
+        for (name, p) in [("ECDH P-384", &ecdh_pub)]
+            .into_iter()
+            .chain(signing.iter().map(|s| ("ECDSA P-384", &s.ecdsa_pub)))
+        {
             if p[0] != 0x04 {
-                return Err(Error::Malformed(format!("public key: {name} point is not uncompressed")));
+                return Err(Error::Malformed(format!(
+                    "public key: {name} point is not uncompressed"
+                )));
             }
         }
-        Ok(PublicBundle { profile, mlkem_ek, ecdh_pub, signing })
+        Ok(PublicBundle {
+            profile,
+            mlkem_ek,
+            ecdh_pub,
+            signing,
+        })
     }
 
     /// SHA3-512 of the canonical bundle (SPEC §5).
@@ -107,7 +133,11 @@ pub fn fingerprint_hex(fp: &[u8; 64]) -> String {
 /// The first 32 hex characters in groups of 4, separated by spaces.
 pub fn fingerprint_short(fp: &[u8; 64]) -> String {
     let h = crate::hex(&fp[..16]);
-    h.as_bytes().chunks(4).map(|c| std::str::from_utf8(c).unwrap_or("")).collect::<Vec<_>>().join(" ")
+    h.as_bytes()
+        .chunks(4)
+        .map(|c| std::str::from_utf8(c).unwrap_or(""))
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 pub struct SigningSecret {
@@ -126,30 +156,72 @@ impl SecretBundle {
     /// Generates a Standard key pair with the AWS-LC generator.
     pub fn generate(profile: Profile, signing: bool) -> Result<Self> {
         if profile != Profile::Standard {
-            return Err(Error::Unsupported("Max key pairs are implemented in milestone M3".into()));
+            return Err(Error::Unsupported(
+                "Max key pairs are implemented in milestone M3".into(),
+            ));
         }
         crate::require_fips()?;
-        let dk = kem::DecapsulationKey::generate(&kem::ML_KEM_1024).map_err(|_| Error::Crypto("ML-KEM-1024 keygen"))?;
-        let mlkem_ek = dk.encapsulation_key().and_then(|e| e.key_bytes()).map_err(|_| Error::Crypto("ML-KEM-1024 ek"))?.as_ref().to_vec();
-        let mlkem_dk = Zeroizing::new(dk.key_bytes().map_err(|_| Error::Crypto("ML-KEM-1024 dk"))?.as_ref().to_vec());
-        let ecdh = agreement::PrivateKey::generate(&agreement::ECDH_P384).map_err(|_| Error::Crypto("ECDH keygen"))?;
-        let ecdh_pub = ecdh.compute_public_key().map_err(|_| Error::Crypto("ECDH public"))?.as_ref().to_vec();
-        let ecdh_d = Zeroizing::new(AsBigEndian::<aws_lc_rs::encoding::EcPrivateKeyBin>::as_be_bytes(&ecdh).map_err(|_| Error::Crypto("ECDH export"))?.as_ref().to_vec());
+        let dk = kem::DecapsulationKey::generate(&kem::ML_KEM_1024)
+            .map_err(|_| Error::Crypto("ML-KEM-1024 keygen"))?;
+        let mlkem_ek = dk
+            .encapsulation_key()
+            .and_then(|e| e.key_bytes())
+            .map_err(|_| Error::Crypto("ML-KEM-1024 ek"))?
+            .as_ref()
+            .to_vec();
+        let mlkem_dk = Zeroizing::new(
+            dk.key_bytes()
+                .map_err(|_| Error::Crypto("ML-KEM-1024 dk"))?
+                .as_ref()
+                .to_vec(),
+        );
+        let ecdh = agreement::PrivateKey::generate(&agreement::ECDH_P384)
+            .map_err(|_| Error::Crypto("ECDH keygen"))?;
+        let ecdh_pub = ecdh
+            .compute_public_key()
+            .map_err(|_| Error::Crypto("ECDH public"))?
+            .as_ref()
+            .to_vec();
+        let ecdh_d = Zeroizing::new(
+            AsBigEndian::<aws_lc_rs::encoding::EcPrivateKeyBin>::as_be_bytes(&ecdh)
+                .map_err(|_| Error::Crypto("ECDH export"))?
+                .as_ref()
+                .to_vec(),
+        );
         let (signing_pub, signing_sec) = if signing {
             let mut seed = Zeroizing::new(vec![0u8; MLDSA87_SEED_LEN]);
             crate::random_fill(&mut seed)?;
-            let ml = signature::PqdsaKeyPair::from_seed(&signature::ML_DSA_87_SIGNING, &seed).map_err(|_| Error::Crypto("ML-DSA-87 keygen"))?;
-            let ec = signature::EcdsaKeyPair::generate(&signature::ECDSA_P384_SHA384_FIXED_SIGNING).map_err(|_| Error::Crypto("ECDSA keygen"))?;
-            let ecdsa_d = Zeroizing::new(ec.private_key().as_be_bytes().map_err(|_| Error::Crypto("ECDSA export"))?.as_ref().to_vec());
+            let ml = signature::PqdsaKeyPair::from_seed(&signature::ML_DSA_87_SIGNING, &seed)
+                .map_err(|_| Error::Crypto("ML-DSA-87 keygen"))?;
+            let ec = signature::EcdsaKeyPair::generate(&signature::ECDSA_P384_SHA384_FIXED_SIGNING)
+                .map_err(|_| Error::Crypto("ECDSA keygen"))?;
+            let ecdsa_d = Zeroizing::new(
+                ec.private_key()
+                    .as_be_bytes()
+                    .map_err(|_| Error::Crypto("ECDSA export"))?
+                    .as_ref()
+                    .to_vec(),
+            );
             (
-                Some(SigningPublic { mldsa_pk: ml.public_key().as_ref().to_vec(), ecdsa_pub: ec.public_key().as_ref().to_vec() }),
-                Some(SigningSecret { mldsa_seed: seed, ecdsa_d }),
+                Some(SigningPublic {
+                    mldsa_pk: ml.public_key().as_ref().to_vec(),
+                    ecdsa_pub: ec.public_key().as_ref().to_vec(),
+                }),
+                Some(SigningSecret {
+                    mldsa_seed: seed,
+                    ecdsa_d,
+                }),
             )
         } else {
             (None, None)
         };
         Ok(SecretBundle {
-            public: PublicBundle { profile, mlkem_ek, ecdh_pub, signing: signing_pub },
+            public: PublicBundle {
+                profile,
+                mlkem_ek,
+                ecdh_pub,
+                signing: signing_pub,
+            },
             mlkem_dk,
             ecdh_d,
             signing: signing_sec,
@@ -160,7 +232,9 @@ impl SecretBundle {
     /// ECDH scalar ‖ [ML-DSA seed ‖ ECDSA scalar]
     pub fn to_bytes(&self) -> Zeroizing<Vec<u8>> {
         let public = self.public.to_bytes();
-        let mut out = Zeroizing::new(Vec::with_capacity(14 + public.len() + MLKEM1024_DK_LEN + 128));
+        let mut out = Zeroizing::new(Vec::with_capacity(
+            14 + public.len() + MLKEM1024_DK_LEN + 128,
+        ));
         out.extend(SEC_MAGIC);
         out.extend(BUNDLE_VERSION.to_be_bytes());
         out.extend((public.len() as u32).to_be_bytes());
@@ -193,29 +267,47 @@ impl SecretBundle {
         }
         let public = PublicBundle::from_bytes(&b[14..14 + plen])?;
         let rest = &b[14 + plen..];
-        let want = MLKEM1024_DK_LEN + P384_SCALAR_LEN + if public.signing.is_some() { MLDSA87_SEED_LEN + P384_SCALAR_LEN } else { 0 };
+        let want = MLKEM1024_DK_LEN
+            + P384_SCALAR_LEN
+            + if public.signing.is_some() {
+                MLDSA87_SEED_LEN + P384_SCALAR_LEN
+            } else {
+                0
+            };
         if rest.len() != want {
             return Err(bad("length"));
         }
         let mlkem_dk = Zeroizing::new(rest[..MLKEM1024_DK_LEN].to_vec());
-        let ecdh_d = Zeroizing::new(rest[MLKEM1024_DK_LEN..MLKEM1024_DK_LEN + P384_SCALAR_LEN].to_vec());
+        let ecdh_d =
+            Zeroizing::new(rest[MLKEM1024_DK_LEN..MLKEM1024_DK_LEN + P384_SCALAR_LEN].to_vec());
         let signing = public.signing.as_ref().map(|_| {
             let s = &rest[MLKEM1024_DK_LEN + P384_SCALAR_LEN..];
-            SigningSecret { mldsa_seed: Zeroizing::new(s[..MLDSA87_SEED_LEN].to_vec()), ecdsa_d: Zeroizing::new(s[MLDSA87_SEED_LEN..].to_vec()) }
+            SigningSecret {
+                mldsa_seed: Zeroizing::new(s[..MLDSA87_SEED_LEN].to_vec()),
+                ecdsa_d: Zeroizing::new(s[MLDSA87_SEED_LEN..].to_vec()),
+            }
         });
-        let sb = SecretBundle { public, mlkem_dk, ecdh_d, signing };
+        let sb = SecretBundle {
+            public,
+            mlkem_dk,
+            ecdh_d,
+            signing,
+        };
         sb.check_consistency()?;
         Ok(sb)
     }
 
     fn check_consistency(&self) -> Result<()> {
-        let bad = |m: &str| Error::Malformed(format!("secret key does not match its public key: {m}"));
+        let bad =
+            |m: &str| Error::Malformed(format!("secret key does not match its public key: {m}"));
         // FIPS 203: dk = dk_pke (1536) ‖ ek (1568) ‖ H(ek) ‖ z
         if self.mlkem_dk[1536..1536 + MLKEM1024_EK_LEN] != self.public.mlkem_ek[..] {
             return Err(bad("ML-KEM-1024"));
         }
-        let ecdh = agreement::PrivateKey::from_private_key(&agreement::ECDH_P384, &self.ecdh_d).map_err(|_| bad("ECDH scalar"))?;
-        if ecdh.compute_public_key().map_err(|_| bad("ECDH"))?.as_ref() != &self.public.ecdh_pub[..] {
+        let ecdh = agreement::PrivateKey::from_private_key(&agreement::ECDH_P384, &self.ecdh_d)
+            .map_err(|_| bad("ECDH scalar"))?;
+        if ecdh.compute_public_key().map_err(|_| bad("ECDH"))?.as_ref() != &self.public.ecdh_pub[..]
+        {
             return Err(bad("ECDH P-384"));
         }
         if let (Some(s), Some(p)) = (&self.signing, &self.public.signing) {
@@ -223,23 +315,38 @@ impl SecretBundle {
             if ml.public_key().as_ref() != &p.mldsa_pk[..] {
                 return Err(bad("ML-DSA-87"));
             }
-            signature::EcdsaKeyPair::from_private_key_and_public_key(&signature::ECDSA_P384_SHA384_FIXED_SIGNING, &s.ecdsa_d, &p.ecdsa_pub)
-                .map_err(|_| bad("ECDSA P-384"))?;
+            signature::EcdsaKeyPair::from_private_key_and_public_key(
+                &signature::ECDSA_P384_SHA384_FIXED_SIGNING,
+                &s.ecdsa_d,
+                &p.ecdsa_pub,
+            )
+            .map_err(|_| bad("ECDSA P-384"))?;
         }
         Ok(())
     }
 
     pub(crate) fn mldsa(&self) -> Result<signature::PqdsaKeyPair> {
-        let s = self.signing.as_ref().ok_or(Error::Signature("this key pair cannot sign (generate it with --sign)".into()))?;
-        signature::PqdsaKeyPair::from_seed(&signature::ML_DSA_87_SIGNING, &s.mldsa_seed).map_err(|_| Error::Crypto("ML-DSA-87 key"))
+        let s = self.signing.as_ref().ok_or(Error::Signature(
+            "this key pair cannot sign (generate it with --sign)".into(),
+        ))?;
+        signature::PqdsaKeyPair::from_seed(&signature::ML_DSA_87_SIGNING, &s.mldsa_seed)
+            .map_err(|_| Error::Crypto("ML-DSA-87 key"))
     }
 
     pub(crate) fn ecdsa(&self) -> Result<signature::EcdsaKeyPair> {
         let (s, p) = match (&self.signing, &self.public.signing) {
             (Some(s), Some(p)) => (s, p),
-            _ => return Err(Error::Signature("this key pair cannot sign (generate it with --sign)".into())),
+            _ => {
+                return Err(Error::Signature(
+                    "this key pair cannot sign (generate it with --sign)".into(),
+                ));
+            }
         };
-        signature::EcdsaKeyPair::from_private_key_and_public_key(&signature::ECDSA_P384_SHA384_FIXED_SIGNING, &s.ecdsa_d, &p.ecdsa_pub)
-            .map_err(|_| Error::Crypto("ECDSA key"))
+        signature::EcdsaKeyPair::from_private_key_and_public_key(
+            &signature::ECDSA_P384_SHA384_FIXED_SIGNING,
+            &s.ecdsa_d,
+            &p.ecdsa_pub,
+        )
+        .map_err(|_| Error::Crypto("ECDSA key"))
     }
 }

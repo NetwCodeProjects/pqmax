@@ -42,18 +42,30 @@ impl Metadata {
     pub fn from_path(path: &Path) -> Result<Self> {
         let md = fs::metadata(path).map_err(Error::io(format!("reading {}", path.display())))?;
         if !md.is_file() {
-            return Err(Error::Malformed(format!("{} is not a regular file", path.display())));
+            return Err(Error::Malformed(format!(
+                "{} is not a regular file",
+                path.display()
+            )));
         }
         let name = path
             .file_name()
             .and_then(|n| n.to_str())
             .ok_or_else(|| Error::Metadata("input file name is not valid UTF-8".into()))?
             .to_string();
-        let (mtime_secs, mtime_nanos) = match md.modified().ok().and_then(|t| t.duration_since(UNIX_EPOCH).ok()) {
+        let (mtime_secs, mtime_nanos) = match md
+            .modified()
+            .ok()
+            .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+        {
             Some(d) => (d.as_secs() as i64, d.subsec_nanos()),
             None => (0, 0),
         };
-        let m = Metadata { name, size: md.len(), mtime_secs, mtime_nanos };
+        let m = Metadata {
+            name,
+            size: md.len(),
+            mtime_secs,
+            mtime_nanos,
+        };
         validate_name(&m.name)?;
         Ok(m)
     }
@@ -96,7 +108,9 @@ impl Metadata {
             let tag = rec[at];
             let flen = u16::from_be_bytes([rec[at + 1], rec[at + 2]]) as usize;
             if tag != want {
-                return Err(Error::Metadata(format!("unknown or out-of-order field {tag:#04x} (expected {want:#04x})")));
+                return Err(Error::Metadata(format!(
+                    "unknown or out-of-order field {tag:#04x} (expected {want:#04x})"
+                )));
             }
             if rec.len() < at + 3 + flen {
                 return Err(bad("field truncated"));
@@ -109,7 +123,9 @@ impl Metadata {
         if name_b.is_empty() || name_b.len() > MAX_NAME_LEN {
             return Err(bad("name length out of range"));
         }
-        let name = std::str::from_utf8(name_b).map_err(|_| bad("name is not UTF-8"))?.to_string();
+        let name = std::str::from_utf8(name_b)
+            .map_err(|_| bad("name is not UTF-8"))?
+            .to_string();
         let size_b = field(META_SIZE)?;
         if size_b.len() != 8 {
             return Err(bad("size field length"));
@@ -128,7 +144,15 @@ impl Metadata {
             return Err(bad("unknown trailing field"));
         }
         validate_name(&name)?;
-        Ok((Metadata { name, size, mtime_secs, mtime_nanos }, 4 + len))
+        Ok((
+            Metadata {
+                name,
+                size,
+                mtime_secs,
+                mtime_nanos,
+            },
+            4 + len,
+        ))
     }
 
     fn mtime(&self) -> Option<SystemTime> {
@@ -149,7 +173,10 @@ pub fn validate_name(name: &str) -> Result<()> {
     if name == "." || name == ".." {
         return Err(bad("dot name"));
     }
-    if name.chars().any(|c| (c as u32) < 0x20 || c == '\u{7f}' || "<>:\"/\\|?*".contains(c)) {
+    if name
+        .chars()
+        .any(|c| (c as u32) < 0x20 || c == '\u{7f}' || "<>:\"/\\|?*".contains(c))
+    {
         return Err(bad("reserved or control character"));
     }
     if name.ends_with(' ') || name.ends_with('.') {
@@ -158,9 +185,16 @@ pub fn validate_name(name: &str) -> Result<()> {
     if name.starts_with(TEMP_PREFIX) {
         return Err(bad("temporary-file prefix"));
     }
-    let stem = name.split('.').next().unwrap_or("").trim_end().to_ascii_uppercase();
+    let stem = name
+        .split('.')
+        .next()
+        .unwrap_or("")
+        .trim_end()
+        .to_ascii_uppercase();
     let reserved = ["CON", "PRN", "AUX", "NUL"].contains(&stem.as_str())
-        || ((stem.starts_with("COM") || stem.starts_with("LPT")) && stem.len() == 4 && stem.as_bytes()[3].is_ascii_digit());
+        || ((stem.starts_with("COM") || stem.starts_with("LPT"))
+            && stem.len() == 4
+            && stem.as_bytes()[3].is_ascii_digit());
     if reserved {
         return Err(bad("Windows device name"));
     }
@@ -173,7 +207,10 @@ pub fn validate_name(name: &str) -> Result<()> {
 /// Who can open a file.
 pub enum RecipientSpec<'a> {
     Public(&'a PublicBundle),
-    Passphrase { passphrase: &'a [u8], iterations: u32 },
+    Passphrase {
+        passphrase: &'a [u8],
+        iterations: u32,
+    },
 }
 
 /// What the decrypting side holds.
@@ -206,7 +243,9 @@ pub fn chunk_nonce(index: u64, last: bool) -> [u8; 12] {
 /// chunk ciphertext length). Every chunk but the last is 65,552 bytes.
 pub fn layout(header_len: u64, total_len: u64, signed: bool) -> Result<(u64, usize)> {
     let tail = FILE_TAG_LEN as u64 + if signed { SIG_BLOCK_LEN as u64 } else { 0 };
-    let payload = total_len.checked_sub(header_len + tail).ok_or(Error::Truncated)?;
+    let payload = total_len
+        .checked_sub(header_len + tail)
+        .ok_or(Error::Truncated)?;
     if payload < (TAG_LEN + 1) as u64 {
         return Err(Error::Truncated);
     }
@@ -221,22 +260,34 @@ pub fn layout(header_len: u64, total_len: u64, signed: bool) -> Result<(u64, usi
 }
 
 fn payload_key(keys: &FileKeys) -> Result<aead::LessSafeKey> {
-    Ok(aead::LessSafeKey::new(aead::UnboundKey::new(&aead::AES_256_GCM, &keys.payload[..]).map_err(|_| Error::Crypto("payload key"))?))
+    Ok(aead::LessSafeKey::new(
+        aead::UnboundKey::new(&aead::AES_256_GCM, &keys.payload[..])
+            .map_err(|_| Error::Crypto("payload key"))?,
+    ))
 }
 
 fn sig_key(keys: &FileKeys) -> Result<aead::LessSafeKey> {
-    Ok(aead::LessSafeKey::new(aead::UnboundKey::new(&aead::AES_256_GCM, &keys.sig_block[..]).map_err(|_| Error::Crypto("signature-block key"))?))
+    Ok(aead::LessSafeKey::new(
+        aead::UnboundKey::new(&aead::AES_256_GCM, &keys.sig_block[..])
+            .map_err(|_| Error::Crypto("signature-block key"))?,
+    ))
 }
 
 /// Signs `msg` with ML-DSA-87 (pure, empty context, hedged) and ECDSA P-384/SHA-384
 /// (fixed r ‖ s encoding). Returns (ML-DSA-87 signature, ECDSA signature).
 pub fn sign_message(signer: &SecretBundle, msg: &[u8]) -> Result<(Vec<u8>, Vec<u8>)> {
     let mut ml = vec![0u8; MLDSA87_SIG_LEN];
-    let used = signer.mldsa()?.sign(msg, &mut ml).map_err(|_| Error::Crypto("ML-DSA-87 sign"))?;
+    let used = signer
+        .mldsa()?
+        .sign(msg, &mut ml)
+        .map_err(|_| Error::Crypto("ML-DSA-87 sign"))?;
     if used != MLDSA87_SIG_LEN {
         return Err(Error::Crypto("ML-DSA-87 signature length"));
     }
-    let ec = signer.ecdsa()?.sign(&aws_lc_rs::rand::SystemRandom::new(), msg).map_err(|_| Error::Crypto("ECDSA sign"))?;
+    let ec = signer
+        .ecdsa()?
+        .sign(&aws_lc_rs::rand::SystemRandom::new(), msg)
+        .map_err(|_| Error::Crypto("ECDSA sign"))?;
     if ec.as_ref().len() != ECDSA_P384_SIG_LEN {
         return Err(Error::Crypto("ECDSA signature length"));
     }
@@ -255,19 +306,29 @@ pub fn sig_message(header_hash: &[u8; 64], file_tag: &[u8]) -> Vec<u8> {
 // Encryption
 
 /// Encrypts `meta.size` bytes from `src`. The source must yield exactly that many.
-pub fn encrypt_stream<R: Read, W: Write>(req: &EncryptRequest<'_>, meta: &Metadata, src: &mut R, out: &mut W) -> Result<Header> {
+pub fn encrypt_stream<R: Read, W: Write>(
+    req: &EncryptRequest<'_>,
+    meta: &Metadata,
+    src: &mut R,
+    out: &mut W,
+) -> Result<Header> {
     crate::require_fips()?;
     if req.recipients.is_empty() {
         return Err(Error::Malformed("no recipients".into()));
     }
     if req.recipients.len() > format::MAX_STANZAS as usize {
-        return Err(Error::Malformed(format!("at most {} recipients", format::MAX_STANZAS)));
+        return Err(Error::Malformed(format!(
+            "at most {} recipients",
+            format::MAX_STANZAS
+        )));
     }
     validate_name(&meta.name)?;
     for r in &req.recipients {
         if let RecipientSpec::Public(p) = r {
             if p.profile != Profile::Standard {
-                return Err(Error::Unsupported("mixing profiles: every recipient must be Standard".into()));
+                return Err(Error::Unsupported(
+                    "mixing profiles: every recipient must be Standard".into(),
+                ));
             }
         }
     }
@@ -281,13 +342,18 @@ pub fn encrypt_stream<R: Read, W: Write>(req: &EncryptRequest<'_>, meta: &Metada
     for r in &req.recipients {
         stanzas.push(match r {
             RecipientSpec::Public(p) => format::seal_pubkey_stanza(&fk, &file_salt, p)?,
-            RecipientSpec::Passphrase { passphrase, iterations } => format::seal_password_stanza(&fk, passphrase, *iterations)?,
+            RecipientSpec::Passphrase {
+                passphrase,
+                iterations,
+            } => format::seal_password_stanza(&fk, passphrase, *iterations)?,
         });
     }
     let mut flags = 0u8;
     if let Some(s) = req.signer {
         if s.signing.is_none() {
-            return Err(Error::Signature("the signing key pair has no signature keys (generate it with --sign)".into()));
+            return Err(Error::Signature(
+                "the signing key pair has no signature keys (generate it with --sign)".into(),
+            ));
         }
         flags |= FLAG_SIGNED;
     }
@@ -295,7 +361,13 @@ pub fn encrypt_stream<R: Read, W: Write>(req: &EncryptRequest<'_>, meta: &Metada
         flags |= FLAG_SECRET_KEY;
     }
     let keys = FileKeys::derive(&fk, &payload_salt)?;
-    let mut raw = format::encode_header_body(Profile::Standard, flags, &file_salt, &payload_salt, &stanzas);
+    let mut raw = format::encode_header_body(
+        Profile::Standard,
+        flags,
+        &file_salt,
+        &payload_salt,
+        &stanzas,
+    );
     let mac = hmac::sign(&keys.header_mac_key(), &raw);
     raw.extend_from_slice(mac.as_ref());
     let header = format::parse_header(&mut Cursor::new(&raw))?; // re-read what we wrote
@@ -312,24 +384,37 @@ pub fn encrypt_stream<R: Read, W: Write>(req: &EncryptRequest<'_>, meta: &Metada
     let mut buf = Zeroizing::new(vec![0u8; CHUNK_SIZE]);
     for i in 0..n {
         let len = (total - i * CHUNK_SIZE as u64).min(CHUNK_SIZE as u64) as usize;
-        stream.read_exact(&mut buf[..len]).map_err(|e| match e.kind() {
-            std::io::ErrorKind::UnexpectedEof => Error::Metadata("input ended before its recorded size (file changed while reading?)".into()),
-            _ => Error::Io("reading input".into(), e),
-        })?;
+        stream
+            .read_exact(&mut buf[..len])
+            .map_err(|e| match e.kind() {
+                std::io::ErrorKind::UnexpectedEof => Error::Metadata(
+                    "input ended before its recorded size (file changed while reading?)".into(),
+                ),
+                _ => Error::Io("reading input".into(), e),
+            })?;
         let t = key
-            .seal_in_place_separate_tag(aead::Nonce::assume_unique_for_key(chunk_nonce(i, i == n - 1)), aead::Aad::from(&hh[..]), &mut buf[..len])
+            .seal_in_place_separate_tag(
+                aead::Nonce::assume_unique_for_key(chunk_nonce(i, i == n - 1)),
+                aead::Aad::from(&hh[..]),
+                &mut buf[..len],
+            )
             .map_err(|_| Error::Crypto("AES-256-GCM seal"))?;
-        out.write_all(&buf[..len]).map_err(Error::io("writing chunk"))?;
-        out.write_all(t.as_ref()).map_err(Error::io("writing chunk"))?;
+        out.write_all(&buf[..len])
+            .map_err(Error::io("writing chunk"))?;
+        out.write_all(t.as_ref())
+            .map_err(Error::io("writing chunk"))?;
         tag.update(&buf[..len]);
         tag.update(t.as_ref());
     }
     let mut probe = [0u8; 1];
     if src.read(&mut probe).map_err(Error::io("reading input"))? != 0 {
-        return Err(Error::Metadata("input is longer than its recorded size (file changed while reading?)".into()));
+        return Err(Error::Metadata(
+            "input is longer than its recorded size (file changed while reading?)".into(),
+        ));
     }
     let file_tag = tag.sign();
-    out.write_all(file_tag.as_ref()).map_err(Error::io("writing file tag"))?;
+    out.write_all(file_tag.as_ref())
+        .map_err(Error::io("writing file tag"))?;
 
     if let Some(signer) = req.signer {
         let msg = sig_message(&hh, file_tag.as_ref());
@@ -339,9 +424,14 @@ pub fn encrypt_stream<R: Read, W: Write>(req: &EncryptRequest<'_>, meta: &Metada
         block.extend_from_slice(&ml);
         block.extend_from_slice(&ec);
         sig_key(&keys)?
-            .seal_in_place_append_tag(aead::Nonce::assume_unique_for_key([0u8; 12]), aead::Aad::from(&hh[..]), &mut *block)
+            .seal_in_place_append_tag(
+                aead::Nonce::assume_unique_for_key([0u8; 12]),
+                aead::Aad::from(&hh[..]),
+                &mut *block,
+            )
             .map_err(|_| Error::Crypto("signature-block seal"))?;
-        out.write_all(&block).map_err(Error::io("writing signature block"))?;
+        out.write_all(&block)
+            .map_err(Error::io("writing signature block"))?;
     }
     out.flush().map_err(Error::io("writing output"))?;
     Ok(header)
@@ -363,15 +453,30 @@ pub fn decrypt_stream<R: Read, W: Write>(
     crate::require_fips()?;
     let header = format::parse_header(src)?;
     if header.is_secret_key() && !secret_key_file {
-        return Err(Error::Malformed("this is a pqmax secret-key file; it is never decrypted to disk".into()));
+        return Err(Error::Malformed(
+            "this is a pqmax secret-key file; it is never decrypted to disk".into(),
+        ));
     }
     if !header.is_secret_key() && secret_key_file {
         return Err(Error::Malformed("not a pqmax secret-key file".into()));
     }
     match (header.signed(), signer) {
-        (true, None) => return Err(Error::Signature("the file is signed: pass the signer's public key (--signer <pub>) to verify it".into())),
-        (false, Some(_)) => return Err(Error::Signature("--signer was given but the file is not signed".into())),
-        (true, Some(p)) if p.signing.is_none() => return Err(Error::Signature("the --signer public key has no signature keys".into())),
+        (true, None) => {
+            return Err(Error::Signature(
+                "the file is signed: pass the signer's public key (--signer <pub>) to verify it"
+                    .into(),
+            ));
+        }
+        (false, Some(_)) => {
+            return Err(Error::Signature(
+                "--signer was given but the file is not signed".into(),
+            ));
+        }
+        (true, Some(p)) if p.signing.is_none() => {
+            return Err(Error::Signature(
+                "the --signer public key has no signature keys".into(),
+            ));
+        }
         _ => {}
     }
     let (n, last_len) = layout(header.raw.len() as u64, total_len, header.signed())?;
@@ -385,13 +490,18 @@ pub fn decrypt_stream<R: Read, W: Write>(
     let mut content_len: u64 = 0;
     for i in 0..n {
         let len = if i == n - 1 { last_len } else { CHUNK_CT_SIZE };
-        src.read_exact(&mut buf[..len]).map_err(|e| match e.kind() {
-            std::io::ErrorKind::UnexpectedEof => Error::Truncated,
-            _ => Error::Io("reading input".into(), e),
-        })?;
+        src.read_exact(&mut buf[..len])
+            .map_err(|e| match e.kind() {
+                std::io::ErrorKind::UnexpectedEof => Error::Truncated,
+                _ => Error::Io("reading input".into(), e),
+            })?;
         tag.update(&buf[..len]);
         let pt = key
-            .open_in_place(aead::Nonce::assume_unique_for_key(chunk_nonce(i, i == n - 1)), aead::Aad::from(&hh[..]), &mut buf[..len])
+            .open_in_place(
+                aead::Nonce::assume_unique_for_key(chunk_nonce(i, i == n - 1)),
+                aead::Aad::from(&hh[..]),
+                &mut buf[..len],
+            )
             .map_err(|_| Error::Chunk(i))?;
         let data = if i == 0 {
             let (m, used) = Metadata::parse(pt)?;
@@ -414,34 +524,61 @@ pub fn decrypt_stream<R: Read, W: Write>(
         let mut block = Zeroizing::new(vec![0u8; SIG_BLOCK_LEN]);
         src.read_exact(&mut block).map_err(|_| Error::Truncated)?;
         let plain = sig_key(&keys)?
-            .open_in_place(aead::Nonce::assume_unique_for_key([0u8; 12]), aead::Aad::from(&hh[..]), &mut block)
+            .open_in_place(
+                aead::Nonce::assume_unique_for_key([0u8; 12]),
+                aead::Aad::from(&hh[..]),
+                &mut block,
+            )
             .map_err(|_| Error::Signature("signature block authentication failed".into()))?;
         let fp = p.fingerprint();
         if !bool::from(plain[..64].ct_eq(&fp[..])) {
             return Err(Error::Signature(format!(
                 "signed by {}, not by the supplied --signer key",
-                crate::keys::fingerprint_short(plain[..64].try_into().map_err(|_| Error::Crypto("fingerprint"))?)
+                crate::keys::fingerprint_short(
+                    plain[..64]
+                        .try_into()
+                        .map_err(|_| Error::Crypto("fingerprint"))?
+                )
             )));
         }
-        let sp = p.signing.as_ref().ok_or(Error::Signature("signer has no signature keys".into()))?;
+        let sp = p
+            .signing
+            .as_ref()
+            .ok_or(Error::Signature("signer has no signature keys".into()))?;
         let msg = sig_message(&hh, &stored);
-        let ml_ok = signature::UnparsedPublicKey::new(&signature::ML_DSA_87, &sp.mldsa_pk).verify(&msg, &plain[64..64 + MLDSA87_SIG_LEN]).is_ok();
-        let ec_ok = signature::UnparsedPublicKey::new(&signature::ECDSA_P384_SHA384_FIXED, &sp.ecdsa_pub).verify(&msg, &plain[64 + MLDSA87_SIG_LEN..]).is_ok();
+        let ml_ok = signature::UnparsedPublicKey::new(&signature::ML_DSA_87, &sp.mldsa_pk)
+            .verify(&msg, &plain[64..64 + MLDSA87_SIG_LEN])
+            .is_ok();
+        let ec_ok =
+            signature::UnparsedPublicKey::new(&signature::ECDSA_P384_SHA384_FIXED, &sp.ecdsa_pub)
+                .verify(&msg, &plain[64 + MLDSA87_SIG_LEN..])
+                .is_ok();
         if !(ml_ok && ec_ok) {
-            return Err(Error::Signature(format!("verification failed (ML-DSA-87 {}, ECDSA P-384 {})", ok(ml_ok), ok(ec_ok))));
+            return Err(Error::Signature(format!(
+                "verification failed (ML-DSA-87 {}, ECDSA P-384 {})",
+                ok(ml_ok),
+                ok(ec_ok)
+            )));
         }
         signer_fingerprint = Some(fp);
     }
     let mut probe = [0u8; 1];
     if src.read(&mut probe).map_err(Error::io("reading input"))? != 0 {
-        return Err(Error::Malformed("trailing data after the last element".into()));
+        return Err(Error::Malformed(
+            "trailing data after the last element".into(),
+        ));
     }
     let meta = meta.ok_or(Error::Metadata("missing".into()))?;
     if meta.size != content_len {
-        return Err(Error::Metadata(format!("content length {content_len} does not match the recorded size")));
+        return Err(Error::Metadata(format!(
+            "content length {content_len} does not match the recorded size"
+        )));
     }
     out.flush().map_err(Error::io("writing output"))?;
-    Ok(Decrypted { meta, signer_fingerprint })
+    Ok(Decrypted {
+        meta,
+        signer_fingerprint,
+    })
 }
 
 fn ok(b: bool) -> &'static str {
@@ -476,7 +613,11 @@ fn open_temp(path: &Path) -> std::io::Result<File> {
 
 #[cfg(not(windows))]
 fn open_temp(path: &Path) -> std::io::Result<File> {
-    fs::OpenOptions::new().read(true).write(true).create_new(true).open(path)
+    fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .create_new(true)
+        .open(path)
 }
 
 impl SafeOutput {
@@ -484,8 +625,14 @@ impl SafeOutput {
         let mut r = [0u8; 8];
         crate::random_fill(&mut r)?;
         let temp = dir.join(format!("{TEMP_PREFIX}{}", crate::hex(&r)));
-        let file = open_temp(&temp).map_err(Error::io(format!("creating temporary file in {}", dir.display())))?;
-        Ok(SafeOutput { writer: Some(BufWriter::with_capacity(1 << 20, file)), temp })
+        let file = open_temp(&temp).map_err(Error::io(format!(
+            "creating temporary file in {}",
+            dir.display()
+        )))?;
+        Ok(SafeOutput {
+            writer: Some(BufWriter::with_capacity(1 << 20, file)),
+            temp,
+        })
     }
 
     pub fn temp_path(&self) -> &Path {
@@ -497,8 +644,13 @@ impl SafeOutput {
         if fs::symlink_metadata(final_path).is_ok() {
             return Err(Error::OutputExists(final_path.to_path_buf()));
         }
-        let writer = self.writer.take().ok_or(Error::Crypto("output already committed"))?;
-        let file = writer.into_inner().map_err(|e| Error::Io("writing output".into(), e.into_error()))?;
+        let writer = self
+            .writer
+            .take()
+            .ok_or(Error::Crypto("output already committed"))?;
+        let file = writer
+            .into_inner()
+            .map_err(|e| Error::Io("writing output".into(), e.into_error()))?;
         if let Some(t) = mtime {
             let _ = file.set_modified(t);
         }
@@ -506,14 +658,19 @@ impl SafeOutput {
         #[cfg(windows)]
         {
             fs::hard_link(&self.temp, final_path).map_err(|e| {
-                if e.kind() == std::io::ErrorKind::AlreadyExists { Error::OutputExists(final_path.to_path_buf()) } else { Error::Io(format!("creating {}", final_path.display()), e) }
+                if e.kind() == std::io::ErrorKind::AlreadyExists {
+                    Error::OutputExists(final_path.to_path_buf())
+                } else {
+                    Error::Io(format!("creating {}", final_path.display()), e)
+                }
             })?;
             drop(file); // closes the handle: the OS deletes the temp name, the final link stays
         }
         #[cfg(not(windows))]
         {
             drop(file);
-            fs::hard_link(&self.temp, final_path).map_err(Error::io(format!("creating {}", final_path.display())))?;
+            fs::hard_link(&self.temp, final_path)
+                .map_err(Error::io(format!("creating {}", final_path.display())))?;
             let _ = fs::remove_file(&self.temp);
         }
         Ok(())
@@ -522,10 +679,16 @@ impl SafeOutput {
 
 impl Write for SafeOutput {
     fn write(&mut self, b: &[u8]) -> std::io::Result<usize> {
-        self.writer.as_mut().ok_or_else(|| std::io::Error::other("committed"))?.write(b)
+        self.writer
+            .as_mut()
+            .ok_or_else(|| std::io::Error::other("committed"))?
+            .write(b)
     }
     fn flush(&mut self) -> std::io::Result<()> {
-        self.writer.as_mut().ok_or_else(|| std::io::Error::other("committed"))?.flush()
+        self.writer
+            .as_mut()
+            .ok_or_else(|| std::io::Error::other("committed"))?
+            .flush()
     }
 }
 
@@ -561,14 +724,22 @@ pub fn encrypt_file(input: &Path, output: &Path, req: &EncryptRequest<'_>) -> Re
         return Err(Error::OutputExists(output.to_path_buf()));
     }
     let meta = Metadata::from_path(input)?;
-    let mut src = BufReader::with_capacity(1 << 20, File::open(input).map_err(Error::io(format!("opening {}", input.display())))?);
+    let mut src = BufReader::with_capacity(
+        1 << 20,
+        File::open(input).map_err(Error::io(format!("opening {}", input.display())))?,
+    );
     let mut out = SafeOutput::create(&parent_dir(output))?;
     let header = encrypt_stream(req, &meta, &mut src, &mut out)?;
     out.commit(output, None)?;
     Ok(header)
 }
 
-pub fn decrypt_file(input: &Path, dest: &Destination, identity: &Identity<'_>, signer: Option<&PublicBundle>) -> Result<(PathBuf, Decrypted)> {
+pub fn decrypt_file(
+    input: &Path,
+    dest: &Destination,
+    identity: &Identity<'_>,
+    signer: Option<&PublicBundle>,
+) -> Result<(PathBuf, Decrypted)> {
     let f = File::open(input).map_err(Error::io(format!("opening {}", input.display())))?;
     let total = f.metadata().map_err(Error::io("reading input size"))?.len();
     let mut src = BufReader::with_capacity(1 << 20, f);
@@ -592,10 +763,27 @@ pub fn decrypt_file(input: &Path, dest: &Destination, identity: &Identity<'_>, s
 }
 
 /// Writes a secret-key file: the secret bundle encrypted to one password stanza.
-pub fn write_secret_key_file(path: &Path, key: &SecretBundle, passphrase: &[u8], iterations: u32) -> Result<()> {
+pub fn write_secret_key_file(
+    path: &Path,
+    key: &SecretBundle,
+    passphrase: &[u8],
+    iterations: u32,
+) -> Result<()> {
     let bytes = key.to_bytes();
-    let meta = Metadata { name: SECRET_KEY_NAME.into(), size: bytes.len() as u64, mtime_secs: 0, mtime_nanos: 0 };
-    let req = EncryptRequest { recipients: vec![RecipientSpec::Passphrase { passphrase, iterations }], signer: None, secret_key_file: true };
+    let meta = Metadata {
+        name: SECRET_KEY_NAME.into(),
+        size: bytes.len() as u64,
+        mtime_secs: 0,
+        mtime_nanos: 0,
+    };
+    let req = EncryptRequest {
+        recipients: vec![RecipientSpec::Passphrase {
+            passphrase,
+            iterations,
+        }],
+        signer: None,
+        secret_key_file: true,
+    };
     let mut out = SafeOutput::create(&parent_dir(path))?;
     encrypt_stream(&req, &meta, &mut &bytes[..], &mut out)?;
     out.commit(path, None)
@@ -605,7 +793,14 @@ pub fn write_secret_key_file(path: &Path, key: &SecretBundle, passphrase: &[u8],
 pub fn read_secret_key_file(path: &Path, passphrase: &[u8]) -> Result<SecretBundle> {
     let data = fs::read(path).map_err(Error::io(format!("reading {}", path.display())))?;
     let mut plain = Zeroizing::new(Vec::with_capacity(64 * 1024));
-    let d = decrypt_stream(&mut &data[..], data.len() as u64, &Identity::Passphrase(passphrase), None, true, &mut *plain)?;
+    let d = decrypt_stream(
+        &mut &data[..],
+        data.len() as u64,
+        &Identity::Passphrase(passphrase),
+        None,
+        true,
+        &mut *plain,
+    )?;
     if d.meta.name != SECRET_KEY_NAME {
         return Err(Error::Malformed("secret-key file name field".into()));
     }
@@ -617,7 +812,9 @@ pub fn read_public_key_file(path: &Path) -> Result<PublicBundle> {
     if meta.len() > 64 * 1024 {
         return Err(Error::Malformed("public key file is too large".into()));
     }
-    PublicBundle::from_bytes(&fs::read(path).map_err(Error::io(format!("reading {}", path.display())))?)
+    PublicBundle::from_bytes(
+        &fs::read(path).map_err(Error::io(format!("reading {}", path.display())))?,
+    )
 }
 
 /// Measures PBKDF2-HMAC-SHA-384 here and returns an iteration count that takes
@@ -630,8 +827,14 @@ pub fn calibrate_iterations(target: Duration) -> Result<(u32, Duration)> {
     let el = start.elapsed().max(Duration::from_micros(1));
     let per = el.as_secs_f64() / probe as f64;
     let want = (target.as_secs_f64() / per * 1.10).ceil();
-    let n = want.clamp(crate::PBKDF2_MIN_ITERATIONS as f64, crate::PBKDF2_MAX_ITERATIONS as f64) as u32;
-    let n = n.div_ceil(1000).saturating_mul(1000).min(crate::PBKDF2_MAX_ITERATIONS);
+    let n = want.clamp(
+        crate::PBKDF2_MIN_ITERATIONS as f64,
+        crate::PBKDF2_MAX_ITERATIONS as f64,
+    ) as u32;
+    let n = n
+        .div_ceil(1000)
+        .saturating_mul(1000)
+        .min(crate::PBKDF2_MAX_ITERATIONS);
     Ok((n, el))
 }
 
@@ -649,7 +852,12 @@ pub fn inspect(path: &Path) -> Result<Inspection> {
     let header = format::parse_header(&mut BufReader::new(f))?;
     let (chunks, last) = layout(header.raw.len() as u64, total_len, header.signed())?;
     let stream_len = (chunks - 1) * CHUNK_SIZE as u64 + (last - TAG_LEN) as u64;
-    Ok(Inspection { header, total_len, chunks, stream_len })
+    Ok(Inspection {
+        header,
+        total_len,
+        chunks,
+        stream_len,
+    })
 }
 
 /// SHA-512 of a byte string (helper for tests and tools).

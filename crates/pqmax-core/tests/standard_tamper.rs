@@ -21,11 +21,13 @@ use std::time::{Duration, Instant};
 use common::*;
 use pqmax_core::format::parse_header;
 use pqmax_core::keys::PublicBundle;
-use pqmax_core::payload::{self, Destination, EncryptRequest, FILE_TAG_LEN, Identity, RecipientSpec, SIG_BLOCK_LEN};
+use pqmax_core::payload::{
+    self, Destination, EncryptRequest, FILE_TAG_LEN, Identity, RecipientSpec, SIG_BLOCK_LEN,
+};
 use pqmax_core::{CHUNK_CT_SIZE, Error, PBKDF2_MAX_ITERATIONS, PBKDF2_MIN_ITERATIONS};
 
 const THREADS: usize = 4;
-/// Byte offset of the iterations field of the first password stanza (FORMAT.md §4).
+/// Byte offset of the iterations field of the first password stanza (FORMAT.md §3.2).
 const ITER_OFFSET: usize = 82 + 1 + 4 + 32;
 
 fn class(e: &Error) -> &'static str {
@@ -60,26 +62,54 @@ impl Bench {
         let dir = scratch(name);
         let out = dir.join("out");
         fs::create_dir(&out).unwrap();
-        Bench { input: dir.join("in.pqx"), dir, out }
+        Bench {
+            input: dir.join("in.pqx"),
+            dir,
+            out,
+        }
     }
 
     /// Writes `bytes`, decrypts, and checks the refusal on disk.
     /// `to_file` uses `-o <file>` instead of restoring the stored name.
-    fn refuse(&self, bytes: &[u8], id: &Identity<'_>, signer: Option<&PublicBundle>, to_file: bool, what: &str) -> Error {
+    fn refuse(
+        &self,
+        bytes: &[u8],
+        id: &Identity<'_>,
+        signer: Option<&PublicBundle>,
+        to_file: bool,
+        what: &str,
+    ) -> Error {
         fs::write(&self.input, bytes).unwrap();
-        let dest = if to_file { Destination::File(self.out.join("named.bin")) } else { Destination::Dir(self.out.clone()) };
+        let dest = if to_file {
+            Destination::File(self.out.join("named.bin"))
+        } else {
+            Destination::Dir(self.out.clone())
+        };
         let e = match payload::decrypt_file(&self.input, &dest, id, signer) {
-            Ok((p, _)) => panic!("{what}: tampered file was accepted and written to {}", p.display()),
+            Ok((p, _)) => panic!(
+                "{what}: tampered file was accepted and written to {}",
+                p.display()
+            ),
             Err(e) => e,
         };
         let left = entries(&self.out);
-        assert!(left.is_empty(), "{what}: refused with {e} but left {left:?} in the output folder");
+        assert!(
+            left.is_empty(),
+            "{what}: refused with {e} but left {left:?} in the output folder"
+        );
         let mut here = entries(&self.dir);
         here.sort();
-        assert_eq!(here, ["in.pqx", "out"], "{what}: stray files in the input folder");
+        assert_eq!(
+            here,
+            ["in.pqx", "out"],
+            "{what}: stray files in the input folder"
+        );
         if let Identity::Passphrase(p) = id {
             let msg = format!("{e} {e:?}");
-            assert!(!msg.contains(std::str::from_utf8(p).unwrap()), "{what}: error text contains the passphrase");
+            assert!(
+                !msg.contains(std::str::from_utf8(p).unwrap()),
+                "{what}: error text contains the passphrase"
+            );
         }
         e
     }
@@ -96,7 +126,14 @@ struct Flips {
 }
 
 /// Flips every bit in `bits` (one case per bit), in `THREADS` threads.
-fn flip_bits(name: &str, file: &[u8], bits: std::ops::Range<usize>, regions: &[Region], id: &Identity<'_>, signer: Option<&PublicBundle>) -> Flips {
+fn flip_bits(
+    name: &str,
+    file: &[u8],
+    bits: std::ops::Range<usize>,
+    regions: &[Region],
+    id: &Identity<'_>,
+    signer: Option<&PublicBundle>,
+) -> Flips {
     let parts: Vec<Flips> = std::thread::scope(|s| {
         let handles: Vec<_> = (0..THREADS)
             .map(|t| {
@@ -112,7 +149,10 @@ fn flip_bits(name: &str, file: &[u8], bits: std::ops::Range<usize>, regions: &[R
                         let e = bench.refuse(&buf, id, signer, false, &format!("{name} bit {bit}"));
                         let el = t0.elapsed();
                         buf[byte] ^= 1 << (bit % 8);
-                        let r = regions.iter().position(|r| byte >= r.0 && byte < r.1).expect("every byte is in a region");
+                        let r = regions
+                            .iter()
+                            .position(|r| byte >= r.0 && byte < r.1)
+                            .expect("every byte is in a region");
                         *f.tally.entry((r, class(&e))).or_default() += 1;
                         f.cases += 1;
                         if el > f.max {
@@ -142,15 +182,29 @@ fn flip_bits(name: &str, file: &[u8], bits: std::ops::Range<usize>, regions: &[R
 
 fn print_tally(label: &str, f: &Flips, regions: &[Region]) {
     for (i, r) in regions.iter().enumerate() {
-        let classes: Vec<String> = f.tally.iter().filter(|((ri, _), _)| *ri == i).map(|((_, c), n)| format!("{c} {n}")).collect();
+        let classes: Vec<String> = f
+            .tally
+            .iter()
+            .filter(|((ri, _), _)| *ri == i)
+            .map(|((_, c), n)| format!("{c} {n}"))
+            .collect();
         if !classes.is_empty() {
-            println!("TAMPER | {label} | bytes {}..{} {} | {}", r.0, r.1, r.2, classes.join(", "));
+            println!(
+                "TAMPER | {label} | bytes {}..{} {} | {}",
+                r.0,
+                r.1,
+                r.2,
+                classes.join(", ")
+            );
         }
     }
 }
 
 fn pub_regions(header_len: usize, total: usize) -> Vec<Region> {
-    assert_eq!(header_len, 1880, "one public-key stanza: header is 1880 bytes (FORMAT.md)");
+    assert_eq!(
+        header_len, 1880,
+        "one public-key stanza: header is 1880 bytes (FORMAT.md)"
+    );
     vec![
         (0, 8, "magic"),
         (8, 10, "version"),
@@ -200,7 +254,14 @@ fn exhaustive_bit_flips_public_key_file() {
     let file = encrypt_mem(&pub_req(&k), &meta("small.bin", 100), &data);
     let regions = pub_regions(header_len(&file), file.len());
     let t0 = Instant::now();
-    let f = flip_bits("flip-pub", &file, 0..file.len() * 8, &regions, &Identity::Secret(&k), None);
+    let f = flip_bits(
+        "flip-pub",
+        &file,
+        0..file.len() * 8,
+        &regions,
+        &Identity::Secret(&k),
+        None,
+    );
     assert_eq!(f.cases, file.len() as u64 * 8);
     print_tally("public-key file, every single-bit flip", &f, &regions);
     println!(
@@ -218,16 +279,34 @@ fn exhaustive_bit_flips_signature_block_and_file_tag() {
     let k = key(false);
     let s = key(true);
     let data = content(100, 2);
-    let req = EncryptRequest { recipients: vec![RecipientSpec::Public(&k.public)], signer: Some(&s), secret_key_file: false };
+    let req = EncryptRequest {
+        recipients: vec![RecipientSpec::Public(&k.public)],
+        signer: Some(&s),
+        secret_key_file: false,
+    };
     let file = encrypt_mem(&req, &meta("signed.bin", 100), &data);
     let total = file.len();
     let sig_at = total - SIG_BLOCK_LEN;
     let tag_at = sig_at - FILE_TAG_LEN;
-    let regions: Vec<Region> = vec![(tag_at, sig_at, "file tag"), (sig_at, total, "signature block")];
+    let regions: Vec<Region> = vec![
+        (tag_at, sig_at, "file tag"),
+        (sig_at, total, "signature block"),
+    ];
     let t0 = Instant::now();
-    let f = flip_bits("flip-sig", &file, tag_at * 8..total * 8, &regions, &Identity::Secret(&k), Some(&s.public));
+    let f = flip_bits(
+        "flip-sig",
+        &file,
+        tag_at * 8..total * 8,
+        &regions,
+        &Identity::Secret(&k),
+        Some(&s.public),
+    );
     assert_eq!(f.cases, (total - tag_at) as u64 * 8);
-    print_tally("signed file, every bit of file tag and signature block", &f, &regions);
+    print_tally(
+        "signed file, every bit of file tag and signature block",
+        &f,
+        &regions,
+    );
     println!(
         "TAMPER | signed file ({total} bytes) | {} single-bit flips in the last {} bytes | {} refused, 0 accepted | {:.1} s (measured)",
         f.cases,
@@ -244,7 +323,10 @@ fn exhaustive_bit_flips_password_stanza_at_floor() {
     let start = 82;
     let end = 82 + 1 + 4 + 116;
     let iters = u32::from_be_bytes(file[ITER_OFFSET..ITER_OFFSET + 4].try_into().unwrap());
-    assert_eq!(iters, PBKDF2_MIN_ITERATIONS, "test file uses the real floor");
+    assert_eq!(
+        iters, PBKDF2_MIN_ITERATIONS,
+        "test file uses the real floor"
+    );
     let regions: Vec<Region> = vec![
         (82, 83, "stanza type"),
         (83, 87, "stanza length"),
@@ -253,9 +335,20 @@ fn exhaustive_bit_flips_password_stanza_at_floor() {
         (ITER_OFFSET + 4, end, "wrapped file key"),
     ];
     let t0 = Instant::now();
-    let f = flip_bits("flip-pw", &file, start * 8..end * 8, &regions, &Identity::Passphrase(PASS_A), None);
+    let f = flip_bits(
+        "flip-pw",
+        &file,
+        start * 8..end * 8,
+        &regions,
+        &Identity::Passphrase(PASS_A),
+        None,
+    );
     assert_eq!(f.cases, (end - start) as u64 * 8);
-    print_tally("password stanza at PBKDF2 600,000, every single-bit flip", &f, &regions);
+    print_tally(
+        "password stanza at PBKDF2 600,000, every single-bit flip",
+        &f,
+        &regions,
+    );
     let worst_iters = {
         let mut b = file.clone();
         b[f.max_bit / 8] ^= 1 << (f.max_bit % 8);
@@ -284,20 +377,43 @@ fn truncation_at_every_chunk_boundary_and_mid_chunk() {
     let s = key(true);
     let data = content(3 * 65_536, 4);
     for signed in [false, true] {
-        let req = EncryptRequest { recipients: vec![RecipientSpec::Public(&k.public)], signer: if signed { Some(&s) } else { None }, secret_key_file: false };
+        let req = EncryptRequest {
+            recipients: vec![RecipientSpec::Public(&k.public)],
+            signer: if signed { Some(&s) } else { None },
+            secret_key_file: false,
+        };
         let file = encrypt_mem(&req, &meta("big.bin", data.len()), &data);
         let total = file.len();
         let h = header_len(&file);
         let (_, chunks, _) = split(&file, signed);
-        let mut cuts = vec![0, 1, 7, 8, 12, 81, 82, 100, 1000, h - FILE_TAG_LEN, h - 1, h];
-        for i in 0..chunks.len() {
+        let mut cuts = vec![
+            0,
+            1,
+            7,
+            8,
+            12,
+            81,
+            82,
+            100,
+            1000,
+            h - FILE_TAG_LEN,
+            h - 1,
+            h,
+        ];
+        for (i, c) in chunks.iter().enumerate() {
             let b = h + i * CHUNK_CT_SIZE;
-            cuts.extend([b, b + 1, b + 16, b + CHUNK_CT_SIZE / 2, b + chunks[i].len() - 1]);
+            cuts.extend([b, b + 1, b + 16, b + CHUNK_CT_SIZE / 2, b + c.len() - 1]);
         }
         let tag_end = h + chunks.iter().map(|c| c.len()).sum::<usize>() + FILE_TAG_LEN;
         cuts.extend([tag_end - FILE_TAG_LEN, tag_end - 24, tag_end - 1]);
         if signed {
-            cuts.extend([tag_end, tag_end + 1, tag_end + SIG_BLOCK_LEN / 2, total - 16, total - 1]);
+            cuts.extend([
+                tag_end,
+                tag_end + 1,
+                tag_end + SIG_BLOCK_LEN / 2,
+                total - 16,
+                total - 1,
+            ]);
         } else {
             cuts.push(total - 1);
         }
@@ -307,7 +423,13 @@ fn truncation_at_every_chunk_boundary_and_mid_chunk() {
         let bench = Bench::new("trunc");
         let mut tally: BTreeMap<&str, u64> = BTreeMap::new();
         for (n, &c) in cuts.iter().enumerate() {
-            let e = bench.refuse(&file[..c], &Identity::Secret(&k), if signed { Some(&s.public) } else { None }, n % 2 == 1, &format!("truncate to {c}"));
+            let e = bench.refuse(
+                &file[..c],
+                &Identity::Secret(&k),
+                if signed { Some(&s.public) } else { None },
+                n % 2 == 1,
+                &format!("truncate to {c}"),
+            );
             *tally.entry(class(&e)).or_default() += 1;
         }
         println!(
@@ -339,32 +461,51 @@ fn chunks_dropped_duplicated_reordered_spliced() {
         cases.push((format!("drop chunk {i}"), join(&[h, &v.concat(), rest])));
         let mut v: Vec<&[u8]> = ch.clone();
         v.insert(i, ch[i]);
-        cases.push((format!("duplicate chunk {i}"), join(&[h, &v.concat(), rest])));
+        cases.push((
+            format!("duplicate chunk {i}"),
+            join(&[h, &v.concat(), rest]),
+        ));
         let mut v: Vec<&[u8]> = ch.clone();
         v[i] = ch_b[i];
-        cases.push((format!("chunk {i} from another file to the same key"), join(&[h, &v.concat(), rest])));
+        cases.push((
+            format!("chunk {i} from another file to the same key"),
+            join(&[h, &v.concat(), rest]),
+        ));
     }
     for i in 0..n - 1 {
         let mut v: Vec<&[u8]> = ch.clone();
         v.swap(i, i + 1);
-        cases.push((format!("swap chunks {i} and {}", i + 1), join(&[h, &v.concat(), rest])));
+        cases.push((
+            format!("swap chunks {i} and {}", i + 1),
+            join(&[h, &v.concat(), rest]),
+        ));
     }
     let mut v: Vec<&[u8]> = ch.clone();
     v.reverse();
     cases.push(("reverse all chunks".into(), join(&[h, &v.concat(), rest])));
     let mut v: Vec<&[u8]> = ch.clone();
     v.rotate_right(1);
-    cases.push(("last chunk moved to the front".into(), join(&[h, &v.concat(), rest])));
+    cases.push((
+        "last chunk moved to the front".into(),
+        join(&[h, &v.concat(), rest]),
+    ));
     let mut v: Vec<&[u8]> = ch[..n - 1].to_vec();
     v.push(ch[n - 2]);
-    cases.push(("last chunk replaced by a copy of the one before".into(), join(&[h, &v.concat(), rest])));
+    cases.push((
+        "last chunk replaced by a copy of the one before".into(),
+        join(&[h, &v.concat(), rest]),
+    ));
     let bench = Bench::new("chunks");
     let mut tally: BTreeMap<&str, u64> = BTreeMap::new();
     for (what, bytes) in &cases {
         let e = bench.refuse(bytes, &Identity::Secret(&k), None, false, what);
         *tally.entry(class(&e)).or_default() += 1;
     }
-    println!("TAMPER | chunks dropped, duplicated, swapped, reordered, spliced from another file | {} cases | all refused: {:?}", cases.len(), tally);
+    println!(
+        "TAMPER | chunks dropped, duplicated, swapped, reordered, spliced from another file | {} cases | all refused: {:?}",
+        cases.len(),
+        tally
+    );
 }
 
 #[test]
@@ -379,39 +520,81 @@ fn headers_stanzas_tags_and_signature_blocks_swapped() {
     let ha = header_len(&a);
     let hb = header_len(&b);
     let mut cases: Vec<(String, Vec<u8>, Option<&PublicBundle>)> = vec![
-        ("header of file A with the body of file B (same key)".into(), join(&[&a[..ha], &b[hb..]]), None),
-        ("header of file B with the body of file A (same key)".into(), join(&[&b[..hb], &a[ha..]]), None),
-        ("file tag of file B on file A".into(), join(&[&a[..a.len() - FILE_TAG_LEN], &b[b.len() - FILE_TAG_LEN..]]), None),
+        (
+            "header of file A with the body of file B (same key)".into(),
+            join(&[&a[..ha], &b[hb..]]),
+            None,
+        ),
+        (
+            "header of file B with the body of file A (same key)".into(),
+            join(&[&b[..hb], &a[ha..]]),
+            None,
+        ),
+        (
+            "file tag of file B on file A".into(),
+            join(&[&a[..a.len() - FILE_TAG_LEN], &b[b.len() - FILE_TAG_LEN..]]),
+            None,
+        ),
     ];
     // Stanza of B transplanted into A's header (A's MAC kept).
     let mut t = a.clone();
     t[82..1832].copy_from_slice(&b[82..1832]);
-    cases.push(("public-key stanza of file B in the header of file A".into(), t, None));
+    cases.push((
+        "public-key stanza of file B in the header of file A".into(),
+        t,
+        None,
+    ));
     // Two recipients, stanzas in the other order.
-    let two = EncryptRequest { recipients: vec![RecipientSpec::Public(&k1.public), RecipientSpec::Public(&k2.public)], signer: None, secret_key_file: false };
+    let two = EncryptRequest {
+        recipients: vec![
+            RecipientSpec::Public(&k1.public),
+            RecipientSpec::Public(&k2.public),
+        ],
+        signer: None,
+        secret_key_file: false,
+    };
     let c = encrypt_mem(&two, &m, &data);
     let st = 5 + 1745;
     let mut sw = c.clone();
     sw[82..82 + st].copy_from_slice(&c[82 + st..82 + 2 * st]);
     sw[82 + st..82 + 2 * st].copy_from_slice(&c[82..82 + st]);
-    cases.push(("two public-key stanzas in swapped order".into(), sw.clone(), None));
+    cases.push((
+        "two public-key stanzas in swapped order".into(),
+        sw.clone(),
+        None,
+    ));
     // k2's stanza duplicated over k1's slot.
     let mut dup = c.clone();
     dup[82..82 + st].copy_from_slice(&c[82 + st..82 + 2 * st]);
     cases.push(("second stanza duplicated over the first".into(), dup, None));
     // Signed files: signature block of another file by the same signer.
-    let sreq = EncryptRequest { recipients: vec![RecipientSpec::Public(&k1.public)], signer: Some(&s), secret_key_file: false };
+    let sreq = EncryptRequest {
+        recipients: vec![RecipientSpec::Public(&k1.public)],
+        signer: Some(&s),
+        secret_key_file: false,
+    };
     let sa = encrypt_mem(&sreq, &m, &data);
     let sb = encrypt_mem(&sreq, &m, &data);
     cases.push((
         "signature block of another file by the same signer".into(),
-        join(&[&sa[..sa.len() - SIG_BLOCK_LEN], &sb[sb.len() - SIG_BLOCK_LEN..]]),
+        join(&[
+            &sa[..sa.len() - SIG_BLOCK_LEN],
+            &sb[sb.len() - SIG_BLOCK_LEN..],
+        ]),
         Some(&s.public),
     ));
-    cases.push(("signature block removed, signed flag kept".into(), sa[..sa.len() - SIG_BLOCK_LEN].to_vec(), Some(&s.public)));
+    cases.push((
+        "signature block removed, signed flag kept".into(),
+        sa[..sa.len() - SIG_BLOCK_LEN].to_vec(),
+        Some(&s.public),
+    ));
     let mut unflag = sa[..sa.len() - SIG_BLOCK_LEN].to_vec();
     unflag[11] &= !0x01;
-    cases.push(("signature block removed and signed flag cleared".into(), unflag, None));
+    cases.push((
+        "signature block removed and signed flag cleared".into(),
+        unflag,
+        None,
+    ));
 
     let bench = Bench::new("swaps");
     let mut tally: BTreeMap<&str, u64> = BTreeMap::new();
@@ -420,7 +603,13 @@ fn headers_stanzas_tags_and_signature_blocks_swapped() {
         *tally.entry(class(&e)).or_default() += 1;
     }
     // The k2 holder must also be refused on the swapped-order file.
-    let e = bench.refuse(&sw, &Identity::Secret(&k2), None, false, "swapped stanzas opened by the second recipient");
+    let e = bench.refuse(
+        &sw,
+        &Identity::Secret(&k2),
+        None,
+        false,
+        "swapped stanzas opened by the second recipient",
+    );
     *tally.entry(class(&e)).or_default() += 1;
 
     // Password stanza transplanted between two files with the same passphrase:
@@ -429,10 +618,23 @@ fn headers_stanzas_tags_and_signature_blocks_swapped() {
     let pb = encrypt_mem(&pass_req(PASS_A), &m, &data);
     let mut pt = pa.clone();
     pt[82..82 + 121].copy_from_slice(&pb[82..82 + 121]);
-    let e = bench.refuse(&pt, &Identity::Passphrase(PASS_A), None, false, "password stanza of file B in file A");
-    assert!(matches!(e, Error::HeaderAuth), "transplanted password stanza must fail the header MAC, got {e}");
+    let e = bench.refuse(
+        &pt,
+        &Identity::Passphrase(PASS_A),
+        None,
+        false,
+        "password stanza of file B in file A",
+    );
+    assert!(
+        matches!(e, Error::HeaderAuth),
+        "transplanted password stanza must fail the header MAC, got {e}"
+    );
     *tally.entry(class(&e)).or_default() += 1;
-    println!("TAMPER | headers, stanzas, file tags and signature blocks swapped between files | {} cases | all refused: {:?}", cases.len() + 2, tally);
+    println!(
+        "TAMPER | headers, stanzas, file tags and signature blocks swapped between files | {} cases | all refused: {:?}",
+        cases.len() + 2,
+        tally
+    );
 }
 
 #[test]
@@ -442,7 +644,11 @@ fn appended_bytes() {
     let data = content(70_000, 7);
     let m = meta("f.bin", data.len());
     let plain = encrypt_mem(&pub_req(&k), &m, &data);
-    let sreq = EncryptRequest { recipients: vec![RecipientSpec::Public(&k.public)], signer: Some(&s), secret_key_file: false };
+    let sreq = EncryptRequest {
+        recipients: vec![RecipientSpec::Public(&k.public)],
+        signer: Some(&s),
+        secret_key_file: false,
+    };
     let signed = encrypt_mem(&sreq, &m, &data);
     let (_, ch, _) = split(&plain, false);
     let last = ch[ch.len() - 1].to_vec();
@@ -451,7 +657,10 @@ fn appended_bytes() {
         ("16 bytes", vec![0xAA; 16]),
         ("47 bytes", vec![0x55; 47]),
         ("48 bytes (a tag's length)", vec![0; 48]),
-        ("the file tag again", plain[plain.len() - FILE_TAG_LEN..].to_vec()),
+        (
+            "the file tag again",
+            plain[plain.len() - FILE_TAG_LEN..].to_vec(),
+        ),
         ("the last chunk again", last),
         ("a full chunk of zeros", vec![0; CHUNK_CT_SIZE]),
     ];
@@ -459,13 +668,24 @@ fn appended_bytes() {
     let mut tally: BTreeMap<&str, u64> = BTreeMap::new();
     let mut n = 0;
     for (what, tail) in &tails {
-        for (kind, base, signer) in [("unsigned", &plain, None), ("signed", &signed, Some(&s.public))] {
-            let e = bench.refuse(&join(&[base, tail]), &Identity::Secret(&k), signer, false, &format!("{kind} + {what}"));
+        for (kind, base, signer) in [
+            ("unsigned", &plain, None),
+            ("signed", &signed, Some(&s.public)),
+        ] {
+            let e = bench.refuse(
+                &join(&[base, tail]),
+                &Identity::Secret(&k),
+                signer,
+                false,
+                &format!("{kind} + {what}"),
+            );
             *tally.entry(class(&e)).or_default() += 1;
             n += 1;
         }
     }
-    println!("TAMPER | bytes appended (1, 16, 47, 48, tag, last chunk, full chunk; signed and unsigned) | {n} cases | all refused: {tally:?}");
+    println!(
+        "TAMPER | bytes appended (1, 16, 47, 48, tag, last chunk, full chunk; signed and unsigned) | {n} cases | all refused: {tally:?}"
+    );
 }
 
 #[test]
@@ -473,19 +693,54 @@ fn stored_iterations_below_floor_and_above_ceiling() {
     let data = content(1000, 8);
     let file = encrypt_mem(&pass_req(PASS_A), &meta("pw.bin", 1000), &data);
     let bench = Bench::new("iters");
-    for v in [0u32, 1, 100_000, PBKDF2_MIN_ITERATIONS - 1, PBKDF2_MAX_ITERATIONS + 1, 1 << 30, u32::MAX] {
+    for v in [
+        0u32,
+        1,
+        100_000,
+        PBKDF2_MIN_ITERATIONS - 1,
+        PBKDF2_MAX_ITERATIONS + 1,
+        1 << 30,
+        u32::MAX,
+    ] {
         let mut t = file.clone();
         t[ITER_OFFSET..ITER_OFFSET + 4].copy_from_slice(&v.to_be_bytes());
         let t0 = Instant::now();
-        let e = bench.refuse(&t, &Identity::Passphrase(PASS_A), None, false, &format!("iterations {v}"));
+        let e = bench.refuse(
+            &t,
+            &Identity::Passphrase(PASS_A),
+            None,
+            false,
+            &format!("iterations {v}"),
+        );
         let el = t0.elapsed();
-        assert!(matches!(e, Error::KdfParams(_)), "iterations {v}: expected KdfParams, got {e}");
+        assert!(
+            matches!(e, Error::KdfParams(_)),
+            "iterations {v}: expected KdfParams, got {e}"
+        );
         let msg = e.to_string();
-        assert!(msg.contains("iterations") && msg.contains("stanza 0"), "iterations {v}: message must name the field: {msg}");
-        assert!(el < Duration::from_millis(500), "iterations {v}: refused after {el:?}; must be before any derivation");
-        println!("TAMPER | stored iterations {v} | refused before any derivation in {:.1} ms (measured, incl. file I/O) | \"{msg}\"", el.as_secs_f64() * 1e3);
+        assert!(
+            msg.contains("iterations") && msg.contains("stanza 0"),
+            "iterations {v}: message must name the field: {msg}"
+        );
+        assert!(
+            el < Duration::from_millis(500),
+            "iterations {v}: refused after {el:?}; must be before any derivation"
+        );
+        println!(
+            "TAMPER | stored iterations {v} | refused before any derivation in {:.1} ms (measured, incl. file I/O) | \"{msg}\"",
+            el.as_secs_f64() * 1e3
+        );
     }
 }
+
+/// (what, file, identity, --signer, expected error class)
+type WrongCase<'a> = (
+    &'a str,
+    &'a Vec<u8>,
+    Identity<'a>,
+    Option<&'a PublicBundle>,
+    &'a str,
+);
 
 #[test]
 fn wrong_key_and_wrong_password() {
@@ -497,17 +752,63 @@ fn wrong_key_and_wrong_password() {
     let m = meta("f.bin", data.len());
     let pk = encrypt_mem(&pub_req(&k), &m, &data);
     let pw = encrypt_mem(&pass_req(PASS_A), &m, &data);
-    let sreq = EncryptRequest { recipients: vec![RecipientSpec::Public(&k.public)], signer: Some(&s), secret_key_file: false };
+    let sreq = EncryptRequest {
+        recipients: vec![RecipientSpec::Public(&k.public)],
+        signer: Some(&s),
+        secret_key_file: false,
+    };
     let signed = encrypt_mem(&sreq, &m, &data);
     let bench = Bench::new("wrong");
-    let cases: Vec<(&str, &Vec<u8>, Identity<'_>, Option<&PublicBundle>, &str)> = vec![
-        ("public-key file, wrong secret key", &pk, Identity::Secret(&other), None, "NoKey"),
-        ("public-key file, a passphrase", &pk, Identity::Passphrase(PASS_A), None, "NoKey"),
-        ("password file, wrong passphrase", &pw, Identity::Passphrase(PASS_B), None, "NoKey"),
-        ("password file, a secret key", &pw, Identity::Secret(&k), None, "NoKey"),
-        ("signed file, another signer's public key", &signed, Identity::Secret(&k), Some(&s2.public), "Signature"),
-        ("signed file, --signer key without signature keys", &signed, Identity::Secret(&k), Some(&other.public), "Signature"),
-        ("signed file, signer of the wrong recipient key", &signed, Identity::Secret(&other), Some(&s.public), "NoKey"),
+    let cases: Vec<WrongCase<'_>> = vec![
+        (
+            "public-key file, wrong secret key",
+            &pk,
+            Identity::Secret(&other),
+            None,
+            "NoKey",
+        ),
+        (
+            "public-key file, a passphrase",
+            &pk,
+            Identity::Passphrase(PASS_A),
+            None,
+            "NoKey",
+        ),
+        (
+            "password file, wrong passphrase",
+            &pw,
+            Identity::Passphrase(PASS_B),
+            None,
+            "NoKey",
+        ),
+        (
+            "password file, a secret key",
+            &pw,
+            Identity::Secret(&k),
+            None,
+            "NoKey",
+        ),
+        (
+            "signed file, another signer's public key",
+            &signed,
+            Identity::Secret(&k),
+            Some(&s2.public),
+            "Signature",
+        ),
+        (
+            "signed file, --signer key without signature keys",
+            &signed,
+            Identity::Secret(&k),
+            Some(&other.public),
+            "Signature",
+        ),
+        (
+            "signed file, signer of the wrong recipient key",
+            &signed,
+            Identity::Secret(&other),
+            Some(&s.public),
+            "NoKey",
+        ),
     ];
     for (what, bytes, id, signer, want) in &cases {
         let e = bench.refuse(bytes, id, *signer, false, what);
