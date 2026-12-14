@@ -1,0 +1,525 @@
+# pqmax M3 evidence: every test in the workspace from one commit, run in parts so each fits one 2 h background run (A, S, P1-P4, W1-W3), then lint (Z). The union of the parts is the whole workspace test set.
+
+# ===== Part A: every test in the workspace except the exhaustive Max flip parts and the Max signature-block flips (parts P, W, S) (Standard and Max round trips and tamper suites, OI-7 runtime boundary and DLL-load tests, golden files, CLI, M1 KATs and Wycheproof on the static-CRT build)
+# code commit: 8599e5fc3b311d1ad59ae8dd223cd2cbc9122660
+# date: 2026-12-14T02:08:09-08:00
+# machine: Windows 11 Pro 10.0.26300, x86-64, 16 logical CPUs, 16 GB RAM; rustc 1.100.1 (20ddd0171 2026-11-25); MSVC cl 19.52
+# C runtime: static for every component (+crt-static; AWS-LC MultiThreaded; liboqs /MT); target dir E:\tools\pqmax-target-mt
+# caps: cargo -j 4; --test-threads=1; priority BelowNormal (inherited); script PID 27320
+# command: cargo test --release -j 4 --workspace -- --test-threads=1 --nocapture --skip exhaustive_bit_flips_max_ --skip bounded_bit_flips_signature_block_and_file_tag
+
+     Running unittests src\main.rs (E:\tools\pqmax-target-mt\release\build\pqmax-cli/bf8340a0fd307024\out\pqmax-bf8340a0fd307024.exe)
+running 0 tests
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests\cli.rs (E:\tools\pqmax-target-mt\release\build\pqmax-cli/4dbba3f616f58d52\out\cli-4dbba3f616f58d52.exe)
+running 7 tests
+test colour_rules_and_column_width ... CLI | encrypt --help at COLUMNS=120 | longest line 118 | ok
+CLI | encrypt --help at COLUMNS=60 | longest line 58 | ok
+ok
+test ctrl_c_and_kill_during_large_decrypt_leave_nothing ... CLI | Ctrl+C during a 1 GiB decrypt | temp_seen=True ctrl_c_sent=True exit=-1073741510 | output folder empty: no output, no temp file | 2.3 s
+CLI | hard kill (TerminateProcess) during a 1 GiB decrypt | temp seen, killed, output folder empty | ok
+ok
+test exit_codes_by_failure_class ... CLI | missing input (Io) | exit 3 | cause   opening E:\tools\pqmax-target-mt\tmp\cli-codes-3cdcd4598f13\missing.pqx: The system cannot find the file specified. (os error 2)
+CLI | not a pqmax file (Malformed) | exit 4 | cause   malformed input: magic: not a pqmax file
+CLI | iterations below the floor (KdfParams) | exit 5 | cause   password stanza refused: stanza 0: iterations 1 below the floor 600000
+CLI | wrong passphrase (NoKey) | exit 6 | cause   key: no recipient stanza opens with the supplied key or passphrase
+CLI | modified chunk (integrity) | exit 7 | cause   chunk 1: authentication failed (file modified, reordered, truncated or extended)
+CLI | modified file tag (integrity) | exit 7 | cause   file tag: authentication failed (chunks modified, dropped or reordered)
+CLI | modified signature block (Signature) | exit 8 | cause   signature: signature block authentication failed
+CLI | passphrase under 20 characters | exit 10 | cause   passphrase: at least 20 characters are required
+CLI | wrong passphrase for the secret-key file | exit 6 | cause   key: no recipient stanza opens with the supplied key or passphrase
+CLI | secret-key file given as input | exit 4 | cause   malformed input: this is a pqmax secret-key file; it is never decrypted to disk
+ok
+test golden_files_decrypt_through_the_cli ... CLI | signed file without --signer | exit 8 | cause   signature: the file is signed: pass the signer's public key (--signer <pub>) to verify it
+CLI | existing output file | exit 9 | cause   output exists: E:\tools\pqmax-target-mt\tmp\cli-golden-c7032bb91d6f\pk.bin
+CLI | golden public-key (-i), password, signed (--signer) decrypt byte-exactly; missing --signer and existing output refused | ok
+ok
+test help_version_and_usage_errors ... CLI | --help, --version exit 0; usage errors exit 2 | ok
+ok
+test keygen_encrypt_decrypt_roundtrip ... CLI | keygen over existing keys | exit 9 | cause   output exists: E:\tools\pqmax-target-mt\tmp\cli-rt-89a5e6ddf3b4\alice.pub
+CLI | keygen --sign, encrypt to 2 keys + passphrase + --sign, decrypt by each, inspect, fingerprint | ok
+ok
+test max_only_factors_and_profiles_refused ... CLI | --keyfile (Max, M3) | exit 4 | cause   unsupported: --keyfile is a Max-profile factor; Standard files do not use it
+CLI | --yubikey (Max, M3) | exit 4 | cause   unsupported: --yubikey is a Max-profile factor; Standard files do not use it
+CLI | keygen --profile max (M3) | exit 4 | cause   unsupported: keygen --profile max needs --keyfile: a Max passphrase is always combined with a key file in this build
+CLI | Standard and Max keys mixed | exit 4 | cause   malformed input: public key length 1677 (expected 1388294)
+CLI | Max file inspected | exit 4 | cause   malformed input: chunk size 3255120621; version 1 requires 65536
+CLI | passphrase (wordlist source pending) | exit 4 | cause   unsupported: passphrase generation needs the EFF large wordlist, whose source is awaiting a decision (the crates.io package is AGPL-3.0); type a passphrase of at least 20 characters instead
+ok
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 20.83s
+     Running unittests src\lib.rs (E:\tools\pqmax-target-mt\release\build\pqmax-core/67a0e4f9576d28bd\out\pqmax_core-67a0e4f9576d28bd.exe)
+running 0 tests
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests\max_roundtrip.rs (E:\tools\pqmax-target-mt\release\build\pqmax-core/d84a3248e36efea7\out\max_roundtrip-d84a3248e36efea7.exe)
+running 13 tests
+test argon2id_floor_derivation_alone ... MAX | Argon2id floor (2,097,152 KiB, t=4, p=4) + PBKDF2-HMAC-SHA-512 600,000 + key file + HKDF-SHA-512 XOR KMAC256 | one derivation 7.06 s (measured) | test process PID 32820 | peak working set 2055 MiB (measured, whole process)
+ok
+test cli_max_refusals ... MAX | CLI refusal | Max keygen without --keyfile (A14) | exit 4, nothing written | cause   unsupported: keygen --profile max needs --keyfile: a Max passphrase is always combined with a key file in this build
+MAX | CLI refusal | Max encrypt --password without --keyfile (A14) | exit 4, nothing written | cause   unsupported: a Max --password recipient needs --keyfile: a Max passphrase is always combined with a key file in this build
+MAX | CLI refusal | Max keygen --yubikey | exit 4, nothing written | cause   unsupported: --yubikey: the YubiKey factor is implemented behind a trait with a test double only; it is untested on hardware, so this build refuses it
+MAX | CLI refusal | Max encrypt --yubikey | exit 4, nothing written | cause   unsupported: --yubikey: the YubiKey factor is implemented behind a trait with a test double only; it is untested on hardware, so this build refuses it
+MAX | CLI refusal | Max passphrase under 20 characters | exit 10, nothing written | cause   passphrase: at least 20 characters are required
+MAX | CLI refusal | profile mixing: Standard and Max recipients | exit 4, nothing written | cause   unsupported: profile mixing: the recipients' public keys are of different profiles
+MAX | CLI refusal | profile mixing: --profile standard with a Max key | exit 4, nothing written | cause   unsupported: profile mixing: --profile differs from the recipients' public keys
+MAX | CLI refusal | profile mixing: Max file signed with a Standard key | exit 4, nothing written | cause   unsupported: profile mixing: the --sign key is a Standard key and the file is Max
+MAX | CLI refusal | passphrase generation (wordlist decision pending) | exit 4, nothing written | cause   unsupported: passphrase generation needs the EFF large wordlist, whose source is awaiting a decision (the crates.io package is AGPL-3.0); type a passphrase of at least 20 characters instead
+ok
+test cli_max_round_trip ... MAX | CLI | keygen --profile max --sign (passphrase + key file), fingerprint, encrypt -r --sign, inspect, decrypt -i --signer | exit 0 each, content identical | ok
+ok
+test key_bundles_fingerprint_and_secret_file_layout ... MAX | key bundles | public 1388294 bytes (signing 1391083), secret 1459098 bytes (signing); fingerprint SHA3-512; mismatched HQC secret refused on load | ok
+ok
+test multiple_recipients_each_open ... MAX | 3 public keys + passphrase with key file | each of the 4 recipients opens the file; password open 7.0 s (measured) | ok
+ok
+test one_gib_file_round_trip ... MAX | 1 GiB (1,073,741,824 bytes) | file 1107605033 bytes | encrypt 17.9 s (57 MiB/s), decrypt 18.2 s (56 MiB/s) (measured, below-normal priority, XChaCha20 -> Serpent-256-CTR -> AES-256-GCM) | round trip ok
+ok
+test padme_lengths ... MAX | Padmé | 11 hand-computed lengths; worst overhead 5.81 % over 2,006 lengths up to 2 MB (measured) | ok
+ok
+test password_with_key_file ... MAX | passphrase + key file | Argon2id 2,097,152 KiB t=4 p=4 -> PBKDF2-HMAC-SHA-512 600,000 -> HMAC-SHA-512 key file | encrypt 7.0 s, decrypt 6.8 s (measured) | round trip ok
+ok
+test password_with_key_file_and_yubikey_test_double ... MAX | passphrase + key file + YubiKey (test double, untested on hardware) | factors byte 0x03 | round trip ok
+ok
+test rng_mixes_two_sources ... MAX | RNG | output depends on both sources and the counter; layout matches SHA-512(label || counter || AWS-LC || OS); 64 live blocks distinct | ok
+ok
+test serpent_key_size_guard ... MAX | Serpent-256 | the KeyIvInit path refuses a 32-byte key, so the shipped path (new_from_slice + InnerIvInit) is the only one in use | ok
+ok
+test signed_file_and_secret_key_file ... MAX | signed (ML-DSA-87 + SLH-DSA-SHAKE-256s + ECDSA P-521) | signer key from a secret-key file (passphrase + key file; write 6.8 s, read 7.6 s, measured); wrong passphrase refused | round trip ok, all three signatures verified
+ok
+test sizes_to_a_public_key ... MAX | size 0 | public key | header 38377 bytes, 1 chunk(s), padded stream 44 bytes, file 38501 bytes | round trip ok
+MAX | size 1 | public key | header 38377 bytes, 1 chunk(s), padded stream 44 bytes, file 38501 bytes | round trip ok
+MAX | size 65535 | public key | header 38377 bytes, 2 chunk(s), padded stream 67584 bytes, file 106057 bytes | round trip ok
+MAX | size 65536 | public key | header 38377 bytes, 2 chunk(s), padded stream 67584 bytes, file 106057 bytes | round trip ok
+MAX | size 65537 | public key | header 38377 bytes, 2 chunk(s), padded stream 67584 bytes, file 106057 bytes | round trip ok
+MAX | size 196608 | public key | header 38377 bytes, 4 chunk(s), padded stream 200704 bytes, file 239209 bytes | round trip ok
+ok
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 424.57s
+     Running tests\max_tamper.rs (E:\tools\pqmax-target-mt\release\build\pqmax-core/914e31ee9cbd2f04\out\max_tamper-914e31ee9cbd2f04.exe)
+running 10 tests
+test appended_bytes ... TAMPER-MAX | bytes appended (1, 16, 63, 64, tag, last chunk, full chunk; signed and unsigned) | 14 cases | all refused: {"Chunk": 14} | no output file, no temp file (checked on disk after each case)
+ok
+test chunks_dropped_duplicated_reordered_spliced ... TAMPER-MAX | chunks dropped, duplicated, swapped, reordered, spliced from another file | 18 cases | all refused: {"Chunk": 18} | no output file, no temp file (checked on disk after each case)
+ok
+test cross_file_swaps_including_max_against_standard ... TAMPER-MAX | headers, stanzas, nonces, file tags and signature blocks swapped between files; Max against Standard both ways | 16 cases | all refused: {"Chunk": 3, "FileTag": 1, "HeaderAuth": 5, "Malformed": 4, "NoKey": 1, "Signature": 1, "Unsupported": 1} | no output file, no temp file (checked on disk after each case)
+ok
+test each_of_the_three_signatures_must_verify ... TAMPER-MAX | re-sealed signature block: ML-DSA-87 signature by another key | refused: "signature: verification failed (ML-DSA-87 FAILED, SLH-DSA-SHAKE-256s ok, ECDSA P-521 ok)" | no output file, no temp file (checked on disk after each case)
+TAMPER-MAX | re-sealed signature block: SLH-DSA-SHAKE-256s signature by another key | refused: "signature: verification failed (ML-DSA-87 ok, SLH-DSA-SHAKE-256s FAILED, ECDSA P-521 ok)" | no output file, no temp file (checked on disk after each case)
+TAMPER-MAX | re-sealed signature block: ECDSA P-521 signature by another key | refused: "signature: verification failed (ML-DSA-87 ok, SLH-DSA-SHAKE-256s ok, ECDSA P-521 FAILED)" | no output file, no temp file (checked on disk after each case)
+TAMPER-MAX | re-sealed signature block: one bit of the SLH-DSA signature | refused: "signature: verification failed (ML-DSA-87 ok, SLH-DSA-SHAKE-256s FAILED, ECDSA P-521 ok)" | no output file, no temp file (checked on disk after each case)
+TAMPER-MAX | re-sealed signature block: all three by another key, fingerprint kept | refused: "signature: verification failed (ML-DSA-87 FAILED, SLH-DSA-SHAKE-256s FAILED, ECDSA P-521 FAILED)" | no output file, no temp file (checked on disk after each case)
+ok
+test exhaustive_parts_cover_every_bit ... TAMPER-MAX | exhaustive runs split into parts | public-key file: 4 contiguous byte ranges covering 0..38501; password stanza: 3 ranges covering 98..272 | ok
+ok
+test kdf_parameters_below_floor_and_above_ceiling ... TAMPER-MAX | stored Argon2id memory (KiB) 0 | refused before any allocation or derivation in 17.2 ms (measured, incl. file I/O) | "password stanza refused: stanza 0: Argon2id memory 0 KiB below the floor 2097152" | no output file, no temp file (checked on disk after each case)
+TAMPER-MAX | stored Argon2id memory (KiB) 1 | refused before any allocation or derivation in 15.5 ms (measured, incl. file I/O) | "password stanza refused: stanza 0: Argon2id memory 1 KiB below the floor 2097152" | no output file, no temp file (checked on disk after each case)
+TAMPER-MAX | stored Argon2id memory (KiB) 65536 | refused before any allocation or derivation in 9.3 ms (measured, incl. file I/O) | "password stanza refused: stanza 0: Argon2id memory 65536 KiB below the floor 2097152" | no output file, no temp file (checked on disk after each case)
+TAMPER-MAX | stored Argon2id memory (KiB) 2097151 | refused before any allocation or derivation in 9.6 ms (measured, incl. file I/O) | "password stanza refused: stanza 0: Argon2id memory 2097151 KiB below the floor 2097152" | no output file, no temp file (checked on disk after each case)
+TAMPER-MAX | stored Argon2id memory (KiB) 4194305 | refused before any allocation or derivation in 11.2 ms (measured, incl. file I/O) | "password stanza refused: stanza 0: Argon2id memory 4194305 KiB above the ceiling 4194304" | no output file, no temp file (checked on disk after each case)
+TAMPER-MAX | stored Argon2id memory (KiB) 1073741824 | refused before any allocation or derivation in 7.7 ms (measured, incl. file I/O) | "password stanza refused: stanza 0: Argon2id memory 1073741824 KiB above the ceiling 4194304" | no output file, no temp file (checked on disk after each case)
+TAMPER-MAX | stored Argon2id memory (KiB) 4294967295 | refused before any allocation or derivation in 6.9 ms (measured, incl. file I/O) | "password stanza refused: stanza 0: Argon2id memory 4294967295 KiB above the ceiling 4194304" | no output file, no temp file (checked on disk after each case)
+TAMPER-MAX | stored Argon2id passes 0 | refused before any allocation or derivation in 7.7 ms (measured, incl. file I/O) | "password stanza refused: stanza 0: Argon2id passes 0 below the floor 4" | no output file, no temp file (checked on disk after each case)
+TAMPER-MAX | stored Argon2id passes 1 | refused before any allocation or derivation in 7.2 ms (measured, incl. file I/O) | "password stanza refused: stanza 0: Argon2id passes 1 below the floor 4" | no output file, no temp file (checked on disk after each case)
+TAMPER-MAX | stored Argon2id passes 3 | refused before any allocation or derivation in 12.0 ms (measured, incl. file I/O) | "password stanza refused: stanza 0: Argon2id passes 3 below the floor 4" | no output file, no temp file (checked on disk after each case)
+TAMPER-MAX | stored Argon2id passes 17 | refused before any allocation or derivation in 7.0 ms (measured, incl. file I/O) | "password stanza refused: stanza 0: Argon2id passes 17 above the ceiling 16" | no output file, no temp file (checked on disk after each case)
+TAMPER-MAX | stored Argon2id passes 1000 | refused before any allocation or derivation in 16.5 ms (measured, incl. file I/O) | "password stanza refused: stanza 0: Argon2id passes 1000 above the ceiling 16" | no output file, no temp file (checked on disk after each case)
+TAMPER-MAX | stored Argon2id passes 4294967295 | refused before any allocation or derivation in 11.8 ms (measured, incl. file I/O) | "password stanza refused: stanza 0: Argon2id passes 4294967295 above the ceiling 16" | no output file, no temp file (checked on disk after each case)
+TAMPER-MAX | stored Argon2id lanes 0 | refused before any allocation or derivation in 10.4 ms (measured, incl. file I/O) | "password stanza refused: stanza 0: Argon2id lanes 0 (must be 4)" | no output file, no temp file (checked on disk after each case)
+TAMPER-MAX | stored Argon2id lanes 1 | refused before any allocation or derivation in 7.3 ms (measured, incl. file I/O) | "password stanza refused: stanza 0: Argon2id lanes 1 (must be 4)" | no output file, no temp file (checked on disk after each case)
+TAMPER-MAX | stored Argon2id lanes 3 | refused before any allocation or derivation in 8.4 ms (measured, incl. file I/O) | "password stanza refused: stanza 0: Argon2id lanes 3 (must be 4)" | no output file, no temp file (checked on disk after each case)
+TAMPER-MAX | stored Argon2id lanes 5 | refused before any allocation or derivation in 7.1 ms (measured, incl. file I/O) | "password stanza refused: stanza 0: Argon2id lanes 5 (must be 4)" | no output file, no temp file (checked on disk after each case)
+TAMPER-MAX | stored Argon2id lanes 255 | refused before any allocation or derivation in 7.5 ms (measured, incl. file I/O) | "password stanza refused: stanza 0: Argon2id lanes 255 (must be 4)" | no output file, no temp file (checked on disk after each case)
+TAMPER-MAX | stored Argon2id lanes 4294967295 | refused before any allocation or derivation in 7.8 ms (measured, incl. file I/O) | "password stanza refused: stanza 0: Argon2id lanes 4294967295 (must be 4)" | no output file, no temp file (checked on disk after each case)
+TAMPER-MAX | stored PBKDF2 iterations 0 | refused before any allocation or derivation in 7.2 ms (measured, incl. file I/O) | "password stanza refused: stanza 0: PBKDF2-HMAC-SHA-512 iterations 0 below the floor 600000" | no output file, no temp file (checked on disk after each case)
+TAMPER-MAX | stored PBKDF2 iterations 1 | refused before any allocation or derivation in 11.2 ms (measured, incl. file I/O) | "password stanza refused: stanza 0: PBKDF2-HMAC-SHA-512 iterations 1 below the floor 600000" | no output file, no temp file (checked on disk after each case)
+TAMPER-MAX | stored PBKDF2 iterations 599999 | refused before any allocation or derivation in 6.9 ms (measured, incl. file I/O) | "password stanza refused: stanza 0: PBKDF2-HMAC-SHA-512 iterations 599999 below the floor 600000" | no output file, no temp file (checked on disk after each case)
+TAMPER-MAX | stored PBKDF2 iterations 67108865 | refused before any allocation or derivation in 7.7 ms (measured, incl. file I/O) | "password stanza refused: stanza 0: PBKDF2-HMAC-SHA-512 iterations 67108865 above the ceiling 67108864" | no output file, no temp file (checked on disk after each case)
+TAMPER-MAX | stored PBKDF2 iterations 1073741824 | refused before any allocation or derivation in 7.0 ms (measured, incl. file I/O) | "password stanza refused: stanza 0: PBKDF2-HMAC-SHA-512 iterations 1073741824 above the ceiling 67108864" | no output file, no temp file (checked on disk after each case)
+TAMPER-MAX | stored PBKDF2 iterations 4294967295 | refused before any allocation or derivation in 10.9 ms (measured, incl. file I/O) | "password stanza refused: stanza 0: PBKDF2-HMAC-SHA-512 iterations 4294967295 above the ceiling 67108864" | no output file, no temp file (checked on disk after each case)
+TAMPER-MAX | stored factors byte 0x04 (undefined bits) | refused at parse: "malformed input: stanza 0: undefined factor bits 0x04" | no output file, no temp file (checked on disk after each case)
+TAMPER-MAX | stored factors byte 0x80 (undefined bits) | refused at parse: "malformed input: stanza 0: undefined factor bits 0x80" | no output file, no temp file (checked on disk after each case)
+TAMPER-MAX | stored factors byte 0xff (undefined bits) | refused at parse: "malformed input: stanza 0: undefined factor bits 0xff" | no output file, no temp file (checked on disk after each case)
+TAMPER-MAX | 5 password stanzas | refused before any derivation in 6.9 ms (measured) | "password stanza refused: header: 5 password stanzas (max 4)" | no output file, no temp file (checked on disk after each case)
+TAMPER-MAX | KDF parameters below the floor / above the ceiling, undefined factors, stanza cap | 29 cases | all refused | no output file, no temp file (checked on disk after each case)
+ok
+test secret_key_file_cases ... TAMPER-MAX | Max secret-key file given to decrypt | refused: "malformed input: this is a pqmax secret-key file; it is never decrypted to disk" | no output file, no temp file (checked on disk after each case)
+TAMPER-MAX | Max secret-key file, one bit flipped in the payload | refused: Chunk "chunk 22: authentication failed (file modified, reordered, truncated or extended)" | read in memory, never written to disk (by design)
+ok
+test tampered_padme_padding ... TAMPER-MAX | Padmé padding, content 100 bytes: padding byte 0x01 (6 padding bytes) | refused: "metadata: padding bytes are not zero" | no output file, no temp file (checked on disk after each case)
+TAMPER-MAX | Padmé padding, content 100 bytes: padding byte 0x80 | refused: "metadata: padding bytes are not zero" | no output file, no temp file (checked on disk after each case)
+TAMPER-MAX | Padmé padding, content 100 bytes: no padding (length not Padmé's) | refused: "metadata: padding length does not match Padmé" | no output file, no temp file (checked on disk after each case)
+TAMPER-MAX | Padmé padding, content 100 bytes: one zero byte more than Padmé | refused: "metadata: padding length does not match Padmé" | no output file, no temp file (checked on disk after each case)
+TAMPER-MAX | Padmé padding, content 65000 bytes: padding byte 0x01 (498 padding bytes) | refused: "metadata: padding bytes are not zero" | no output file, no temp file (checked on disk after each case)
+TAMPER-MAX | Padmé padding, content 65000 bytes: padding byte 0x80 | refused: "metadata: padding bytes are not zero" | no output file, no temp file (checked on disk after each case)
+TAMPER-MAX | Padmé padding, content 65000 bytes: no padding (length not Padmé's) | refused: "metadata: padding length does not match Padmé" | no output file, no temp file (checked on disk after each case)
+TAMPER-MAX | Padmé padding, content 65000 bytes: one zero byte more than Padmé | refused: "metadata: padding length does not match Padmé" | no output file, no temp file (checked on disk after each case)
+TAMPER-MAX | Padmé padding, content 65537 bytes: padding byte 0x01 (2009 padding bytes) | refused: "metadata: padding bytes are not zero" | no output file, no temp file (checked on disk after each case)
+TAMPER-MAX | Padmé padding, content 65537 bytes: padding byte 0x80 | refused: "metadata: padding bytes are not zero" | no output file, no temp file (checked on disk after each case)
+TAMPER-MAX | Padmé padding, content 65537 bytes: no padding (length not Padmé's) | refused: "metadata: padding length does not match Padmé" | no output file, no temp file (checked on disk after each case)
+TAMPER-MAX | Padmé padding, content 65537 bytes: one zero byte more than Padmé | refused: "metadata: padding length does not match Padmé" | no output file, no temp file (checked on disk after each case)
+ok
+test truncation_at_every_chunk_boundary_and_mid_chunk ... TAMPER-MAX | truncation (unsigned, 4 chunks, 239209 bytes) | 36 cut points (every chunk boundary, mid-chunk, header, tag) | all refused: {"Chunk": 20, "Truncated": 16} | no output file, no temp file (checked on disk after each case)
+TAMPER-MAX | truncation (signed, 4 chunks, 273840 bytes) | 41 cut points (every chunk boundary, mid-chunk, header, tag, signature block) | all refused: {"Chunk": 24, "Truncated": 17} | no output file, no temp file (checked on disk after each case)
+ok
+test wrong_key_passphrase_key_file_and_yubikey_response ... TAMPER-MAX | public-key file, wrong secret key | refused: NoKey in 0.6 s (measured) | "key: no recipient stanza opens with the supplied key or passphrase" | no output file, no temp file (checked on disk after each case)
+TAMPER-MAX | public-key file, passphrase + key file | refused: NoKey in 0.0 s (measured) | "key: no recipient stanza opens with the supplied key or passphrase" | no output file, no temp file (checked on disk after each case)
+TAMPER-MAX | passphrase + key file file, wrong passphrase | refused: NoKey in 6.6 s (measured) | "key: no recipient stanza opens with the supplied key or passphrase" | no output file, no temp file (checked on disk after each case)
+TAMPER-MAX | passphrase + key file file, wrong key file | refused: NoKey in 6.8 s (measured) | "key: no recipient stanza opens with the supplied key or passphrase" | no output file, no temp file (checked on disk after each case)
+TAMPER-MAX | passphrase + key file file, key file missing | refused: NoKey in 0.0 s (measured) | "key: no recipient stanza opens with the supplied key or passphrase" | no output file, no temp file (checked on disk after each case)
+TAMPER-MAX | passphrase + key file file, extra YubiKey response | refused: NoKey in 0.0 s (measured) | "key: no recipient stanza opens with the supplied key or passphrase" | no output file, no temp file (checked on disk after each case)
+TAMPER-MAX | passphrase + key file file, a secret key | refused: NoKey in 0.0 s (measured) | "key: no recipient stanza opens with the supplied key or passphrase" | no output file, no temp file (checked on disk after each case)
+TAMPER-MAX | passphrase + key file + YubiKey file, wrong YubiKey response | refused: NoKey in 7.0 s (measured) | "key: no recipient stanza opens with the supplied key or passphrase" | no output file, no temp file (checked on disk after each case)
+TAMPER-MAX | passphrase + key file + YubiKey file, YubiKey missing | refused: NoKey in 0.0 s (measured) | "key: no recipient stanza opens with the supplied key or passphrase" | no output file, no temp file (checked on disk after each case)
+TAMPER-MAX | signed file, another signer's public key | refused: Signature in 0.8 s (measured) | "signature: signed by c017 08b8 06e6 ab98 4520 043c ce71 244a, not by the supplied --signer key" | no output file, no temp file (checked on disk after each case)
+TAMPER-MAX | signed file, --signer key without signature keys | refused: Signature in 0.0 s (measured) | "signature: the --signer public key has no signature keys" | no output file, no temp file (checked on disk after each case)
+TAMPER-MAX | signed file, no --signer | refused: Signature in 0.0 s (measured) | "signature: the file is signed: pass the signer's public key (--signer <pub>) to verify it" | no output file, no temp file (checked on disk after each case)
+TAMPER-MAX | unsigned file, --signer given | refused: Signature in 0.0 s (measured) | "signature: --signer was given but the file is not signed" | no output file, no temp file (checked on disk after each case)
+ok
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 8 filtered out; finished in 852.94s
+     Running tests\runtime_boundary.rs (E:\tools\pqmax-target-mt\release\build\pqmax-core/e13ea8c29ccc7a29\out\runtime_boundary-e13ea8c29ccc7a29.exe)
+running 5 tests
+test decoy_aws_lc_dll_on_path_or_in_current_folder_is_not_loaded ... DLL-LOAD | packaged folder, no decoy | exit 0, "pqmax 0.2.0" | ok
+DLL-LOAD | control: exe without its DLL, not-a-PE decoy first on PATH and in the current folder | process did not start (exit Some(-1073741521)) - the decoy is effective | ok
+DLL-LOAD | packaged exe, not-a-PE decoy first on PATH and in the current folder | exit 0, "pqmax 0.2.0": the DLL beside the exe was loaded, the decoy was not | ok
+DLL-LOAD | control: exe without its DLL, version.dll renamed decoy first on PATH and in the current folder | process did not start (exit Some(-1073741511)) - the decoy is effective | ok
+DLL-LOAD | packaged exe, version.dll renamed decoy first on PATH and in the current folder | exit 0, "pqmax 0.2.0": the DLL beside the exe was loaded, the decoy was not | ok
+ok
+test kem_buffers_cross_both_ways_under_the_shipped_build ... BOUNDARY | FrodoKEM-1344-SHAKE | 20 rounds of keygen/encaps/decaps; Rust-allocated inputs, liboqs-written outputs, liboqs objects freed on drop | ok
+BOUNDARY | Classic McEliece-8192128 | 4 rounds of keygen/encaps/decaps; Rust-allocated inputs, liboqs-written outputs, liboqs objects freed on drop | ok
+BOUNDARY | HQC-256 | 20 rounds of keygen/encaps/decaps; Rust-allocated inputs, liboqs-written outputs, liboqs objects freed on drop | ok
+ok
+test no_c_runtime_dll_is_imported ... BOUNDARY | this test binary imports ["bcryptprimitives.dll", "aws_lc_fips_0_14_5_crypto.dll", "KERNEL32.dll", "ntdll.dll", "USERENV.dll", "api-ms-win-core-synch-l1-2-0.dll", "bcrypt.dll"] | no C runtime DLL (static CRT) | ok
+BOUNDARY | pqmax.exe imports ["bcryptprimitives.dll", "kernel32.dll", "aws_lc_fips_0_14_5_crypto.dll", "KERNEL32.dll", "ntdll.dll", "api-ms-win-core-synch-l1-2-0.dll", "bcrypt.dll"] | no C runtime DLL, no liboqs DLL (static) | ok
+BOUNDARY | aws_lc_fips_0_14_5_crypto.dll imports ["WS2_32.dll", "KERNEL32.dll"] | no C runtime DLL (MultiThreaded) | ok
+ok
+test pqmax_core_wrappers_round_trip ... BOUNDARY | pqmax-core pqc wrappers (3 KEMs + SLH-DSA) | round trip, short key refused, length gate | ok
+ok
+test slh_dsa_buffers_cross_both_ways_under_the_shipped_build ... BOUNDARY | SLH-DSA-SHAKE-256s | 3 rounds of keygen/sign/verify; Rust-allocated inputs, liboqs-written outputs, liboqs objects freed on drop | ok
+ok
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 243.45s
+     Running tests\standard_roundtrip.rs (E:\tools\pqmax-target-mt\release\build\pqmax-core/3851c49aa54accf9\out\standard_roundtrip-3851c49aa54accf9.exe)
+running 15 tests
+test file_api_restores_name_and_mtime ... RT | file API | name, mtime, -o file, no overwrite | ok
+ok
+test golden_files_decrypt_byte_exactly ... GOLDEN | public-key.pqx | 72006 bytes | decrypts byte-exactly
+GOLDEN | password.pqx | 70377 bytes | decrypts byte-exactly
+GOLDEN | signed.pqx | 76809 bytes | decrypts byte-exactly
+ok
+test golden_header_layout_matches_format_md ... GOLDEN | public-key.pqx | header 1880 bytes, 2 chunk(s), file tag 48 | layout matches FORMAT.md
+ok
+test golden_keys_have_expected_fingerprints ... ok
+test multiple_recipients ... RT | 2 public keys + 1 passphrase | each opens, others refused | ok
+ok
+test one_gib_streamed ... RT | 1 GiB streamed (file) | encrypt 5.4 s (191 MiB/s) | decrypt 3.0 s (337 MiB/s) | SHA-256 match | measured, includes disk I/O on E:
+ok
+test password_recipient ... RT | passphrase (PBKDF2 600000) | decrypt 0.30 s | ok
+ok
+test rule_cnsa_secret_first ... RULE | CNSA-approved secret first (ss_mlkem || ss_ecdh) | ok
+ok
+test rule_malformed_mlkem_key_rejected ... RULE | malformed ML-KEM-1024 key rejected on use | ok
+ok
+test rule_mldsa_empty_context_signatures ... RULE | ML-DSA-87 signs with an empty context (cross-checked against liboqs in pqmax-kat) | ok
+ok
+test rule_pbkdf2_floor_and_ceiling ... RULE | stored PBKDF2 iterations 599999 (below floor) refused before any derivation in 0.00 ms | "stanza 0: iterations 599999 below the floor 600000"
+RULE | stored PBKDF2 iterations 67108865 (above ceiling) refused before any derivation in 0.00 ms | "stanza 0: iterations 67108865 above the ceiling 67108864"
+RULE | stored PBKDF2 iterations 4294967295 (u32::MAX) refused before any derivation in 0.00 ms | "stanza 0: iterations 4294967295 above the ceiling 67108864"
+RULE | floor 600000 accepted; ceiling 67108864 | ok
+ok
+test rule_unknown_metadata_and_trailing_refused ... RULE | unknown metadata field, trailing bytes, unsafe stored names refused | ok
+ok
+test secret_key_file_roundtrip ... RT | secret-key file | write, reload, wrong passphrase refused, never written to disk in clear | ok
+ok
+test signed_files ... RT | signed (ML-DSA-87 + ECDSA P-384) | size 0 | right signer ok, wrong signer and missing --signer refused
+RT | signed (ML-DSA-87 + ECDSA P-384) | size 65536 | right signer ok, wrong signer and missing --signer refused
+RT | signed (ML-DSA-87 + ECDSA P-384) | size 200000 | right signer ok, wrong signer and missing --signer refused
+ok
+test sizes_public_key ... RT | public key | size 0 | 1 chunk(s) | file 1986 bytes | ok
+RT | public key | size 1 | 1 chunk(s) | file 1987 bytes | ok
+RT | public key | size 65535 | 2 chunk(s) | file 67537 bytes | ok
+RT | public key | size 65536 | 2 chunk(s) | file 67538 bytes | ok
+RT | public key | size 65537 | 2 chunk(s) | file 67539 bytes | ok
+RT | public key | size 196608 | 4 chunk(s) | file 198642 bytes | ok
+RT | public key | size 65493 | 1 chunk(s) | file 67479 bytes | ok
+RT | public key | size 65494 | 1 chunk(s) | file 67480 bytes | ok
+RT | public key | size 65495 | 2 chunk(s) | file 67497 bytes | ok
+RT | public key | size 131030 | 2 chunk(s) | file 133032 bytes | ok
+ok
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 16.64s
+     Running tests\standard_tamper.rs (E:\tools\pqmax-target-mt\release\build\pqmax-core/cdd4c71c08b0538b\out\standard_tamper-cdd4c71c08b0538b.exe)
+running 10 tests
+test appended_bytes ... TAMPER | bytes appended (1, 16, 47, 48, tag, last chunk, full chunk; signed and unsigned) | 14 cases | all refused: {"Chunk": 14} | no output file, no temp file (checked on disk after each case)
+ok
+test chunks_dropped_duplicated_reordered_spliced ... TAMPER | chunks dropped, duplicated, swapped, reordered, spliced from another file | 18 cases | all refused: {"Chunk": 18} | no output file, no temp file (checked on disk after each case)
+ok
+test exhaustive_bit_flips_password_stanza_at_floor ... TAMPER | password stanza at PBKDF2 600,000, every single-bit flip | bytes 82..83 stanza type | Malformed 7, Unsupported 1
+TAMPER | password stanza at PBKDF2 600,000, every single-bit flip | bytes 83..87 stanza length | Malformed 32
+TAMPER | password stanza at PBKDF2 600,000, every single-bit flip | bytes 87..119 PBKDF2 salt | NoKey 256
+TAMPER | password stanza at PBKDF2 600,000, every single-bit flip | bytes 119..123 iterations | KdfParams 14, NoKey 18
+TAMPER | password stanza at PBKDF2 600,000, every single-bit flip | bytes 123..203 wrapped file key | NoKey 640
+TAMPER | password stanza (121 bytes incl. type and length) | 968 single-bit flips | 968 refused, 0 accepted | 117.6 s on 4 threads (measured) | no output file, no temp file (checked on disk after each case)
+TAMPER | password stanza | maximum duration of one case 23.71 s (measured) at bit 953 (byte 119), stored iterations 34154432 | ceiling 67108864 bounds this
+ok
+test exhaustive_bit_flips_public_key_file ... TAMPER | public-key file, every single-bit flip | bytes 0..8 magic | Malformed 64
+TAMPER | public-key file, every single-bit flip | bytes 8..10 version | Unsupported 16
+TAMPER | public-key file, every single-bit flip | bytes 10..11 profile | Malformed 8
+TAMPER | public-key file, every single-bit flip | bytes 11..12 flags | Malformed 7, Signature 1
+TAMPER | public-key file, every single-bit flip | bytes 12..44 file salt | NoKey 256
+TAMPER | public-key file, every single-bit flip | bytes 44..76 payload salt | HeaderAuth 256
+TAMPER | public-key file, every single-bit flip | bytes 76..80 chunk size | Malformed 32
+TAMPER | public-key file, every single-bit flip | bytes 80..82 stanza count | Malformed 16
+TAMPER | public-key file, every single-bit flip | bytes 82..83 stanza type | Malformed 7, Unsupported 1
+TAMPER | public-key file, every single-bit flip | bytes 83..87 stanza length | Malformed 32
+TAMPER | public-key file, every single-bit flip | bytes 87..1655 ML-KEM-1024 ciphertext | NoKey 12544
+TAMPER | public-key file, every single-bit flip | bytes 1655..1752 ECDH P-384 ephemeral | NoKey 776
+TAMPER | public-key file, every single-bit flip | bytes 1752..1832 wrapped file key | NoKey 640
+TAMPER | public-key file, every single-bit flip | bytes 1832..1880 header MAC | HeaderAuth 384
+TAMPER | public-key file, every single-bit flip | bytes 1880..2038 chunk 0 | Chunk 1264
+TAMPER | public-key file, every single-bit flip | bytes 2038..2086 file tag | FileTag 384
+TAMPER | public-key file (2086 bytes, 100-byte content) | 16688 single-bit flips | 16688 refused, 0 accepted, 0 outputs or temp files left | 38.1 s on 4 threads (measured) | slowest case 86.7 ms
+ok
+test exhaustive_bit_flips_signature_block_and_file_tag ... TAMPER | signed file, every bit of file tag and signature block | bytes 2039..2087 file tag | FileTag 384
+TAMPER | signed file, every bit of file tag and signature block | bytes 2087..6890 signature block | Signature 38424
+TAMPER | signed file (6890 bytes) | 38808 single-bit flips in the last 4851 bytes | 38808 refused, 0 accepted | 90.8 s (measured) | no output file, no temp file (checked on disk after each case)
+ok
+test headers_stanzas_tags_and_signature_blocks_swapped ... TAMPER | headers, stanzas, file tags and signature blocks swapped between files | 11 cases | all refused: {"Chunk": 3, "FileTag": 1, "HeaderAuth": 4, "NoKey": 2, "Signature": 1} | no output file, no temp file (checked on disk after each case)
+ok
+test password_stanza_limit ... TAMPER | 4 password stanzas, passphrase matches the 4th | decrypts in 1.37 s (measured, 4 PBKDF2 runs at 600,000) | ok
+TAMPER | 5 password stanzas | refused before any derivation in 8.0 ms (measured, incl. file I/O) | "password stanza refused: header: 5 password stanzas (max 4)" | no output file, no temp file (checked on disk after each case)
+TAMPER | encrypt to 5 passphrases | refused, nothing written | ok
+ok
+test stored_iterations_below_floor_and_above_ceiling ... TAMPER | stored iterations 0 | refused before any derivation in 11.4 ms (measured, incl. file I/O) | "password stanza refused: stanza 0: iterations 0 below the floor 600000" | no output file, no temp file (checked on disk after each case)
+TAMPER | stored iterations 1 | refused before any derivation in 5.9 ms (measured, incl. file I/O) | "password stanza refused: stanza 0: iterations 1 below the floor 600000" | no output file, no temp file (checked on disk after each case)
+TAMPER | stored iterations 100000 | refused before any derivation in 13.1 ms (measured, incl. file I/O) | "password stanza refused: stanza 0: iterations 100000 below the floor 600000" | no output file, no temp file (checked on disk after each case)
+TAMPER | stored iterations 599999 | refused before any derivation in 13.3 ms (measured, incl. file I/O) | "password stanza refused: stanza 0: iterations 599999 below the floor 600000" | no output file, no temp file (checked on disk after each case)
+TAMPER | stored iterations 67108865 | refused before any derivation in 8.9 ms (measured, incl. file I/O) | "password stanza refused: stanza 0: iterations 67108865 above the ceiling 67108864" | no output file, no temp file (checked on disk after each case)
+TAMPER | stored iterations 1073741824 | refused before any derivation in 9.4 ms (measured, incl. file I/O) | "password stanza refused: stanza 0: iterations 1073741824 above the ceiling 67108864" | no output file, no temp file (checked on disk after each case)
+TAMPER | stored iterations 4294967295 | refused before any derivation in 10.2 ms (measured, incl. file I/O) | "password stanza refused: stanza 0: iterations 4294967295 above the ceiling 67108864" | no output file, no temp file (checked on disk after each case)
+ok
+test truncation_at_every_chunk_boundary_and_mid_chunk ... TAMPER | truncation (unsigned, 4 chunks, 198640 bytes) | 33 cut points (every chunk boundary, mid-chunk, header, tag) | all refused: {"Chunk": 19, "Truncated": 14} | no output file, no temp file (checked on disk after each case)
+TAMPER | truncation (signed, 4 chunks, 203443 bytes) | 38 cut points (every chunk boundary, mid-chunk, header, tag, signature block) | all refused: {"Chunk": 24, "Truncated": 14} | no output file, no temp file (checked on disk after each case)
+ok
+test wrong_key_and_wrong_password ... TAMPER | public-key file, wrong secret key | refused: NoKey | "key: no recipient stanza opens with the supplied key or passphrase" | no output file, no temp file (checked on disk after each case)
+TAMPER | public-key file, a passphrase | refused: NoKey | "key: no recipient stanza opens with the supplied key or passphrase" | no output file, no temp file (checked on disk after each case)
+TAMPER | password file, wrong passphrase | refused: NoKey | "key: no recipient stanza opens with the supplied key or passphrase" | no output file, no temp file (checked on disk after each case)
+TAMPER | password file, a secret key | refused: NoKey | "key: no recipient stanza opens with the supplied key or passphrase" | no output file, no temp file (checked on disk after each case)
+TAMPER | signed file, another signer's public key | refused: Signature | "signature: signed by 945a 473f ca9b f9d8 fc55 5ad2 382a 28ac, not by the supplied --signer key" | no output file, no temp file (checked on disk after each case)
+TAMPER | signed file, --signer key without signature keys | refused: Signature | "signature: the --signer public key has no signature keys" | no output file, no temp file (checked on disk after each case)
+TAMPER | signed file, signer of the wrong recipient key | refused: NoKey | "key: no recipient stanza opens with the supplied key or passphrase" | no output file, no temp file (checked on disk after each case)
+ok
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 253.18s
+     Running unittests src\lib.rs (E:\tools\pqmax-target-mt\release\build\pqmax-kat/7a0a1a107a87f0e0\out\pqmax_kat-7a0a1a107a87f0e0.exe)
+running 0 tests
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests\api_probe.rs (E:\tools\pqmax-target-mt\release\build\pqmax-kat/0568e5cd928a4062\out\api_probe-0568e5cd928a4062.exe)
+running 3 tests
+test fips_mode_and_versions ... probe: FIPS_mode() = 1
+probe: awslc_version() = 4.3.0
+probe: fips_version() = Some(4)
+ok
+test ml_dsa_87_reachable ... probe: aws_lc_rs::signature::ML_DSA_87_SIGNING reachable (pk 2592, sig 4627)
+ok
+test ml_kem_1024_reachable ... probe: aws_lc_rs::kem::ML_KEM_1024 reachable (ek 1568, ct 1568, ss 32)
+ok
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+     Running tests\cross_checks.rs (E:\tools\pqmax-target-mt\release\build\pqmax-kat/177435ca12470218\out\cross_checks-177435ca12470218.exe)
+running 2 tests
+test ml_kem_1024_three_way ... KAT | ML-KEM-1024 | keys aws-lc-rs / encaps aws-lc-rs / decaps aws-lc-rs | cross-implementation (R24, not a KAT) | acvp/ML-KEM-encapDecap-FIPS203/internalProjection.json | sha256=42d4cf0816c9998fd43259ffd28773944be096a94dff2140346fa3f6de75f055 | passed=50 failed=0 not_reachable=0
+KAT | ML-KEM-1024 | keys aws-lc-rs / encaps liboqs / decaps aws-lc-rs | cross-implementation (R24, not a KAT) | acvp/ML-KEM-encapDecap-FIPS203/internalProjection.json | sha256=42d4cf0816c9998fd43259ffd28773944be096a94dff2140346fa3f6de75f055 | passed=50 failed=0 not_reachable=0
+KAT | ML-KEM-1024 | keys aws-lc-rs / encaps ml-kem / decaps aws-lc-rs | cross-implementation (R24, not a KAT) | acvp/ML-KEM-encapDecap-FIPS203/internalProjection.json | sha256=42d4cf0816c9998fd43259ffd28773944be096a94dff2140346fa3f6de75f055 | passed=50 failed=0 not_reachable=0
+KAT | ML-KEM-1024 | keys liboqs / encaps aws-lc-rs / decaps liboqs | cross-implementation (R24, not a KAT) | acvp/ML-KEM-encapDecap-FIPS203/internalProjection.json | sha256=42d4cf0816c9998fd43259ffd28773944be096a94dff2140346fa3f6de75f055 | passed=50 failed=0 not_reachable=0
+KAT | ML-KEM-1024 | keys liboqs / encaps liboqs / decaps liboqs | cross-implementation (R24, not a KAT) | acvp/ML-KEM-encapDecap-FIPS203/internalProjection.json | sha256=42d4cf0816c9998fd43259ffd28773944be096a94dff2140346fa3f6de75f055 | passed=50 failed=0 not_reachable=0
+KAT | ML-KEM-1024 | keys liboqs / encaps ml-kem / decaps liboqs | cross-implementation (R24, not a KAT) | acvp/ML-KEM-encapDecap-FIPS203/internalProjection.json | sha256=42d4cf0816c9998fd43259ffd28773944be096a94dff2140346fa3f6de75f055 | passed=50 failed=0 not_reachable=0
+KAT | ML-KEM-1024 | keys ml-kem / encaps aws-lc-rs / decaps ml-kem | cross-implementation (R24, not a KAT) | acvp/ML-KEM-encapDecap-FIPS203/internalProjection.json | sha256=42d4cf0816c9998fd43259ffd28773944be096a94dff2140346fa3f6de75f055 | passed=50 failed=0 not_reachable=0
+KAT | ML-KEM-1024 | keys ml-kem / encaps liboqs / decaps ml-kem | cross-implementation (R24, not a KAT) | acvp/ML-KEM-encapDecap-FIPS203/internalProjection.json | sha256=42d4cf0816c9998fd43259ffd28773944be096a94dff2140346fa3f6de75f055 | passed=50 failed=0 not_reachable=0
+KAT | ML-KEM-1024 | keys ml-kem / encaps ml-kem / decaps ml-kem | cross-implementation (R24, not a KAT) | acvp/ML-KEM-encapDecap-FIPS203/internalProjection.json | sha256=42d4cf0816c9998fd43259ffd28773944be096a94dff2140346fa3f6de75f055 | passed=50 failed=0 not_reachable=0
+KAT | ML-KEM-1024 | liboqs dk -> ml-kem / aws-lc-rs | dk encoding interchange (not a KAT) | acvp/ML-KEM-encapDecap-FIPS203/internalProjection.json | sha256=42d4cf0816c9998fd43259ffd28773944be096a94dff2140346fa3f6de75f055 | passed=50 failed=0 not_reachable=0
+ok
+test pbkdf2_sha384_sha512_cross_check ... KAT | PBKDF2-HMAC-SHA-384 | aws-lc-rs vs pbkdf2 0.13.0 + sha2 0.11.3 | cross-implementation on random and boundary inputs (not a KAT; the file column only anchors the result line, no vectors are read from it) | ietf/rfc7914.txt | sha256=df55932f8b6a5d271f36a634d91a25903724e189ba6c120bf7257cd47f10b197 | passed=680 failed=0 not_reachable=0
+KAT | PBKDF2-HMAC-SHA-512 | aws-lc-rs vs pbkdf2 0.13.0 + sha2 0.11.3 | cross-implementation on random and boundary inputs (not a KAT; the file column only anchors the result line, no vectors are read from it) | ietf/rfc7914.txt | sha256=df55932f8b6a5d271f36a634d91a25903724e189ba6c120bf7257cd47f10b197 | passed=680 failed=0 not_reachable=0
+ok
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.40s
+     Running tests\kat_awslc.rs (E:\tools\pqmax-target-mt\release\build\pqmax-kat/0c4d80653ed6c799\out\kat_awslc-0c4d80653ed6c799.exe)
+running 22 tests
+test aes256_gcm_cavp_decrypt ... KAT | AES-256-GCM | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | decrypt (CAVP) | cavp/gcmDecrypt256.rsp | sha256=ed318735a517d5a85c82d2846c23dcf56e57a352fb0f0a163d9e7617a7bd12ad | passed=375 failed=0 not_reachable=7500 [5250: IV length != 96 bits; aws-lc-rs AES_256_GCM takes 96-bit nonces; 2250: tag length != 128 bits; aws-lc-rs AES_256_GCM verifies 128-bit tags]
+ok
+test aes256_gcm_cavp_encrypt ... KAT | AES-256-GCM | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | encrypt (CAVP ExtIV) | cavp/gcmEncryptExtIV256.rsp | sha256=4448b4998c3f58cd9f5542ddf7c573189a721ff3d3ac24cd5177bb4910a787f8 | passed=375 failed=0 not_reachable=7500 [5250: IV length != 96 bits; aws-lc-rs AES_256_GCM takes 96-bit nonces; 2250: tag length != 128 bits; aws-lc-rs AES_256_GCM emits 128-bit tags]
+ok
+test aes_gcm_acvp_sample ... KAT | AES-256-GCM | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | AFT | acvp/ACVP-AES-GCM-1.0/internalProjection.json | sha256=0703118c1f751f32cdb8d32b8e54d5f80eb9bbe7bb99b83a6b0221cb40b34f0e | passed=0 failed=0 not_reachable=60 [60: json-files sample has AES-128 groups only (not a pqmax algorithm)]
+ok
+test ec_public_key_validation ... KAT | EC P-384 public key | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | PKV (CAVP) via agreement::agree | cavp/PKV.rsp | sha256=1d33551c1a199b1fc2b0e4075cdfd52d4830503ef37e6b16f04ce617d524f3f1 | passed=12 failed=0 not_reachable=0
+KAT | EC P-521 public key | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | PKV (CAVP) via agreement::agree | cavp/PKV.rsp | sha256=1d33551c1a199b1fc2b0e4075cdfd52d4830503ef37e6b16f04ce617d524f3f1 | passed=12 failed=0 not_reachable=0
+KAT | EC P-384 public key | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | ECDSA keyVer (ACVP) via agreement::agree | acvp/ECDSA-KeyVer-FIPS186-5/internalProjection.json | sha256=b8c47508838e8fb9f57eac1fbfda75a4f0b7d340e3a685bc667a19fc8c8c4aaa | passed=3 failed=0 not_reachable=0
+KAT | EC P-521 public key | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | ECDSA keyVer (ACVP) via agreement::agree | acvp/ECDSA-KeyVer-FIPS186-5/internalProjection.json | sha256=b8c47508838e8fb9f57eac1fbfda75a4f0b7d340e3a685bc667a19fc8c8c4aaa | passed=3 failed=0 not_reachable=0
+ok
+test ecdh_cavp ... KAT | ECDH P-384 | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | CDH primitive (CAVP) | cavp/KAS_ECC_CDH_PrimitiveTest.txt | sha256=456068d3f8aad8ac62a03d19ed3173f00ad51f42b51aeab4753c20f30c01cf23 | passed=25 failed=0 not_reachable=0
+KAT | ECDH P-521 | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | CDH primitive (CAVP) | cavp/KAS_ECC_CDH_PrimitiveTest.txt | sha256=456068d3f8aad8ac62a03d19ed3173f00ad51f42b51aeab4753c20f30c01cf23 | passed=25 failed=0 not_reachable=0
+ok
+test ecdsa_sigver_acvp ... KAT | ECDSA P-521/SHA-512 | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | sigVer (ACVP FIPS 186-5) | acvp/ECDSA-SigVer-FIPS186-5/internalProjection.json | sha256=45f9e9425e68b099d9c029e0e75ec04e9cc5943b60fa24cdb4d5af778f350b63 | passed=7 failed=0 not_reachable=42 [42: hash other than SHA2-512 (pqmax pairs P-521 with SHA-512 only)]
+KAT | ECDSA P-384/SHA-384 | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | sigVer (ACVP FIPS 186-5) | acvp/ECDSA-SigVer-FIPS186-5/internalProjection.json | sha256=45f9e9425e68b099d9c029e0e75ec04e9cc5943b60fa24cdb4d5af778f350b63 | passed=0 failed=0 not_reachable=49 [49: hash other than SHA2-384 (pqmax pairs P-384 with SHA-384 only; this file has no P-384/SHA2-384 group)]
+ok
+test ecdsa_sigver_cavp ... KAT | ECDSA P-384/SHA-384 | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | sigVer (CAVP 186-4) | cavp/SigVer.rsp | sha256=e9841c3d12e323042751460d0b8ef4bc59c2640105ec7da4852775f80ab10191 | passed=15 failed=0 not_reachable=0
+KAT | ECDSA P-521/SHA-512 | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | sigVer (CAVP 186-4) | cavp/SigVer.rsp | sha256=e9841c3d12e323042751460d0b8ef4bc59c2640105ec7da4852775f80ab10191 | passed=15 failed=0 not_reachable=0
+ok
+test hkdf_rfc5869 ... KAT | HKDF (SHA-256, SHA-1) | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | RFC 5869 Appendix A | ietf/rfc5869.txt | sha256=7a40eb3835b35fc947eb12a2ed614db079d43b26e50dbc537c31fba16397089c | passed=7 failed=0 not_reachable=0
+ok
+test hkdf_sha384_acvp ... KAT | HKDF-SHA-384 | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | AFT/VAL single expansion | acvp/KDA-HKDF-Sp800-56Cr2/internalProjection.json | sha256=8a31c66049aa816d93f7e200898a4bb484c0814ce5bc2bc9e7249c86e79ded50 | passed=100 failed=0 not_reachable=0
+KAT | HKDF-SHA-384 | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | AFT/VAL multi expansion | acvp/KDA-HKDF-Sp800-56Cr2/internalProjection.json | sha256=8a31c66049aa816d93f7e200898a4bb484c0814ce5bc2bc9e7249c86e79ded50 | passed=204 failed=0 not_reachable=0
+ok
+test hkdf_sha512_acvp ... KAT | HKDF-SHA-512 | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | AFT/VAL single expansion | acvp/KDA-HKDF-Sp800-56Cr2/internalProjection.json | sha256=8a31c66049aa816d93f7e200898a4bb484c0814ce5bc2bc9e7249c86e79ded50 | passed=100 failed=0 not_reachable=0
+KAT | HKDF-SHA-512 | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | AFT/VAL multi expansion | acvp/KDA-HKDF-Sp800-56Cr2/internalProjection.json | sha256=8a31c66049aa816d93f7e200898a4bb484c0814ce5bc2bc9e7249c86e79ded50 | passed=202 failed=0 not_reachable=0
+ok
+test hmac_sha384 ... KAT | HMAC-SHA-384 | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | AFT | acvp/HMAC-SHA2-384-2.0/internalProjection.json | sha256=0ffa9332b9430ae94cfac0f23b3843293903fa34a3ac9c11a8af2bfdf7276ed3 | passed=150 failed=0 not_reachable=0
+ok
+test hmac_sha512 ... KAT | HMAC-SHA-512 | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | AFT | acvp/HMAC-SHA2-512-2.0/internalProjection.json | sha256=ea6e03f012d5237b95421b7d50c504f8ab010c4f7f18cd46fe61d8912d3442a0 | passed=150 failed=0 not_reachable=0
+ok
+test kas_ecc_acvp_sample ... KAT | ECDH P-384/P-521 | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | KAS-ECC-SSC | acvp/KAS-ECC-SSC-Sp800-56Ar3/internalProjection.json | sha256=5ddfc3e68d8bed28887edc0682c20e18c4b37176762be7903a8fc739c98b8669 | passed=0 failed=0 not_reachable=20 [20: json-files sample has K-233/K-283/K-409 groups only]
+ok
+test ml_dsa_87_keygen_acvp ... KAT | ML-DSA-87 | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | keyGen (seed) | acvp/ML-DSA-keyGen-FIPS204/internalProjection.json | sha256=d4f2771fcb883f8cb77503b6e10416b0e2d4f7c20f5cd4998fa387a3b8ac9c8c | passed=25 failed=0 not_reachable=0
+ok
+test ml_dsa_87_siggen_acvp ... KAT | ML-DSA-87 | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | sigGen | acvp/ML-DSA-sigGen-FIPS204/internalProjection.json | sha256=ba88872cab864233a00a440bd8702fc6592ab28c46f556d608c82e36a6b0d3b6 | passed=0 failed=0 not_reachable=120 [120: signing randomness (rnd) and deterministic mode are not exposed by aws-lc-rs]
+KAT | ML-DSA-87 | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | sigGen expected signatures verified | acvp/ML-DSA-sigGen-FIPS204/internalProjection.json | sha256=ba88872cab864233a00a440bd8702fc6592ab28c46f556d608c82e36a6b0d3b6 | passed=2 failed=0 not_reachable=118 [30: HashML-DSA (pre-hash) is not exposed by aws-lc-rs; 30: external-mu interface is not exposed by aws-lc-rs; 30: internal interface (ML-DSA.Sign_internal/Verify_internal) is not exposed by aws-lc-rs; 28: non-empty context: verify_with_context (unstable API, test-only) returned Err; the bundled AWS-LC FIPS module 4 rejects non-empty ML-DSA contexts (aws-lc-rs PqdsaVerifier docs)]
+ok
+test ml_dsa_87_sigver_acvp ... KAT | ML-DSA-87 | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | sigVer | acvp/ML-DSA-sigVer-FIPS204/internalProjection.json | sha256=4854f7925098fab1a5d934ad9d18c7173588257fded326749977630d5fe9173a | passed=1 failed=0 not_reachable=59 [15: HashML-DSA (pre-hash) is not exposed by aws-lc-rs; 15: external-mu interface is not exposed by aws-lc-rs; 15: internal interface (ML-DSA.Sign_internal/Verify_internal) is not exposed by aws-lc-rs; 14: non-empty context: verify_with_context (unstable API, test-only) returned Err; the bundled AWS-LC FIPS module 4 rejects non-empty ML-DSA contexts (aws-lc-rs PqdsaVerifier docs)]
+ok
+test ml_kem_1024_acvp ... KAT | ML-KEM-1024 | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | keyGen | acvp/ML-KEM-keyGen-FIPS203/internalProjection.json | sha256=1708c2d54d17a53577cd56694c002ef7a6687baaf05d567a077fee770a56d713 | passed=0 failed=0 not_reachable=25 [25: seeded key generation (d, z) is not exposed by aws-lc-rs]
+KAT | ML-KEM-1024 | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | encapsulation | acvp/ML-KEM-encapDecap-FIPS203/internalProjection.json | sha256=42d4cf0816c9998fd43259ffd28773944be096a94dff2140346fa3f6de75f055 | passed=0 failed=0 not_reachable=25 [25: deterministic encapsulation (message m) is not exposed by aws-lc-rs]
+KAT | ML-KEM-1024 | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | decapsulation of encapsulation-AFT vectors | acvp/ML-KEM-encapDecap-FIPS203/internalProjection.json | sha256=42d4cf0816c9998fd43259ffd28773944be096a94dff2140346fa3f6de75f055 | passed=25 failed=0 not_reachable=0
+KAT | ML-KEM-1024 | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | decapsulation VAL | acvp/ML-KEM-encapDecap-FIPS203/internalProjection.json | sha256=42d4cf0816c9998fd43259ffd28773944be096a94dff2140346fa3f6de75f055 | passed=10 failed=0 not_reachable=0
+KAT | ML-KEM-1024 | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | encapsulationKeyCheck (new + encapsulate) | acvp/ML-KEM-encapDecap-FIPS203/internalProjection.json | sha256=42d4cf0816c9998fd43259ffd28773944be096a94dff2140346fa3f6de75f055 | passed=10 failed=0 not_reachable=0
+KAT | ML-KEM-1024 | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | decapsulationKeyCheck (new + decapsulate) | acvp/ML-KEM-encapDecap-FIPS203/internalProjection.json | sha256=42d4cf0816c9998fd43259ffd28773944be096a94dff2140346fa3f6de75f055 | passed=10 failed=0 not_reachable=0
+ok
+test pbkdf2_acvp ... KAT | PBKDF2-HMAC-SHA-384/512 | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | AFT | acvp/PBKDF-1.0/internalProjection.json | sha256=09d0742e01e1ddfa484eeb1cbae3d2061620ebd6dc85fdabdbb2679713a6269f | passed=0 failed=0 not_reachable=50 [50: only HMAC-SHA2-224 groups in the json-files sample; aws-lc-rs exposes no PBKDF2-HMAC-SHA-224]
+ok
+test pbkdf2_rfc7914 ... KAT | PBKDF2-HMAC-SHA-256 | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | RFC 7914 §11 | ietf/rfc7914.txt | sha256=df55932f8b6a5d271f36a634d91a25903724e189ba6c120bf7257cd47f10b197 | passed=2 failed=0 not_reachable=0
+ok
+test sha2_384 ... KAT | SHA-384 | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | AFT | acvp/SHA2-384-1.0/internalProjection.json | sha256=b22d80da99444af78feecaaae49493ee6189f1e6675e49db8764fb77bf16e847 | passed=132 failed=0 not_reachable=892 [892: bit-oriented message (len % 8 != 0); aws-lc-rs digest takes whole bytes]
+KAT | SHA-384 | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | MCT | acvp/SHA2-384-1.0/internalProjection.json | sha256=b22d80da99444af78feecaaae49493ee6189f1e6675e49db8764fb77bf16e847 | passed=100 failed=0 not_reachable=0
+KAT | SHA-384 | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | LDT | acvp/SHA2-384-1.0/internalProjection.json | sha256=b22d80da99444af78feecaaae49493ee6189f1e6675e49db8764fb77bf16e847 | passed=4 failed=0 not_reachable=0
+ok
+test sha2_512 ... KAT | SHA-512 | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | AFT | acvp/SHA2-512-1.0/internalProjection.json | sha256=2b514c517a2ef150d240efc52fdb2c4127925f0b4291b5a5b9153515e0ec7478 | passed=1024 failed=0 not_reachable=0
+KAT | SHA-512 | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | MCT | acvp/SHA2-512-1.0/internalProjection.json | sha256=2b514c517a2ef150d240efc52fdb2c4127925f0b4291b5a5b9153515e0ec7478 | passed=100 failed=0 not_reachable=0
+KAT | SHA-512 | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | LDT | acvp/SHA2-512-1.0/internalProjection.json | sha256=2b514c517a2ef150d240efc52fdb2c4127925f0b4291b5a5b9153515e0ec7478 | passed=4 failed=0 not_reachable=0
+ok
+test sha3_512 ... KAT | SHA3-512 | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | AFT | acvp/SHA3-512-2.0/internalProjection.json | sha256=b0521468a178f7fd362d63319aa69b708885d08f0c71cee99ac70729f5bdf64b | passed=86 failed=0 not_reachable=596 [596: bit-oriented message (len % 8 != 0); aws-lc-rs digest takes whole bytes]
+KAT | SHA3-512 | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | MCT | acvp/SHA3-512-2.0/internalProjection.json | sha256=b0521468a178f7fd362d63319aa69b708885d08f0c71cee99ac70729f5bdf64b | passed=100 failed=0 not_reachable=0
+KAT | SHA3-512 | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | LDT | acvp/SHA3-512-2.0/internalProjection.json | sha256=b0521468a178f7fd362d63319aa69b708885d08f0c71cee99ac70729f5bdf64b | passed=4 failed=0 not_reachable=0
+ok
+test result: ok. 22 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 162.29s
+     Running tests\kat_oqs.rs (E:\tools\pqmax-target-mt\release\build\pqmax-kat/b60030974ab1c51b\out\kat_oqs-b60030974ab1c51b.exe)
+running 7 tests
+test classic_mceliece_8192128_rsp ... OQS | Classic McEliece-8192128 (non-f) | mceliece/mceliece8192128-kat_kem.rsp | liboqs-format sha256 of first 10 entries = 8c6a912012c40331c1ba27509a08e725be5b25e860dcdaef75bfaa4069d8ac9f | kats.json all = 8c6a912012c40331c1ba27509a08e725be5b25e860dcdaef75bfaa4069d8ac9f
+KAT | Classic McEliece-8192128 (non-f) | oqs 0.11.0 @7f4f8a7 (liboqs 0.16.0+11 @2966c35) | decapsulation (NIST .rsp, safe API) | mceliece/mceliece8192128-kat_kem.rsp | sha256=beb28fc0d1555a0028afeb6ebc72b8337f424a826be3d49b47759b8bda50db90 | passed=10 failed=0 not_reachable=0
+KAT | Classic McEliece-8192128 (non-f) | oqs 0.11.0 @7f4f8a7 (liboqs 0.16.0+11 @2966c35) | keyGen / encaps (NIST .rsp) | mceliece/mceliece8192128-kat_kem.rsp | sha256=beb28fc0d1555a0028afeb6ebc72b8337f424a826be3d49b47759b8bda50db90 | passed=0 failed=0 not_reachable=10 [10: keypair and encaps draw from the NIST DRBG; the safe oqs API takes no DRBG seed]
+ok
+test frodokem_1344_shake_rsp ... OQS | FrodoKEM-1344-SHAKE (salted) | frodokem/PQCkemKAT_43088_shake.rsp | liboqs-format sha256 of first 100 entries = 68f8cc3c39c631a0b8652c6071d49aebb6cb7ec1b49ee94b24270a4b8c3e0033 | kats.json all = 68f8cc3c39c631a0b8652c6071d49aebb6cb7ec1b49ee94b24270a4b8c3e0033
+KAT | FrodoKEM-1344-SHAKE (salted) | oqs 0.11.0 @7f4f8a7 (liboqs 0.16.0+11 @2966c35) | decapsulation (NIST .rsp, safe API) | frodokem/PQCkemKAT_43088_shake.rsp | sha256=05cdb3dad681f448da3b86eaa8404e6555593199b4311b6738fcfabf79f288dd | passed=100 failed=0 not_reachable=0
+KAT | FrodoKEM-1344-SHAKE (salted) | oqs 0.11.0 @7f4f8a7 (liboqs 0.16.0+11 @2966c35) | keyGen / encaps (NIST .rsp) | frodokem/PQCkemKAT_43088_shake.rsp | sha256=05cdb3dad681f448da3b86eaa8404e6555593199b4311b6738fcfabf79f288dd | passed=0 failed=0 not_reachable=100 [100: keypair and encaps draw from the NIST DRBG; the safe oqs API takes no DRBG seed]
+ok
+test hqc_5_rsp ... OQS | HQC-256 (liboqs HQC-5, spec 2025-08-22) | hqc/PQCkemKAT_7333.rsp | liboqs-format sha256 of first 100 entries = 8eda7cc337fb4c279f0c1199ececb142406735449faed24a9047b38956de7805 | kats.json all = 8eda7cc337fb4c279f0c1199ececb142406735449faed24a9047b38956de7805
+KAT | HQC-256 (liboqs HQC-5, spec 2025-08-22) | oqs 0.11.0 @7f4f8a7 (liboqs 0.16.0+11 @2966c35) | decapsulation (NIST .rsp, safe API) | hqc/PQCkemKAT_7333.rsp | sha256=68d45adf1528f09554c452a5cde29929f73369b1d5374835252118c55541af5a | passed=100 failed=0 not_reachable=0
+KAT | HQC-256 (liboqs HQC-5, spec 2025-08-22) | oqs 0.11.0 @7f4f8a7 (liboqs 0.16.0+11 @2966c35) | keyGen / encaps (NIST .rsp) | hqc/PQCkemKAT_7333.rsp | sha256=68d45adf1528f09554c452a5cde29929f73369b1d5374835252118c55541af5a | passed=0 failed=0 not_reachable=100 [100: keypair and encaps draw from the NIST DRBG; the safe oqs API takes no DRBG seed]
+ok
+test liboqs_identity ... OQS | FrodoKEM-1344-SHAKE | version https://github.com/microsoft/PQCrypto-LWEKE/commit/a2f9dec8917ccc3464b3378d46b140fa7353320d | NIST level 5 | pk 21520 sk 43088 ct 21696 ss 32 | IND-CCA true
+OQS | Classic-McEliece-8192128 | version SUPERCOP-20221025 | NIST level 5 | pk 1357824 sk 14120 ct 208 ss 32 | IND-CCA true
+OQS | HQC-5 | version https://gitlab.com/pqc-hqc/hqc@161cd4f | NIST level 5 | pk 7237 sk 7333 ct 14421 ss 32 | IND-CCA true
+OQS | ML-KEM-1024 | version FIPS203 | NIST level 5 | pk 1568 sk 3168 ct 1568 ss 32 | IND-CCA true
+OQS | SLH_DSA_PURE_SHAKE_256S | version FIPS205 | NIST level 5 | pk 64 sk 128 sig 29792 | ctx support true
+ok
+test ml_kem_1024_liboqs_acvp ... KAT | ML-KEM-1024 | oqs 0.11.0 @7f4f8a7 (liboqs 0.16.0+11 @2966c35) | keyGen (keypair_derand, seed d+z) | acvp/ML-KEM-keyGen-FIPS203/internalProjection.json | sha256=1708c2d54d17a53577cd56694c002ef7a6687baaf05d567a077fee770a56d713 | passed=25 failed=0 not_reachable=0
+KAT | ML-KEM-1024 | oqs 0.11.0 @7f4f8a7 (liboqs 0.16.0+11 @2966c35) | encapsulation | acvp/ML-KEM-encapDecap-FIPS203/internalProjection.json | sha256=42d4cf0816c9998fd43259ffd28773944be096a94dff2140346fa3f6de75f055 | passed=0 failed=0 not_reachable=25 [25: deterministic encapsulation (message m) is not exposed by the safe oqs API]
+KAT | ML-KEM-1024 | oqs 0.11.0 @7f4f8a7 (liboqs 0.16.0+11 @2966c35) | decapsulation of encapsulation-AFT vectors | acvp/ML-KEM-encapDecap-FIPS203/internalProjection.json | sha256=42d4cf0816c9998fd43259ffd28773944be096a94dff2140346fa3f6de75f055 | passed=25 failed=0 not_reachable=0
+KAT | ML-KEM-1024 | oqs 0.11.0 @7f4f8a7 (liboqs 0.16.0+11 @2966c35) | decapsulation VAL | acvp/ML-KEM-encapDecap-FIPS203/internalProjection.json | sha256=42d4cf0816c9998fd43259ffd28773944be096a94dff2140346fa3f6de75f055 | passed=10 failed=0 not_reachable=0
+KAT | ML-KEM-1024 | oqs 0.11.0 @7f4f8a7 (liboqs 0.16.0+11 @2966c35) | encapsulationKeyCheck / decapsulationKeyCheck | acvp/ML-KEM-encapDecap-FIPS203/internalProjection.json | sha256=42d4cf0816c9998fd43259ffd28773944be096a94dff2140346fa3f6de75f055 | passed=0 failed=0 not_reachable=20 [20: the safe oqs API checks key lengths only and exposes no FIPS 203 key check]
+ok
+test slh_dsa_shake_256s_keygen_siggen_acvp ... KAT | SLH-DSA-SHAKE-256s | oqs 0.11.0 @7f4f8a7 (liboqs 0.16.0+11 @2966c35) | keyGen | acvp/SLH-DSA-keyGen-FIPS205/internalProjection.json | sha256=37e3005b8c9592ea602157e46eb7d9cd17d95455b9c5fc0c1a1a4726609c8592 | passed=0 failed=0 not_reachable=10 [10: seeded key generation (SK.seed, SK.prf, PK.seed) is not exposed by oqs]
+KAT | SLH-DSA-SHAKE-256s | oqs 0.11.0 @7f4f8a7 (liboqs 0.16.0+11 @2966c35) | keyGen vectors: sign(sk)/verify(pk) root consistency (not a KAT) | acvp/SLH-DSA-keyGen-FIPS205/internalProjection.json | sha256=37e3005b8c9592ea602157e46eb7d9cd17d95455b9c5fc0c1a1a4726609c8592 | passed=10 failed=0 not_reachable=0
+KAT | SLH-DSA-SHAKE-256s | oqs 0.11.0 @7f4f8a7 (liboqs 0.16.0+11 @2966c35) | sigGen | acvp/SLH-DSA-sigGen-FIPS205/internalProjection.json | sha256=88ebee9d9aa95a38cd4ecf6c0bb63668782c3af9a931acbcd6364f86e6693347 | passed=0 failed=0 not_reachable=52 [52: signing randomness (opt_rand) and deterministic mode are not exposed by oqs]
+KAT | SLH-DSA-SHAKE-256s | oqs 0.11.0 @7f4f8a7 (liboqs 0.16.0+11 @2966c35) | sigGen expected signatures verified | acvp/SLH-DSA-sigGen-FIPS205/internalProjection.json | sha256=88ebee9d9aa95a38cd4ecf6c0bb63668782c3af9a931acbcd6364f86e6693347 | passed=14 failed=0 not_reachable=38 [24: HashSLH-DSA (pre-hash) variants are not enabled in this build; 14: internal interface (slh_sign_internal/slh_verify_internal) is not exposed by oqs]
+ok
+test slh_dsa_shake_256s_sigver_acvp ... KAT | SLH-DSA-SHAKE-256s | oqs 0.11.0 @7f4f8a7 (liboqs 0.16.0+11 @2966c35) | sigVer | acvp/SLH-DSA-sigVer-FIPS205/internalProjection.json | sha256=fc63f0985992bad1e68d24a74b3eec2b82199b4a94b06ba7195b61c44ec092d0 | passed=10 failed=0 not_reachable=28 [14: HashSLH-DSA (pre-hash) variants are not enabled in this build; 14: internal interface (slh_sign_internal/slh_verify_internal) is not exposed by oqs]
+KAT | SLH-DSA-SHAKE-256s | pqmax length gate (29,792 bytes) | sigVer wrong-length signatures | acvp/SLH-DSA-sigVer-FIPS205/internalProjection.json | sha256=fc63f0985992bad1e68d24a74b3eec2b82199b4a94b06ba7195b61c44ec092d0 | passed=4 failed=0 not_reachable=0
+ok
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 131.40s
+     Running tests\kat_rustcrypto.rs (E:\tools\pqmax-target-mt\release\build\pqmax-kat/86b439258a52e607\out\kat_rustcrypto-86b439258a52e607.exe)
+running 9 tests
+test argon2_rfc9106 ... KAT | Argon2d | argon2 0.6.0 | RFC 9106 §5.1 | ietf/rfc9106.txt | sha256=855c06f060379e34285e83a217e9069b5c72e161a1e54df9af5cd88dbb231f31 | passed=1 failed=0 not_reachable=0
+KAT | Argon2i | argon2 0.6.0 | RFC 9106 §5.2 | ietf/rfc9106.txt | sha256=855c06f060379e34285e83a217e9069b5c72e161a1e54df9af5cd88dbb231f31 | passed=1 failed=0 not_reachable=0
+KAT | Argon2id | argon2 0.6.0 | RFC 9106 §5.3 | ietf/rfc9106.txt | sha256=855c06f060379e34285e83a217e9069b5c72e161a1e54df9af5cd88dbb231f31 | passed=1 failed=0 not_reachable=0
+ok
+test hchacha20_draft ... KAT | HChaCha20 (XChaCha20 subkey) | chacha20 0.10.2 / chacha20poly1305 0.11.0 | draft §2.2.1 | ietf/draft-irtf-cfrg-xchacha-03.txt | sha256=fa796b50265eeee383d40e82fed880267c7835e1b3d64c50c4f06162adaa1cfd | passed=1 failed=0 not_reachable=0
+ok
+test kmac256_acvp ... KAT | KMAC256 | tiny-keccak 2.0.2 (kmac) | AFT/MVT (ACVP) | acvp/KMAC-256-1.0/internalProjection.json | sha256=3c64e79297096cca5e69162be42af8d54e51681001335ee4ecfd10c6f05cf922 | passed=1 failed=0 not_reachable=799 [799: bit-length key, message or MAC; tiny-keccak KMAC takes whole bytes]
+ok
+test kmac_sp800_185_samples ... KAT | KMAC128 | tiny-keccak 2.0.2 (kmac) | SP 800-185 samples | nist/sp800-185-kmac-samples.txt | sha256=dea1b257c3b095cbd1f982b9aafd6dff4f0d405cb07117c41d893140d6c40a14 | passed=3 failed=0 not_reachable=0
+KAT | KMAC256 | tiny-keccak 2.0.2 (kmac) | SP 800-185 samples | nist/sp800-185-kmac-samples.txt | sha256=dea1b257c3b095cbd1f982b9aafd6dff4f0d405cb07117c41d893140d6c40a14 | passed=3 failed=0 not_reachable=0
+ok
+test ml_kem_1024_rustcrypto_acvp ... KAT | ML-KEM-1024 | ml-kem 0.3.8 (RustCrypto, tests only) | keyGen (seed d, z) | acvp/ML-KEM-keyGen-FIPS203/internalProjection.json | sha256=1708c2d54d17a53577cd56694c002ef7a6687baaf05d567a077fee770a56d713 | passed=25 failed=0 not_reachable=0
+KAT | ML-KEM-1024 | ml-kem 0.3.8 (RustCrypto, tests only) | encapsulation (deterministic m) | acvp/ML-KEM-encapDecap-FIPS203/internalProjection.json | sha256=42d4cf0816c9998fd43259ffd28773944be096a94dff2140346fa3f6de75f055 | passed=25 failed=0 not_reachable=0
+KAT | ML-KEM-1024 | ml-kem 0.3.8 (RustCrypto, tests only) | decapsulation (AFT + VAL) | acvp/ML-KEM-encapDecap-FIPS203/internalProjection.json | sha256=42d4cf0816c9998fd43259ffd28773944be096a94dff2140346fa3f6de75f055 | passed=35 failed=0 not_reachable=0
+KAT | ML-KEM-1024 | ml-kem 0.3.8 (RustCrypto, tests only) | encapsulationKeyCheck / decapsulationKeyCheck | acvp/ML-KEM-encapDecap-FIPS203/internalProjection.json | sha256=42d4cf0816c9998fd43259ffd28773944be096a94dff2140346fa3f6de75f055 | passed=20 failed=0 not_reachable=0
+ok
+test serpent_256_nessie ... KAT | Serpent-256 | serpent 0.6.0 | NESSIE encrypt/decrypt/iterated | serpent/Serpent-256-128.verified.test-vectors | sha256=ce5eb6e06889cdc1b30ca7e2941bc7a7a15650410d6294e8af8a9d29dd73d32c | passed=1284 failed=0 not_reachable=0
+ok
+test serpent_ctr_construction ... KAT | Serpent-256-CTR | ctr 0.10.1 + serpent 0.6.0 | construction check vs Serpent ECB (not a KAT) | serpent/Serpent-256-128.verified.test-vectors | sha256=ce5eb6e06889cdc1b30ca7e2941bc7a7a15650410d6294e8af8a9d29dd73d32c | passed=5 failed=0 not_reachable=0
+ok
+test xchacha20_draft ... KAT | XChaCha20 | chacha20 0.10.2 / chacha20poly1305 0.11.0 | draft A.3.2 keystream and ciphertext | ietf/draft-irtf-cfrg-xchacha-03.txt | sha256=fa796b50265eeee383d40e82fed880267c7835e1b3d64c50c4f06162adaa1cfd | passed=4 failed=0 not_reachable=0
+ok
+test xchacha20_poly1305_draft ... KAT | XChaCha20-Poly1305 | chacha20 0.10.2 / chacha20poly1305 0.11.0 | draft A.3.1 seal/open/tamper | ietf/draft-irtf-cfrg-xchacha-03.txt | sha256=fa796b50265eeee383d40e82fed880267c7835e1b3d64c50c4f06162adaa1cfd | passed=3 failed=0 not_reachable=0
+ok
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.25s
+     Running tests\m2_wycheproof_mldsa.rs (E:\tools\pqmax-target-mt\release\build\pqmax-kat/02497edc0da68bed\out\m2_wycheproof_mldsa-02497edc0da68bed.exe)
+running 17 tests
+test ml_dsa_87_cross_check_aws_lc_rs_signs_liboqs_verifies ... XCHECK | ML-DSA-87 | aws-lc-rs signs -> liboqs verifies | empty context | 100 key/message pairs (incl. empty, 1 MiB, 65,537-byte messages) | verified 100 | bit-flipped signature rejected 100 | bit-flipped message rejected 100 | failures 0 | cross-check, not a KAT
+ok
+test ml_dsa_87_cross_check_liboqs_signs_aws_lc_rs_verifies ... XCHECK | ML-DSA-87 | liboqs signs -> aws-lc-rs verifies | empty context | 100 key/message pairs (incl. empty, 1 MiB, 65,537-byte messages) | verified 100 | bit-flipped signature rejected 100 | bit-flipped message rejected 100 | failures 0 | cross-check, not a KAT
+ok
+test wycheproof_aes_256_gcm ... KAT | AES-256-GCM | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | Wycheproof AeadTest seal (96-bit IV) | wycheproof/aes_gcm_test.json | sha256=985e5ecc172e181eaf49e89508b9470dcf478002eb7e8559c707eb42dc97dfe7 | passed=39 failed=0 not_reachable=250 [211: AES-128/192 keys are not a pqmax algorithm; 39: IV length != 96 bits: aws-lc-rs AES_256_GCM takes 96-bit nonces (pqmax uses 96-bit nonces)]
+KAT | AES-256-GCM | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | Wycheproof AeadTest open (96-bit IV) | wycheproof/aes_gcm_test.json | sha256=985e5ecc172e181eaf49e89508b9470dcf478002eb7e8559c707eb42dc97dfe7 | passed=66 failed=0 not_reachable=250 [211: AES-128/192 keys are not a pqmax algorithm; 39: IV length != 96 bits: aws-lc-rs AES_256_GCM takes 96-bit nonces (pqmax uses 96-bit nonces)]
+ok
+test wycheproof_ecdh_p384 ... KAT | ECDH P-384 | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | Wycheproof EcdhEcpointTest (raw SEC1 points) | wycheproof/ecdh_secp384r1_ecpoint_test.json | sha256=ffa7835fe1de359dff762c8f1272b98acebd5578e2f855d969051ff956c6dca3 | passed=790 failed=0 not_reachable=0
+KAT | ECDH P-384 | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | Wycheproof EcdhTest (X.509 DER public keys) | wycheproof/ecdh_secp384r1_test.json | sha256=25a9c41573dbea97c5b4be2dd00369fa68dc37ac8f41807d8e16226d188ec6a7 | passed=0 failed=0 not_reachable=1047 [1047: public key as X.509 SubjectPublicKeyInfo DER: pqmax keys hold raw uncompressed SEC1 points only]
+ok
+test wycheproof_ecdh_p521 ... KAT | ECDH P-521 | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | Wycheproof EcdhEcpointTest (raw SEC1 points) | wycheproof/ecdh_secp521r1_ecpoint_test.json | sha256=87aba8739c96de2bde8c75b60ffea09d0493192c4d9543d1d969e5e998931f35 | passed=661 failed=0 not_reachable=0
+KAT | ECDH P-521 | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | Wycheproof EcdhTest (X.509 DER public keys) | wycheproof/ecdh_secp521r1_test.json | sha256=b5e379919833afa94ef6cb7e085367408a5ea63cf486ad008ad36ef9be4bebf0 | passed=0 failed=0 not_reachable=916 [916: public key as X.509 SubjectPublicKeyInfo DER: pqmax keys hold raw uncompressed SEC1 points only]
+ok
+test wycheproof_ecdsa_p384_sha384 ... KAT | ECDSA P-384/SHA-384 | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | Wycheproof EcdsaP1363Verify (fixed r||s) | wycheproof/ecdsa_secp384r1_sha384_p1363_test.json | sha256=e27344bf6daae75fa19663620883809f91c79fc4b4420eff9eae8036b34476be | passed=280 failed=0 not_reachable=0
+KAT | ECDSA P-384/SHA-384 | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | Wycheproof EcdsaVerify (DER signatures) | wycheproof/ecdsa_secp384r1_sha384_test.json | sha256=8a5b3ae1760975143414811f13588c24d951d9d8c904195087ba327591dfe9cc | passed=0 failed=0 not_reachable=504 [504: DER-encoded signatures: pqmax signature blocks use the fixed r||s encoding]
+ok
+test wycheproof_ecdsa_p521_sha512 ... KAT | ECDSA P-521/SHA-512 | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | Wycheproof EcdsaP1363Verify (fixed r||s) | wycheproof/ecdsa_secp521r1_sha512_p1363_test.json | sha256=d294cbe0485dff0a2c53f6b363103ddb81c444e7e5ee44df56549ea92b873840 | passed=318 failed=0 not_reachable=0
+KAT | ECDSA P-521/SHA-512 | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | Wycheproof EcdsaVerify (DER signatures) | wycheproof/ecdsa_secp521r1_sha512_test.json | sha256=0fa3bb09a2319242253028b53d555fb8ec2081d891271321205cdaeabb3eef3e | passed=0 failed=0 not_reachable=542 [542: DER-encoded signatures: pqmax signature blocks use the fixed r||s encoding]
+ok
+test wycheproof_hkdf_sha384 ... KAT | HKDF-SHA-384 | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | Wycheproof HkdfTest (extract + expand) | wycheproof/hkdf_sha384_test.json | sha256=69ff6ea3657bb9c1b8cdffbbb4e7832353d08fd15c0d9997b03f7a6b180e3678 | passed=83 failed=0 not_reachable=0
+ok
+test wycheproof_hkdf_sha512 ... KAT | HKDF-SHA-512 | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | Wycheproof HkdfTest (extract + expand) | wycheproof/hkdf_sha512_test.json | sha256=bb9a21f4e86041caf5d7792b030349f8ff289087f195b2fbc0fc0afc39deca6f | passed=83 failed=0 not_reachable=0
+ok
+test wycheproof_hmac_sha384 ... KAT | HMAC-SHA-384 | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | Wycheproof MacTest (sign; verify for full-length tags) | wycheproof/hmac_sha384_test.json | sha256=28b9776e979dd755d852ca471043ea6cedce8b15f7a28abdf6ea9efd982b43c0 | passed=174 failed=0 not_reachable=0
+ok
+test wycheproof_hmac_sha512 ... KAT | HMAC-SHA-512 | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | Wycheproof MacTest (sign; verify for full-length tags) | wycheproof/hmac_sha512_test.json | sha256=b6c90477bdb4a6fc8ee3d1f7b2c0b69a8dfffab34718abaa6cabd71cc2ba1207 | passed=174 failed=0 not_reachable=0
+ok
+test wycheproof_ml_dsa_87_sign_files ... KAT | ML-DSA-87 | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | Wycheproof MlDsaSign keyGen from seed (from_seed -> pk), one case per key group | wycheproof/mldsa_87_sign_seed_test.json | sha256=6e801c2916fee64e71cd845928513726cdbfe688ef41be4544e472e4d8742c8e | passed=42 failed=0 not_reachable=0
+KAT | ML-DSA-87 | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | Wycheproof MlDsaSign expected signatures verified (empty context) | wycheproof/mldsa_87_sign_seed_test.json | sha256=6e801c2916fee64e71cd845928513726cdbfe688ef41be4544e472e4d8742c8e | passed=72 failed=0 not_reachable=21 [17: internal interface (Sign_internal / mu) is not exposed by aws-lc-rs; 4: non-empty context: pqmax signs and verifies with the empty context only; the stable aws-lc-rs API has no context parameter]
+KAT | ML-DSA-87 | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | Wycheproof MlDsaSign deterministic signing | wycheproof/mldsa_87_sign_seed_test.json | sha256=6e801c2916fee64e71cd845928513726cdbfe688ef41be4544e472e4d8742c8e | passed=0 failed=0 not_reachable=93 [93: signing randomness (rnd) / deterministic mode is not exposed by aws-lc-rs (hedged signing only)]
+KAT | ML-DSA-87 | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | Wycheproof MlDsaSign (expanded key) expected signatures verified (empty context) | wycheproof/mldsa_87_sign_noseed_test.json | sha256=911e90bfc5a40e1ebed21580c079bb5e7233e6bd87a35fa285af5870ecfb79ad | passed=52 failed=0 not_reachable=17 [4: expanded private-key checks: pqmax keeps the 32-byte seed, never an expanded key; 10: internal interface (Sign_internal / mu) is not exposed by aws-lc-rs; 3: non-empty context: pqmax signs and verifies with the empty context only; the stable aws-lc-rs API has no context parameter]
+ok
+test wycheproof_ml_dsa_87_verify ... KAT | ML-DSA-87 | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | Wycheproof MlDsaVerify (empty context) | wycheproof/mldsa_87_verify_test.json | sha256=54adffe10f6dad7941ffd97f77ad4e5c85cb3a54d44cf5ce1c95cb1757b9ba14 | passed=234 failed=0 not_reachable=7 [7: non-empty context: pqmax signs and verifies with the empty context only; the stable aws-lc-rs API has no context parameter]
+ok
+test wycheproof_ml_kem_1024_decaps ... KAT | ML-KEM-1024 | oqs 0.11.0 @7f4f8a7 (liboqs 0.16.0+11 @2966c35) | Wycheproof MLKEMTest keyGen (seed d+z -> ek) | wycheproof/mlkem_1024_test.json | sha256=17c5b764d78c05522f1980fcb41d82add573f11de5d13004ae0b83bf46d9c43a | passed=202 failed=0 not_reachable=0
+KAT | ML-KEM-1024 | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | Wycheproof MLKEMTest decapsulation (dk from the vector seed via liboqs keypair_derand; ek must match) | wycheproof/mlkem_1024_test.json | sha256=17c5b764d78c05522f1980fcb41d82add573f11de5d13004ae0b83bf46d9c43a | passed=182 failed=0 not_reachable=20 [20: seed of the wrong length: seeded key generation is not exposed by aws-lc-rs]
+ok
+test wycheproof_ml_kem_1024_encaps_key_check_and_semi_expanded_decaps ... KAT | ML-KEM-1024 | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | Wycheproof MLKEMEncapsTest encapsulation-key check (new + encapsulate) | wycheproof/mlkem_1024_encaps_test.json | sha256=da41e8daf57e40a6b334a722e3f56067817352f5583fdb2434da1a2cd611358e | passed=269 failed=0 not_reachable=0
+KAT | ML-KEM-1024 | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | Wycheproof MLKEMEncapsTest deterministic encapsulation | wycheproof/mlkem_1024_encaps_test.json | sha256=da41e8daf57e40a6b334a722e3f56067817352f5583fdb2434da1a2cd611358e | passed=0 failed=0 not_reachable=269 [269: deterministic encapsulation (message m) is not exposed by aws-lc-rs]
+KAT | ML-KEM-1024 | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | Wycheproof MLKEMKeyGen (seed) | wycheproof/mlkem_1024_keygen_seed_test.json | sha256=cd9241bf5d65a78e005866ea2c660615c17f50caa9afc2b96fd1573cc65617b5 | passed=0 failed=0 not_reachable=100 [100: seeded key generation is not exposed by aws-lc-rs (liboqs keyGen is checked via mlkem_1024_test.json)]
+KAT | ML-KEM-1024 | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | Wycheproof MLKEMDecapsValidationTest (dk checks on use + decapsulation) | wycheproof/mlkem_1024_semi_expanded_decaps_test.json | sha256=a4a7c88152df3d8d4b3f33aad584167dfaff67195cfde08aac4b981030b4d05c | passed=9 failed=0 not_reachable=0
+ok
+test wycheproof_pbkdf2_hmac_sha384 ... KAT | PBKDF2-HMAC-SHA-384 | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | Wycheproof PbkdfTest (derive and verify) | wycheproof/pbkdf2_hmacsha384_test.json | sha256=892613e78d38f1b81df77f1321a59a9fbf6d5c5d1c702126b9f709d7fd242483 | passed=58 failed=0 not_reachable=0
+ok
+test wycheproof_pbkdf2_hmac_sha512 ... KAT | PBKDF2-HMAC-SHA-512 | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | Wycheproof PbkdfTest (derive and verify) | wycheproof/pbkdf2_hmacsha512_test.json | sha256=6a764a448b7a283478340d58f5dc20455524e8589a935fb0d66fb851e997b1c8 | passed=58 failed=0 not_reachable=0
+ok
+test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.14s
+   Doc-tests pqmax_core
+running 0 tests
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+   Doc-tests pqmax_kat
+running 0 tests
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+LNK4098 lines in the unfiltered output of this part: 0
+wall time: 2144 s (measured)
+exit status: 0

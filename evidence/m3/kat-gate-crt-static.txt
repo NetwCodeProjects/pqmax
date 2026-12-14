@@ -1,0 +1,217 @@
+# pqmax-kat gate rerun on the static-CRT build (M3, A16)
+# code commit: 7cb1020088ceacdab51498fd674c7d4eb0913c96
+# date: 2026-12-14T00:46:30-08:00
+# machine: Windows 11 Pro 10.0.26300, x86-64, 16 logical CPUs; rustc 1.100.1 (20ddd0171 2026-11-25); MSVC cl 19.52
+# CRT: -C target-feature=+crt-static (Rust libcmt); aws-lc-fips-sys CMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded; liboqs /MT (its own compiler_opts.cmake); target dir E:/tools/pqmax-target-mt
+# caps: cargo -j 4, --test-threads=4, below-normal priority
+# command: cargo test --release -j 4 -p pqmax-kat -- --test-threads=4 --nocapture
+
+running 0 tests
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+running 3 tests
+probe: FIPS_mode() = 1
+probe: awslc_version() = 4.3.0
+probe: fips_version() = Some(4)
+test fips_mode_and_versions ... ok
+probe: aws_lc_rs::kem::ML_KEM_1024 reachable (ek 1568, ct 1568, ss 32)
+test ml_kem_1024_reachable ... ok
+probe: aws_lc_rs::signature::ML_DSA_87_SIGNING reachable (pk 2592, sig 4627)
+test ml_dsa_87_reachable ... ok
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+running 2 tests
+KAT | ML-KEM-1024 | keys aws-lc-rs / encaps aws-lc-rs / decaps aws-lc-rs | cross-implementation (R24, not a KAT) | acvp/ML-KEM-encapDecap-FIPS203/internalProjection.json | sha256=42d4cf0816c9998fd43259ffd28773944be096a94dff2140346fa3f6de75f055 | passed=50 failed=0 not_reachable=0
+KAT | ML-KEM-1024 | keys aws-lc-rs / encaps liboqs / decaps aws-lc-rs | cross-implementation (R24, not a KAT) | acvp/ML-KEM-encapDecap-FIPS203/internalProjection.json | sha256=42d4cf0816c9998fd43259ffd28773944be096a94dff2140346fa3f6de75f055 | passed=50 failed=0 not_reachable=0
+KAT | ML-KEM-1024 | keys aws-lc-rs / encaps ml-kem / decaps aws-lc-rs | cross-implementation (R24, not a KAT) | acvp/ML-KEM-encapDecap-FIPS203/internalProjection.json | sha256=42d4cf0816c9998fd43259ffd28773944be096a94dff2140346fa3f6de75f055 | passed=50 failed=0 not_reachable=0
+KAT | ML-KEM-1024 | keys liboqs / encaps aws-lc-rs / decaps liboqs | cross-implementation (R24, not a KAT) | acvp/ML-KEM-encapDecap-FIPS203/internalProjection.json | sha256=42d4cf0816c9998fd43259ffd28773944be096a94dff2140346fa3f6de75f055 | passed=50 failed=0 not_reachable=0
+KAT | ML-KEM-1024 | keys liboqs / encaps liboqs / decaps liboqs | cross-implementation (R24, not a KAT) | acvp/ML-KEM-encapDecap-FIPS203/internalProjection.json | sha256=42d4cf0816c9998fd43259ffd28773944be096a94dff2140346fa3f6de75f055 | passed=50 failed=0 not_reachable=0
+KAT | ML-KEM-1024 | keys liboqs / encaps ml-kem / decaps liboqs | cross-implementation (R24, not a KAT) | acvp/ML-KEM-encapDecap-FIPS203/internalProjection.json | sha256=42d4cf0816c9998fd43259ffd28773944be096a94dff2140346fa3f6de75f055 | passed=50 failed=0 not_reachable=0
+KAT | ML-KEM-1024 | keys ml-kem / encaps aws-lc-rs / decaps ml-kem | cross-implementation (R24, not a KAT) | acvp/ML-KEM-encapDecap-FIPS203/internalProjection.json | sha256=42d4cf0816c9998fd43259ffd28773944be096a94dff2140346fa3f6de75f055 | passed=50 failed=0 not_reachable=0
+KAT | ML-KEM-1024 | keys ml-kem / encaps liboqs / decaps ml-kem | cross-implementation (R24, not a KAT) | acvp/ML-KEM-encapDecap-FIPS203/internalProjection.json | sha256=42d4cf0816c9998fd43259ffd28773944be096a94dff2140346fa3f6de75f055 | passed=50 failed=0 not_reachable=0
+KAT | ML-KEM-1024 | keys ml-kem / encaps ml-kem / decaps ml-kem | cross-implementation (R24, not a KAT) | acvp/ML-KEM-encapDecap-FIPS203/internalProjection.json | sha256=42d4cf0816c9998fd43259ffd28773944be096a94dff2140346fa3f6de75f055 | passed=50 failed=0 not_reachable=0
+KAT | ML-KEM-1024 | liboqs dk -> ml-kem / aws-lc-rs | dk encoding interchange (not a KAT) | acvp/ML-KEM-encapDecap-FIPS203/internalProjection.json | sha256=42d4cf0816c9998fd43259ffd28773944be096a94dff2140346fa3f6de75f055 | passed=50 failed=0 not_reachable=0
+test ml_kem_1024_three_way ... ok
+KAT | PBKDF2-HMAC-SHA-384 | aws-lc-rs vs pbkdf2 0.13.0 + sha2 0.11.3 | cross-implementation on random and boundary inputs (not a KAT; the file column only anchors the result line, no vectors are read from it) | ietf/rfc7914.txt | sha256=df55932f8b6a5d271f36a634d91a25903724e189ba6c120bf7257cd47f10b197 | passed=680 failed=0 not_reachable=0
+KAT | PBKDF2-HMAC-SHA-512 | aws-lc-rs vs pbkdf2 0.13.0 + sha2 0.11.3 | cross-implementation on random and boundary inputs (not a KAT; the file column only anchors the result line, no vectors are read from it) | ietf/rfc7914.txt | sha256=df55932f8b6a5d271f36a634d91a25903724e189ba6c120bf7257cd47f10b197 | passed=680 failed=0 not_reachable=0
+test pbkdf2_sha384_sha512_cross_check ... ok
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.95s
+running 22 tests
+KAT | AES-256-GCM | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | AFT | acvp/ACVP-AES-GCM-1.0/internalProjection.json | sha256=0703118c1f751f32cdb8d32b8e54d5f80eb9bbe7bb99b83a6b0221cb40b34f0e | passed=0 failed=0 not_reachable=60 [60: json-files sample has AES-128 groups only (not a pqmax algorithm)]
+test aes_gcm_acvp_sample ... ok
+KAT | EC P-384 public key | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | PKV (CAVP) via agreement::agree | cavp/PKV.rsp | sha256=1d33551c1a199b1fc2b0e4075cdfd52d4830503ef37e6b16f04ce617d524f3f1 | passed=12 failed=0 not_reachable=0
+KAT | EC P-521 public key | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | PKV (CAVP) via agreement::agree | cavp/PKV.rsp | sha256=1d33551c1a199b1fc2b0e4075cdfd52d4830503ef37e6b16f04ce617d524f3f1 | passed=12 failed=0 not_reachable=0
+KAT | AES-256-GCM | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | encrypt (CAVP ExtIV) | cavp/gcmEncryptExtIV256.rsp | sha256=4448b4998c3f58cd9f5542ddf7c573189a721ff3d3ac24cd5177bb4910a787f8 | passed=375 failed=0 not_reachable=7500 [5250: IV length != 96 bits; aws-lc-rs AES_256_GCM takes 96-bit nonces; 2250: tag length != 128 bits; aws-lc-rs AES_256_GCM emits 128-bit tags]
+test aes256_gcm_cavp_encrypt ... ok
+KAT | AES-256-GCM | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | decrypt (CAVP) | cavp/gcmDecrypt256.rsp | sha256=ed318735a517d5a85c82d2846c23dcf56e57a352fb0f0a163d9e7617a7bd12ad | passed=375 failed=0 not_reachable=7500 [5250: IV length != 96 bits; aws-lc-rs AES_256_GCM takes 96-bit nonces; 2250: tag length != 128 bits; aws-lc-rs AES_256_GCM verifies 128-bit tags]
+test aes256_gcm_cavp_decrypt ... ok
+KAT | ECDH P-384 | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | CDH primitive (CAVP) | cavp/KAS_ECC_CDH_PrimitiveTest.txt | sha256=456068d3f8aad8ac62a03d19ed3173f00ad51f42b51aeab4753c20f30c01cf23 | passed=25 failed=0 not_reachable=0
+KAT | EC P-384 public key | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | ECDSA keyVer (ACVP) via agreement::agree | acvp/ECDSA-KeyVer-FIPS186-5/internalProjection.json | sha256=b8c47508838e8fb9f57eac1fbfda75a4f0b7d340e3a685bc667a19fc8c8c4aaa | passed=3 failed=0 not_reachable=0
+KAT | EC P-521 public key | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | ECDSA keyVer (ACVP) via agreement::agree | acvp/ECDSA-KeyVer-FIPS186-5/internalProjection.json | sha256=b8c47508838e8fb9f57eac1fbfda75a4f0b7d340e3a685bc667a19fc8c8c4aaa | passed=3 failed=0 not_reachable=0
+test ec_public_key_validation ... ok
+KAT | ECDSA P-521/SHA-512 | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | sigVer (ACVP FIPS 186-5) | acvp/ECDSA-SigVer-FIPS186-5/internalProjection.json | sha256=45f9e9425e68b099d9c029e0e75ec04e9cc5943b60fa24cdb4d5af778f350b63 | passed=7 failed=0 not_reachable=42 [42: hash other than SHA2-512 (pqmax pairs P-521 with SHA-512 only)]
+KAT | ECDSA P-384/SHA-384 | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | sigVer (ACVP FIPS 186-5) | acvp/ECDSA-SigVer-FIPS186-5/internalProjection.json | sha256=45f9e9425e68b099d9c029e0e75ec04e9cc5943b60fa24cdb4d5af778f350b63 | passed=0 failed=0 not_reachable=49 [49: hash other than SHA2-384 (pqmax pairs P-384 with SHA-384 only; this file has no P-384/SHA2-384 group)]
+test ecdsa_sigver_acvp ... ok
+KAT | HKDF (SHA-256, SHA-1) | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | RFC 5869 Appendix A | ietf/rfc5869.txt | sha256=7a40eb3835b35fc947eb12a2ed614db079d43b26e50dbc537c31fba16397089c | passed=7 failed=0 not_reachable=0
+test hkdf_rfc5869 ... ok
+KAT | ECDSA P-384/SHA-384 | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | sigVer (CAVP 186-4) | cavp/SigVer.rsp | sha256=e9841c3d12e323042751460d0b8ef4bc59c2640105ec7da4852775f80ab10191 | passed=15 failed=0 not_reachable=0
+KAT | ECDH P-521 | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | CDH primitive (CAVP) | cavp/KAS_ECC_CDH_PrimitiveTest.txt | sha256=456068d3f8aad8ac62a03d19ed3173f00ad51f42b51aeab4753c20f30c01cf23 | passed=25 failed=0 not_reachable=0
+test ecdh_cavp ... ok
+KAT | HMAC-SHA-384 | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | AFT | acvp/HMAC-SHA2-384-2.0/internalProjection.json | sha256=0ffa9332b9430ae94cfac0f23b3843293903fa34a3ac9c11a8af2bfdf7276ed3 | passed=150 failed=0 not_reachable=0
+test hmac_sha384 ... ok
+KAT | ECDSA P-521/SHA-512 | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | sigVer (CAVP 186-4) | cavp/SigVer.rsp | sha256=e9841c3d12e323042751460d0b8ef4bc59c2640105ec7da4852775f80ab10191 | passed=15 failed=0 not_reachable=0
+test ecdsa_sigver_cavp ... ok
+KAT | ECDH P-384/P-521 | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | KAS-ECC-SSC | acvp/KAS-ECC-SSC-Sp800-56Ar3/internalProjection.json | sha256=5ddfc3e68d8bed28887edc0682c20e18c4b37176762be7903a8fc739c98b8669 | passed=0 failed=0 not_reachable=20 [20: json-files sample has K-233/K-283/K-409 groups only]
+test kas_ecc_acvp_sample ... ok
+KAT | HMAC-SHA-512 | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | AFT | acvp/HMAC-SHA2-512-2.0/internalProjection.json | sha256=ea6e03f012d5237b95421b7d50c504f8ab010c4f7f18cd46fe61d8912d3442a0 | passed=150 failed=0 not_reachable=0
+test hmac_sha512 ... ok
+KAT | ML-DSA-87 | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | keyGen (seed) | acvp/ML-DSA-keyGen-FIPS204/internalProjection.json | sha256=d4f2771fcb883f8cb77503b6e10416b0e2d4f7c20f5cd4998fa387a3b8ac9c8c | passed=25 failed=0 not_reachable=0
+test ml_dsa_87_keygen_acvp ... ok
+KAT | ML-DSA-87 | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | sigGen | acvp/ML-DSA-sigGen-FIPS204/internalProjection.json | sha256=ba88872cab864233a00a440bd8702fc6592ab28c46f556d608c82e36a6b0d3b6 | passed=0 failed=0 not_reachable=120 [120: signing randomness (rnd) and deterministic mode are not exposed by aws-lc-rs]
+KAT | ML-DSA-87 | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | sigGen expected signatures verified | acvp/ML-DSA-sigGen-FIPS204/internalProjection.json | sha256=ba88872cab864233a00a440bd8702fc6592ab28c46f556d608c82e36a6b0d3b6 | passed=2 failed=0 not_reachable=118 [30: HashML-DSA (pre-hash) is not exposed by aws-lc-rs; 30: external-mu interface is not exposed by aws-lc-rs; 30: internal interface (ML-DSA.Sign_internal/Verify_internal) is not exposed by aws-lc-rs; 28: non-empty context: verify_with_context (unstable API, test-only) returned Err; the bundled AWS-LC FIPS module 4 rejects non-empty ML-DSA contexts (aws-lc-rs PqdsaVerifier docs)]
+test ml_dsa_87_siggen_acvp ... ok
+KAT | ML-DSA-87 | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | sigVer | acvp/ML-DSA-sigVer-FIPS204/internalProjection.json | sha256=4854f7925098fab1a5d934ad9d18c7173588257fded326749977630d5fe9173a | passed=1 failed=0 not_reachable=59 [15: HashML-DSA (pre-hash) is not exposed by aws-lc-rs; 15: external-mu interface is not exposed by aws-lc-rs; 15: internal interface (ML-DSA.Sign_internal/Verify_internal) is not exposed by aws-lc-rs; 14: non-empty context: verify_with_context (unstable API, test-only) returned Err; the bundled AWS-LC FIPS module 4 rejects non-empty ML-DSA contexts (aws-lc-rs PqdsaVerifier docs)]
+test ml_dsa_87_sigver_acvp ... ok
+KAT | PBKDF2-HMAC-SHA-384/512 | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | AFT | acvp/PBKDF-1.0/internalProjection.json | sha256=09d0742e01e1ddfa484eeb1cbae3d2061620ebd6dc85fdabdbb2679713a6269f | passed=0 failed=0 not_reachable=50 [50: only HMAC-SHA2-224 groups in the json-files sample; aws-lc-rs exposes no PBKDF2-HMAC-SHA-224]
+test pbkdf2_acvp ... ok
+KAT | ML-KEM-1024 | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | keyGen | acvp/ML-KEM-keyGen-FIPS203/internalProjection.json | sha256=1708c2d54d17a53577cd56694c002ef7a6687baaf05d567a077fee770a56d713 | passed=0 failed=0 not_reachable=25 [25: seeded key generation (d, z) is not exposed by aws-lc-rs]
+KAT | ML-KEM-1024 | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | encapsulation | acvp/ML-KEM-encapDecap-FIPS203/internalProjection.json | sha256=42d4cf0816c9998fd43259ffd28773944be096a94dff2140346fa3f6de75f055 | passed=0 failed=0 not_reachable=25 [25: deterministic encapsulation (message m) is not exposed by aws-lc-rs]
+KAT | ML-KEM-1024 | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | decapsulation of encapsulation-AFT vectors | acvp/ML-KEM-encapDecap-FIPS203/internalProjection.json | sha256=42d4cf0816c9998fd43259ffd28773944be096a94dff2140346fa3f6de75f055 | passed=25 failed=0 not_reachable=0
+KAT | ML-KEM-1024 | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | decapsulation VAL | acvp/ML-KEM-encapDecap-FIPS203/internalProjection.json | sha256=42d4cf0816c9998fd43259ffd28773944be096a94dff2140346fa3f6de75f055 | passed=10 failed=0 not_reachable=0
+KAT | ML-KEM-1024 | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | encapsulationKeyCheck (new + encapsulate) | acvp/ML-KEM-encapDecap-FIPS203/internalProjection.json | sha256=42d4cf0816c9998fd43259ffd28773944be096a94dff2140346fa3f6de75f055 | passed=10 failed=0 not_reachable=0
+KAT | ML-KEM-1024 | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | decapsulationKeyCheck (new + decapsulate) | acvp/ML-KEM-encapDecap-FIPS203/internalProjection.json | sha256=42d4cf0816c9998fd43259ffd28773944be096a94dff2140346fa3f6de75f055 | passed=10 failed=0 not_reachable=0
+test ml_kem_1024_acvp ... ok
+KAT | HKDF-SHA-384 | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | AFT/VAL single expansion | acvp/KDA-HKDF-Sp800-56Cr2/internalProjection.json | sha256=8a31c66049aa816d93f7e200898a4bb484c0814ce5bc2bc9e7249c86e79ded50 | passed=100 failed=0 not_reachable=0
+KAT | HKDF-SHA-384 | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | AFT/VAL multi expansion | acvp/KDA-HKDF-Sp800-56Cr2/internalProjection.json | sha256=8a31c66049aa816d93f7e200898a4bb484c0814ce5bc2bc9e7249c86e79ded50 | passed=204 failed=0 not_reachable=0
+test hkdf_sha384_acvp ... ok
+KAT | HKDF-SHA-512 | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | AFT/VAL single expansion | acvp/KDA-HKDF-Sp800-56Cr2/internalProjection.json | sha256=8a31c66049aa816d93f7e200898a4bb484c0814ce5bc2bc9e7249c86e79ded50 | passed=100 failed=0 not_reachable=0
+KAT | HKDF-SHA-512 | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | AFT/VAL multi expansion | acvp/KDA-HKDF-Sp800-56Cr2/internalProjection.json | sha256=8a31c66049aa816d93f7e200898a4bb484c0814ce5bc2bc9e7249c86e79ded50 | passed=202 failed=0 not_reachable=0
+test hkdf_sha512_acvp ... ok
+KAT | PBKDF2-HMAC-SHA-256 | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | RFC 7914 §11 | ietf/rfc7914.txt | sha256=df55932f8b6a5d271f36a634d91a25903724e189ba6c120bf7257cd47f10b197 | passed=2 failed=0 not_reachable=0
+test pbkdf2_rfc7914 ... ok
+KAT | SHA-512 | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | AFT | acvp/SHA2-512-1.0/internalProjection.json | sha256=2b514c517a2ef150d240efc52fdb2c4127925f0b4291b5a5b9153515e0ec7478 | passed=1024 failed=0 not_reachable=0
+KAT | SHA-512 | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | MCT | acvp/SHA2-512-1.0/internalProjection.json | sha256=2b514c517a2ef150d240efc52fdb2c4127925f0b4291b5a5b9153515e0ec7478 | passed=100 failed=0 not_reachable=0
+KAT | SHA-512 | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | LDT | acvp/SHA2-512-1.0/internalProjection.json | sha256=2b514c517a2ef150d240efc52fdb2c4127925f0b4291b5a5b9153515e0ec7478 | passed=4 failed=0 not_reachable=0
+test sha2_512 ... ok
+KAT | SHA-384 | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | AFT | acvp/SHA2-384-1.0/internalProjection.json | sha256=b22d80da99444af78feecaaae49493ee6189f1e6675e49db8764fb77bf16e847 | passed=132 failed=0 not_reachable=892 [892: bit-oriented message (len % 8 != 0); aws-lc-rs digest takes whole bytes]
+KAT | SHA-384 | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | MCT | acvp/SHA2-384-1.0/internalProjection.json | sha256=b22d80da99444af78feecaaae49493ee6189f1e6675e49db8764fb77bf16e847 | passed=100 failed=0 not_reachable=0
+KAT | SHA-384 | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | LDT | acvp/SHA2-384-1.0/internalProjection.json | sha256=b22d80da99444af78feecaaae49493ee6189f1e6675e49db8764fb77bf16e847 | passed=4 failed=0 not_reachable=0
+test sha2_384 ... ok
+test sha3_512 has been running for over 60 seconds
+KAT | SHA3-512 | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | AFT | acvp/SHA3-512-2.0/internalProjection.json | sha256=b0521468a178f7fd362d63319aa69b708885d08f0c71cee99ac70729f5bdf64b | passed=86 failed=0 not_reachable=596 [596: bit-oriented message (len % 8 != 0); aws-lc-rs digest takes whole bytes]
+KAT | SHA3-512 | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | MCT | acvp/SHA3-512-2.0/internalProjection.json | sha256=b0521468a178f7fd362d63319aa69b708885d08f0c71cee99ac70729f5bdf64b | passed=100 failed=0 not_reachable=0
+KAT | SHA3-512 | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | LDT | acvp/SHA3-512-2.0/internalProjection.json | sha256=b0521468a178f7fd362d63319aa69b708885d08f0c71cee99ac70729f5bdf64b | passed=4 failed=0 not_reachable=0
+test sha3_512 ... ok
+test result: ok. 22 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 107.66s
+running 7 tests
+OQS | FrodoKEM-1344-SHAKE | version https://github.com/microsoft/PQCrypto-LWEKE/commit/a2f9dec8917ccc3464b3378d46b140fa7353320d | NIST level 5 | pk 21520 sk 43088 ct 21696 ss 32 | IND-CCA true
+OQS | Classic-McEliece-8192128 | version SUPERCOP-20221025 | NIST level 5 | pk 1357824 sk 14120 ct 208 ss 32 | IND-CCA true
+OQS | HQC-5 | version https://gitlab.com/pqc-hqc/hqc@161cd4f | NIST level 5 | pk 7237 sk 7333 ct 14421 ss 32 | IND-CCA true
+OQS | ML-KEM-1024 | version FIPS203 | NIST level 5 | pk 1568 sk 3168 ct 1568 ss 32 | IND-CCA true
+OQS | SLH_DSA_PURE_SHAKE_256S | version FIPS205 | NIST level 5 | pk 64 sk 128 sig 29792 | ctx support true
+test liboqs_identity ... ok
+KAT | ML-KEM-1024 | oqs 0.11.0 @7f4f8a7 (liboqs 0.16.0+11 @2966c35) | keyGen (keypair_derand, seed d+z) | acvp/ML-KEM-keyGen-FIPS203/internalProjection.json | sha256=1708c2d54d17a53577cd56694c002ef7a6687baaf05d567a077fee770a56d713 | passed=25 failed=0 not_reachable=0
+OQS | HQC-256 (liboqs HQC-5, spec 2025-08-22) | hqc/PQCkemKAT_7333.rsp | liboqs-format sha256 of first 100 entries = 8eda7cc337fb4c279f0c1199ececb142406735449faed24a9047b38956de7805 | kats.json all = 8eda7cc337fb4c279f0c1199ececb142406735449faed24a9047b38956de7805
+OQS | FrodoKEM-1344-SHAKE (salted) | frodokem/PQCkemKAT_43088_shake.rsp | liboqs-format sha256 of first 100 entries = 68f8cc3c39c631a0b8652c6071d49aebb6cb7ec1b49ee94b24270a4b8c3e0033 | kats.json all = 68f8cc3c39c631a0b8652c6071d49aebb6cb7ec1b49ee94b24270a4b8c3e0033
+KAT | ML-KEM-1024 | oqs 0.11.0 @7f4f8a7 (liboqs 0.16.0+11 @2966c35) | encapsulation | acvp/ML-KEM-encapDecap-FIPS203/internalProjection.json | sha256=42d4cf0816c9998fd43259ffd28773944be096a94dff2140346fa3f6de75f055 | passed=0 failed=0 not_reachable=25 [25: deterministic encapsulation (message m) is not exposed by the safe oqs API]
+KAT | ML-KEM-1024 | oqs 0.11.0 @7f4f8a7 (liboqs 0.16.0+11 @2966c35) | decapsulation of encapsulation-AFT vectors | acvp/ML-KEM-encapDecap-FIPS203/internalProjection.json | sha256=42d4cf0816c9998fd43259ffd28773944be096a94dff2140346fa3f6de75f055 | passed=25 failed=0 not_reachable=0
+KAT | ML-KEM-1024 | oqs 0.11.0 @7f4f8a7 (liboqs 0.16.0+11 @2966c35) | decapsulation VAL | acvp/ML-KEM-encapDecap-FIPS203/internalProjection.json | sha256=42d4cf0816c9998fd43259ffd28773944be096a94dff2140346fa3f6de75f055 | passed=10 failed=0 not_reachable=0
+KAT | ML-KEM-1024 | oqs 0.11.0 @7f4f8a7 (liboqs 0.16.0+11 @2966c35) | encapsulationKeyCheck / decapsulationKeyCheck | acvp/ML-KEM-encapDecap-FIPS203/internalProjection.json | sha256=42d4cf0816c9998fd43259ffd28773944be096a94dff2140346fa3f6de75f055 | passed=0 failed=0 not_reachable=20 [20: the safe oqs API checks key lengths only and exposes no FIPS 203 key check]
+test ml_kem_1024_liboqs_acvp ... ok
+OQS | Classic McEliece-8192128 (non-f) | mceliece/mceliece8192128-kat_kem.rsp | liboqs-format sha256 of first 10 entries = 8c6a912012c40331c1ba27509a08e725be5b25e860dcdaef75bfaa4069d8ac9f | kats.json all = 8c6a912012c40331c1ba27509a08e725be5b25e860dcdaef75bfaa4069d8ac9f
+KAT | Classic McEliece-8192128 (non-f) | oqs 0.11.0 @7f4f8a7 (liboqs 0.16.0+11 @2966c35) | decapsulation (NIST .rsp, safe API) | mceliece/mceliece8192128-kat_kem.rsp | sha256=beb28fc0d1555a0028afeb6ebc72b8337f424a826be3d49b47759b8bda50db90 | passed=10 failed=0 not_reachable=0
+KAT | Classic McEliece-8192128 (non-f) | oqs 0.11.0 @7f4f8a7 (liboqs 0.16.0+11 @2966c35) | keyGen / encaps (NIST .rsp) | mceliece/mceliece8192128-kat_kem.rsp | sha256=beb28fc0d1555a0028afeb6ebc72b8337f424a826be3d49b47759b8bda50db90 | passed=0 failed=0 not_reachable=10 [10: keypair and encaps draw from the NIST DRBG; the safe oqs API takes no DRBG seed]
+test classic_mceliece_8192128_rsp ... ok
+KAT | SLH-DSA-SHAKE-256s | oqs 0.11.0 @7f4f8a7 (liboqs 0.16.0+11 @2966c35) | sigVer | acvp/SLH-DSA-sigVer-FIPS205/internalProjection.json | sha256=fc63f0985992bad1e68d24a74b3eec2b82199b4a94b06ba7195b61c44ec092d0 | passed=10 failed=0 not_reachable=28 [14: HashSLH-DSA (pre-hash) variants are not enabled in this build; 14: internal interface (slh_sign_internal/slh_verify_internal) is not exposed by oqs]
+KAT | SLH-DSA-SHAKE-256s | pqmax length gate (29,792 bytes) | sigVer wrong-length signatures | acvp/SLH-DSA-sigVer-FIPS205/internalProjection.json | sha256=fc63f0985992bad1e68d24a74b3eec2b82199b4a94b06ba7195b61c44ec092d0 | passed=4 failed=0 not_reachable=0
+test slh_dsa_shake_256s_sigver_acvp ... ok
+KAT | FrodoKEM-1344-SHAKE (salted) | oqs 0.11.0 @7f4f8a7 (liboqs 0.16.0+11 @2966c35) | decapsulation (NIST .rsp, safe API) | frodokem/PQCkemKAT_43088_shake.rsp | sha256=05cdb3dad681f448da3b86eaa8404e6555593199b4311b6738fcfabf79f288dd | passed=100 failed=0 not_reachable=0
+KAT | FrodoKEM-1344-SHAKE (salted) | oqs 0.11.0 @7f4f8a7 (liboqs 0.16.0+11 @2966c35) | keyGen / encaps (NIST .rsp) | frodokem/PQCkemKAT_43088_shake.rsp | sha256=05cdb3dad681f448da3b86eaa8404e6555593199b4311b6738fcfabf79f288dd | passed=0 failed=0 not_reachable=100 [100: keypair and encaps draw from the NIST DRBG; the safe oqs API takes no DRBG seed]
+test frodokem_1344_shake_rsp ... ok
+KAT | HQC-256 (liboqs HQC-5, spec 2025-08-22) | oqs 0.11.0 @7f4f8a7 (liboqs 0.16.0+11 @2966c35) | decapsulation (NIST .rsp, safe API) | hqc/PQCkemKAT_7333.rsp | sha256=68d45adf1528f09554c452a5cde29929f73369b1d5374835252118c55541af5a | passed=100 failed=0 not_reachable=0
+KAT | HQC-256 (liboqs HQC-5, spec 2025-08-22) | oqs 0.11.0 @7f4f8a7 (liboqs 0.16.0+11 @2966c35) | keyGen / encaps (NIST .rsp) | hqc/PQCkemKAT_7333.rsp | sha256=68d45adf1528f09554c452a5cde29929f73369b1d5374835252118c55541af5a | passed=0 failed=0 not_reachable=100 [100: keypair and encaps draw from the NIST DRBG; the safe oqs API takes no DRBG seed]
+test hqc_5_rsp ... ok
+test slh_dsa_shake_256s_keygen_siggen_acvp has been running for over 60 seconds
+KAT | SLH-DSA-SHAKE-256s | oqs 0.11.0 @7f4f8a7 (liboqs 0.16.0+11 @2966c35) | keyGen | acvp/SLH-DSA-keyGen-FIPS205/internalProjection.json | sha256=37e3005b8c9592ea602157e46eb7d9cd17d95455b9c5fc0c1a1a4726609c8592 | passed=0 failed=0 not_reachable=10 [10: seeded key generation (SK.seed, SK.prf, PK.seed) is not exposed by oqs]
+KAT | SLH-DSA-SHAKE-256s | oqs 0.11.0 @7f4f8a7 (liboqs 0.16.0+11 @2966c35) | keyGen vectors: sign(sk)/verify(pk) root consistency (not a KAT) | acvp/SLH-DSA-keyGen-FIPS205/internalProjection.json | sha256=37e3005b8c9592ea602157e46eb7d9cd17d95455b9c5fc0c1a1a4726609c8592 | passed=10 failed=0 not_reachable=0
+KAT | SLH-DSA-SHAKE-256s | oqs 0.11.0 @7f4f8a7 (liboqs 0.16.0+11 @2966c35) | sigGen | acvp/SLH-DSA-sigGen-FIPS205/internalProjection.json | sha256=88ebee9d9aa95a38cd4ecf6c0bb63668782c3af9a931acbcd6364f86e6693347 | passed=0 failed=0 not_reachable=52 [52: signing randomness (opt_rand) and deterministic mode are not exposed by oqs]
+KAT | SLH-DSA-SHAKE-256s | oqs 0.11.0 @7f4f8a7 (liboqs 0.16.0+11 @2966c35) | sigGen expected signatures verified | acvp/SLH-DSA-sigGen-FIPS205/internalProjection.json | sha256=88ebee9d9aa95a38cd4ecf6c0bb63668782c3af9a931acbcd6364f86e6693347 | passed=14 failed=0 not_reachable=38 [24: HashSLH-DSA (pre-hash) variants are not enabled in this build; 14: internal interface (slh_sign_internal/slh_verify_internal) is not exposed by oqs]
+test slh_dsa_shake_256s_keygen_siggen_acvp ... ok
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 106.24s
+running 9 tests
+KAT | KMAC128 | tiny-keccak 2.0.2 (kmac) | SP 800-185 samples | nist/sp800-185-kmac-samples.txt | sha256=dea1b257c3b095cbd1f982b9aafd6dff4f0d405cb07117c41d893140d6c40a14 | passed=3 failed=0 not_reachable=0
+KAT | KMAC256 | tiny-keccak 2.0.2 (kmac) | SP 800-185 samples | nist/sp800-185-kmac-samples.txt | sha256=dea1b257c3b095cbd1f982b9aafd6dff4f0d405cb07117c41d893140d6c40a14 | passed=3 failed=0 not_reachable=0
+test kmac_sp800_185_samples ... ok
+KAT | HChaCha20 (XChaCha20 subkey) | chacha20 0.10.2 / chacha20poly1305 0.11.0 | draft §2.2.1 | ietf/draft-irtf-cfrg-xchacha-03.txt | sha256=fa796b50265eeee383d40e82fed880267c7835e1b3d64c50c4f06162adaa1cfd | passed=1 failed=0 not_reachable=0
+test hchacha20_draft ... ok
+KAT | ML-KEM-1024 | ml-kem 0.3.8 (RustCrypto, tests only) | keyGen (seed d, z) | acvp/ML-KEM-keyGen-FIPS203/internalProjection.json | sha256=1708c2d54d17a53577cd56694c002ef7a6687baaf05d567a077fee770a56d713 | passed=25 failed=0 not_reachable=0
+KAT | Argon2d | argon2 0.6.0 | RFC 9106 §5.1 | ietf/rfc9106.txt | sha256=855c06f060379e34285e83a217e9069b5c72e161a1e54df9af5cd88dbb231f31 | passed=1 failed=0 not_reachable=0
+KAT | Argon2i | argon2 0.6.0 | RFC 9106 §5.2 | ietf/rfc9106.txt | sha256=855c06f060379e34285e83a217e9069b5c72e161a1e54df9af5cd88dbb231f31 | passed=1 failed=0 not_reachable=0
+KAT | Argon2id | argon2 0.6.0 | RFC 9106 §5.3 | ietf/rfc9106.txt | sha256=855c06f060379e34285e83a217e9069b5c72e161a1e54df9af5cd88dbb231f31 | passed=1 failed=0 not_reachable=0
+test argon2_rfc9106 ... ok
+KAT | Serpent-256-CTR | ctr 0.10.1 + serpent 0.6.0 | construction check vs Serpent ECB (not a KAT) | serpent/Serpent-256-128.verified.test-vectors | sha256=ce5eb6e06889cdc1b30ca7e2941bc7a7a15650410d6294e8af8a9d29dd73d32c | passed=5 failed=0 not_reachable=0
+test serpent_ctr_construction ... ok
+KAT | XChaCha20 | chacha20 0.10.2 / chacha20poly1305 0.11.0 | draft A.3.2 keystream and ciphertext | ietf/draft-irtf-cfrg-xchacha-03.txt | sha256=fa796b50265eeee383d40e82fed880267c7835e1b3d64c50c4f06162adaa1cfd | passed=4 failed=0 not_reachable=0
+test xchacha20_draft ... ok
+KAT | XChaCha20-Poly1305 | chacha20 0.10.2 / chacha20poly1305 0.11.0 | draft A.3.1 seal/open/tamper | ietf/draft-irtf-cfrg-xchacha-03.txt | sha256=fa796b50265eeee383d40e82fed880267c7835e1b3d64c50c4f06162adaa1cfd | passed=3 failed=0 not_reachable=0
+test xchacha20_poly1305_draft ... ok
+KAT | ML-KEM-1024 | ml-kem 0.3.8 (RustCrypto, tests only) | encapsulation (deterministic m) | acvp/ML-KEM-encapDecap-FIPS203/internalProjection.json | sha256=42d4cf0816c9998fd43259ffd28773944be096a94dff2140346fa3f6de75f055 | passed=25 failed=0 not_reachable=0
+KAT | ML-KEM-1024 | ml-kem 0.3.8 (RustCrypto, tests only) | decapsulation (AFT + VAL) | acvp/ML-KEM-encapDecap-FIPS203/internalProjection.json | sha256=42d4cf0816c9998fd43259ffd28773944be096a94dff2140346fa3f6de75f055 | passed=35 failed=0 not_reachable=0
+KAT | ML-KEM-1024 | ml-kem 0.3.8 (RustCrypto, tests only) | encapsulationKeyCheck / decapsulationKeyCheck | acvp/ML-KEM-encapDecap-FIPS203/internalProjection.json | sha256=42d4cf0816c9998fd43259ffd28773944be096a94dff2140346fa3f6de75f055 | passed=20 failed=0 not_reachable=0
+test ml_kem_1024_rustcrypto_acvp ... ok
+KAT | KMAC256 | tiny-keccak 2.0.2 (kmac) | AFT/MVT (ACVP) | acvp/KMAC-256-1.0/internalProjection.json | sha256=3c64e79297096cca5e69162be42af8d54e51681001335ee4ecfd10c6f05cf922 | passed=1 failed=0 not_reachable=799 [799: bit-length key, message or MAC; tiny-keccak KMAC takes whole bytes]
+test kmac256_acvp ... ok
+KAT | Serpent-256 | serpent 0.6.0 | NESSIE encrypt/decrypt/iterated | serpent/Serpent-256-128.verified.test-vectors | sha256=ce5eb6e06889cdc1b30ca7e2941bc7a7a15650410d6294e8af8a9d29dd73d32c | passed=1284 failed=0 not_reachable=0
+test serpent_256_nessie ... ok
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.18s
+running 17 tests
+KAT | AES-256-GCM | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | Wycheproof AeadTest seal (96-bit IV) | wycheproof/aes_gcm_test.json | sha256=985e5ecc172e181eaf49e89508b9470dcf478002eb7e8559c707eb42dc97dfe7 | passed=39 failed=0 not_reachable=250 [211: AES-128/192 keys are not a pqmax algorithm; 39: IV length != 96 bits: aws-lc-rs AES_256_GCM takes 96-bit nonces (pqmax uses 96-bit nonces)]
+KAT | AES-256-GCM | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | Wycheproof AeadTest open (96-bit IV) | wycheproof/aes_gcm_test.json | sha256=985e5ecc172e181eaf49e89508b9470dcf478002eb7e8559c707eb42dc97dfe7 | passed=66 failed=0 not_reachable=250 [211: AES-128/192 keys are not a pqmax algorithm; 39: IV length != 96 bits: aws-lc-rs AES_256_GCM takes 96-bit nonces (pqmax uses 96-bit nonces)]
+test wycheproof_aes_256_gcm ... ok
+XCHECK | ML-DSA-87 | liboqs signs -> aws-lc-rs verifies | empty context | 100 key/message pairs (incl. empty, 1 MiB, 65,537-byte messages) | verified 100 | bit-flipped signature rejected 100 | bit-flipped message rejected 100 | failures 0 | cross-check, not a KAT
+test ml_dsa_87_cross_check_liboqs_signs_aws_lc_rs_verifies ... ok
+XCHECK | ML-DSA-87 | aws-lc-rs signs -> liboqs verifies | empty context | 100 key/message pairs (incl. empty, 1 MiB, 65,537-byte messages) | verified 100 | bit-flipped signature rejected 100 | bit-flipped message rejected 100 | failures 0 | cross-check, not a KAT
+test ml_dsa_87_cross_check_aws_lc_rs_signs_liboqs_verifies ... ok
+KAT | ECDSA P-384/SHA-384 | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | Wycheproof EcdsaP1363Verify (fixed r||s) | wycheproof/ecdsa_secp384r1_sha384_p1363_test.json | sha256=e27344bf6daae75fa19663620883809f91c79fc4b4420eff9eae8036b34476be | passed=280 failed=0 not_reachable=0
+KAT | ECDSA P-384/SHA-384 | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | Wycheproof EcdsaVerify (DER signatures) | wycheproof/ecdsa_secp384r1_sha384_test.json | sha256=8a5b3ae1760975143414811f13588c24d951d9d8c904195087ba327591dfe9cc | passed=0 failed=0 not_reachable=504 [504: DER-encoded signatures: pqmax signature blocks use the fixed r||s encoding]
+test wycheproof_ecdsa_p384_sha384 ... ok
+KAT | HKDF-SHA-384 | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | Wycheproof HkdfTest (extract + expand) | wycheproof/hkdf_sha384_test.json | sha256=69ff6ea3657bb9c1b8cdffbbb4e7832353d08fd15c0d9997b03f7a6b180e3678 | passed=83 failed=0 not_reachable=0
+test wycheproof_hkdf_sha384 ... ok
+KAT | HKDF-SHA-512 | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | Wycheproof HkdfTest (extract + expand) | wycheproof/hkdf_sha512_test.json | sha256=bb9a21f4e86041caf5d7792b030349f8ff289087f195b2fbc0fc0afc39deca6f | passed=83 failed=0 not_reachable=0
+test wycheproof_hkdf_sha512 ... ok
+KAT | HMAC-SHA-384 | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | Wycheproof MacTest (sign; verify for full-length tags) | wycheproof/hmac_sha384_test.json | sha256=28b9776e979dd755d852ca471043ea6cedce8b15f7a28abdf6ea9efd982b43c0 | passed=174 failed=0 not_reachable=0
+test wycheproof_hmac_sha384 ... ok
+KAT | HMAC-SHA-512 | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | Wycheproof MacTest (sign; verify for full-length tags) | wycheproof/hmac_sha512_test.json | sha256=b6c90477bdb4a6fc8ee3d1f7b2c0b69a8dfffab34718abaa6cabd71cc2ba1207 | passed=174 failed=0 not_reachable=0
+test wycheproof_hmac_sha512 ... ok
+KAT | ECDH P-521 | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | Wycheproof EcdhEcpointTest (raw SEC1 points) | wycheproof/ecdh_secp521r1_ecpoint_test.json | sha256=87aba8739c96de2bde8c75b60ffea09d0493192c4d9543d1d969e5e998931f35 | passed=661 failed=0 not_reachable=0
+KAT | ECDH P-521 | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | Wycheproof EcdhTest (X.509 DER public keys) | wycheproof/ecdh_secp521r1_test.json | sha256=b5e379919833afa94ef6cb7e085367408a5ea63cf486ad008ad36ef9be4bebf0 | passed=0 failed=0 not_reachable=916 [916: public key as X.509 SubjectPublicKeyInfo DER: pqmax keys hold raw uncompressed SEC1 points only]
+test wycheproof_ecdh_p521 ... ok
+KAT | ML-DSA-87 | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | Wycheproof MlDsaSign keyGen from seed (from_seed -> pk), one case per key group | wycheproof/mldsa_87_sign_seed_test.json | sha256=6e801c2916fee64e71cd845928513726cdbfe688ef41be4544e472e4d8742c8e | passed=42 failed=0 not_reachable=0
+KAT | ML-DSA-87 | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | Wycheproof MlDsaSign expected signatures verified (empty context) | wycheproof/mldsa_87_sign_seed_test.json | sha256=6e801c2916fee64e71cd845928513726cdbfe688ef41be4544e472e4d8742c8e | passed=72 failed=0 not_reachable=21 [17: internal interface (Sign_internal / mu) is not exposed by aws-lc-rs; 4: non-empty context: pqmax signs and verifies with the empty context only; the stable aws-lc-rs API has no context parameter]
+KAT | ML-DSA-87 | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | Wycheproof MlDsaSign deterministic signing | wycheproof/mldsa_87_sign_seed_test.json | sha256=6e801c2916fee64e71cd845928513726cdbfe688ef41be4544e472e4d8742c8e | passed=0 failed=0 not_reachable=93 [93: signing randomness (rnd) / deterministic mode is not exposed by aws-lc-rs (hedged signing only)]
+KAT | ML-DSA-87 | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | Wycheproof MlDsaVerify (empty context) | wycheproof/mldsa_87_verify_test.json | sha256=54adffe10f6dad7941ffd97f77ad4e5c85cb3a54d44cf5ce1c95cb1757b9ba14 | passed=234 failed=0 not_reachable=7 [7: non-empty context: pqmax signs and verifies with the empty context only; the stable aws-lc-rs API has no context parameter]
+test wycheproof_ml_dsa_87_verify ... ok
+KAT | ML-DSA-87 | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | Wycheproof MlDsaSign (expanded key) expected signatures verified (empty context) | wycheproof/mldsa_87_sign_noseed_test.json | sha256=911e90bfc5a40e1ebed21580c079bb5e7233e6bd87a35fa285af5870ecfb79ad | passed=52 failed=0 not_reachable=17 [4: expanded private-key checks: pqmax keeps the 32-byte seed, never an expanded key; 10: internal interface (Sign_internal / mu) is not exposed by aws-lc-rs; 3: non-empty context: pqmax signs and verifies with the empty context only; the stable aws-lc-rs API has no context parameter]
+KAT | ECDSA P-521/SHA-512 | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | Wycheproof EcdsaP1363Verify (fixed r||s) | wycheproof/ecdsa_secp521r1_sha512_p1363_test.json | sha256=d294cbe0485dff0a2c53f6b363103ddb81c444e7e5ee44df56549ea92b873840 | passed=318 failed=0 not_reachable=0
+test wycheproof_ml_dsa_87_sign_files ... ok
+KAT | ECDSA P-521/SHA-512 | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | Wycheproof EcdsaVerify (DER signatures) | wycheproof/ecdsa_secp521r1_sha512_test.json | sha256=0fa3bb09a2319242253028b53d555fb8ec2081d891271321205cdaeabb3eef3e | passed=0 failed=0 not_reachable=542 [542: DER-encoded signatures: pqmax signature blocks use the fixed r||s encoding]
+test wycheproof_ecdsa_p521_sha512 ... ok
+KAT | ML-KEM-1024 | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | Wycheproof MLKEMEncapsTest encapsulation-key check (new + encapsulate) | wycheproof/mlkem_1024_encaps_test.json | sha256=da41e8daf57e40a6b334a722e3f56067817352f5583fdb2434da1a2cd611358e | passed=269 failed=0 not_reachable=0
+KAT | ML-KEM-1024 | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | Wycheproof MLKEMEncapsTest deterministic encapsulation | wycheproof/mlkem_1024_encaps_test.json | sha256=da41e8daf57e40a6b334a722e3f56067817352f5583fdb2434da1a2cd611358e | passed=0 failed=0 not_reachable=269 [269: deterministic encapsulation (message m) is not exposed by aws-lc-rs]
+KAT | ML-KEM-1024 | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | Wycheproof MLKEMKeyGen (seed) | wycheproof/mlkem_1024_keygen_seed_test.json | sha256=cd9241bf5d65a78e005866ea2c660615c17f50caa9afc2b96fd1573cc65617b5 | passed=0 failed=0 not_reachable=100 [100: seeded key generation is not exposed by aws-lc-rs (liboqs keyGen is checked via mlkem_1024_test.json)]
+KAT | ML-KEM-1024 | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | Wycheproof MLKEMDecapsValidationTest (dk checks on use + decapsulation) | wycheproof/mlkem_1024_semi_expanded_decaps_test.json | sha256=a4a7c88152df3d8d4b3f33aad584167dfaff67195cfde08aac4b981030b4d05c | passed=9 failed=0 not_reachable=0
+test wycheproof_ml_kem_1024_encaps_key_check_and_semi_expanded_decaps ... ok
+KAT | ML-KEM-1024 | oqs 0.11.0 @7f4f8a7 (liboqs 0.16.0+11 @2966c35) | Wycheproof MLKEMTest keyGen (seed d+z -> ek) | wycheproof/mlkem_1024_test.json | sha256=17c5b764d78c05522f1980fcb41d82add573f11de5d13004ae0b83bf46d9c43a | passed=202 failed=0 not_reachable=0
+KAT | ML-KEM-1024 | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | Wycheproof MLKEMTest decapsulation (dk from the vector seed via liboqs keypair_derand; ek must match) | wycheproof/mlkem_1024_test.json | sha256=17c5b764d78c05522f1980fcb41d82add573f11de5d13004ae0b83bf46d9c43a | passed=182 failed=0 not_reachable=20 [20: seed of the wrong length: seeded key generation is not exposed by aws-lc-rs]
+test wycheproof_ml_kem_1024_decaps ... ok
+KAT | PBKDF2-HMAC-SHA-384 | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | Wycheproof PbkdfTest (derive and verify) | wycheproof/pbkdf2_hmacsha384_test.json | sha256=892613e78d38f1b81df77f1321a59a9fbf6d5c5d1c702126b9f709d7fd242483 | passed=58 failed=0 not_reachable=0
+test wycheproof_pbkdf2_hmac_sha384 ... ok
+KAT | PBKDF2-HMAC-SHA-512 | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | Wycheproof PbkdfTest (derive and verify) | wycheproof/pbkdf2_hmacsha512_test.json | sha256=6a764a448b7a283478340d58f5dc20455524e8589a935fb0d66fb851e997b1c8 | passed=58 failed=0 not_reachable=0
+test wycheproof_pbkdf2_hmac_sha512 ... ok
+KAT | ECDH P-384 | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | Wycheproof EcdhEcpointTest (raw SEC1 points) | wycheproof/ecdh_secp384r1_ecpoint_test.json | sha256=ffa7835fe1de359dff762c8f1272b98acebd5578e2f855d969051ff956c6dca3 | passed=790 failed=0 not_reachable=0
+KAT | ECDH P-384 | aws-lc-rs 1.20.0 fips (AWS-LC 4.3.0) | Wycheproof EcdhTest (X.509 DER public keys) | wycheproof/ecdh_secp384r1_test.json | sha256=25a9c41573dbea97c5b4be2dd00369fa68dc37ac8f41807d8e16226d188ec6a7 | passed=0 failed=0 not_reachable=1047 [1047: public key as X.509 SubjectPublicKeyInfo DER: pqmax keys hold raw uncompressed SEC1 points only]
+test wycheproof_ecdh_p384 ... ok
+test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.07s
+   Doc-tests pqmax_kat
+running 0 tests
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+exit status: 0
+wall time: 299 s (measured)
