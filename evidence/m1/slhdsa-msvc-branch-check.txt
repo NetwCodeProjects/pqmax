@@ -1,0 +1,20 @@
+# slhdsa-c plat_local.h: rev8_be32 as compiled by MSVC, patched (OI-6) vs unpatched
+# code commit: 3b233d58c2091a4686e4b43651548b15b2908707
+# date: 2026-12-13T22:00:04-08:00
+# machine: Windows 11 Pro 10.0.26300, x86-64, 16 logical CPUs; rustc 1.100.1 (20ddd0171 2026-11-25); MSVC cl 19.52.37032; CMake 4.4.4
+# caps: CMAKE_BUILD_PARALLEL_LEVEL=4 NUM_JOBS=4 cargo -j 4; tests --test-threads=4
+# command: bash scripts/slhdsa-check/run.sh
+
+== patched: E:\tools\liboqs-rust-pr52\oqs-sys\liboqs\src\sig\slh_dsa\slh_dsa_c
+SLH_SYS_LITTLE_ENDIAN: not defined
+__BYTE_ORDER__: not defined
+   rev8_be32: compiled as a function:
+  const uint8_t *p = (const uint8_t *)&x;
+  return ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) |
+   probe body: uint32_t probe(uint32_t x) { return rev8_be32(x); }
+== unpatched: E:\tools\cargo-home\git\checkouts\liboqs-rust-f74ef268d0798e16\7f4f8a7\oqs-sys\liboqs\src\sig\slh_dsa\slh_dsa_c
+SLH_SYS_LITTLE_ENDIAN: not defined
+__BYTE_ORDER__: not defined
+   rev8_be32: no function compiled; identity macro (no byte swap)
+   probe body: uint32_t probe(uint32_t x) { return (x); }
+   source: 112:#define rev8_be32(x) (x)

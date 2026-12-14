@@ -1,0 +1,1059 @@
+# aws-lc-rs 1.20.0 feature fips: clean build of aws-lc-fips-sys 0.14.5 on Windows MSVC
+# code commit: 3b233d58c2091a4686e4b43651548b15b2908707
+# date: 2026-12-13T21:55:33-08:00
+# machine: Windows 11 Pro 10.0.26300, x86-64, 16 logical CPUs; rustc 1.100.1 (20ddd0171 2026-11-25); MSVC cl 19.52.37032; CMake 4.4.4
+# caps: CMAKE_BUILD_PARALLEL_LEVEL=4 NUM_JOBS=4 cargo -j 4; tests --test-threads=4
+# command: cargo build --release -j 4 -p pqmax-kat -vv
+
+       Fresh unicode-ident v1.0.27
+       Fresh glob v0.3.4
+warning: unused import: `std::path::Path`
+  --> E:\tools\cargo-home\registry\src\index.crates.io-1949cf8c6b5b557f\clang-sys-1.9.1\build.rs:18:5
+   |
+18 | use std::path::Path;
+   |     ^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: `clang-sys` (build script) generated 1 warning
+       Fresh proc-macro2 v1.0.107
+       Fresh quote v1.0.47
+       Fresh aho-corasick v1.1.5
+warning: use of deprecated constant `core::u16::MAX`: replaced by the `MAX` associated constant on this type
+   --> E:\tools\cargo-home\registry\src\index.crates.io-1949cf8c6b5b557f\aho-corasick-1.1.5\src\packed\api.rs:312:51
+    |
+312 |         assert!(self.patterns.len() <= core::u16::MAX as usize);
+    |                                                   ^^^
+    |
+    = note: `#[warn(deprecated)]` on by default
+
+warning: use of deprecated module `core::u16`: all constants in this module replaced by associated constants on the type
+ --> E:\tools\cargo-home\registry\src\index.crates.io-1949cf8c6b5b557f\aho-corasick-1.1.5\src\packed\pattern.rs:1:27
+  |
+1 | use core::{cmp, fmt, mem, u16, usize};
+  |                           ^^^
+
+warning: use of deprecated module `core::usize`: all constants in this module replaced by associated constants on the type
+ --> E:\tools\cargo-home\registry\src\index.crates.io-1949cf8c6b5b557f\aho-corasick-1.1.5\src\packed\pattern.rs:1:32
+  |
+1 | use core::{cmp, fmt, mem, u16, usize};
+  |                                ^^^^^
+
+warning: use of deprecated constant `core::usize::MAX`: replaced by the `MAX` associated constant on this type
+  --> E:\tools\cargo-home\registry\src\index.crates.io-1949cf8c6b5b557f\aho-corasick-1.1.5\src\packed\pattern.rs:62:33
+   |
+62 |             minimum_len: usize::MAX,
+   |                                 ^^^
+
+warning: use of deprecated constant `core::u16::MAX`: replaced by the `MAX` associated constant on this type
+  --> E:\tools\cargo-home\registry\src\index.crates.io-1949cf8c6b5b557f\aho-corasick-1.1.5\src\packed\pattern.rs:72:42
+   |
+72 |         assert!(self.by_id.len() <= u16::MAX as usize);
+   |                                          ^^^
+
+warning: use of deprecated constant `core::usize::MAX`: replaced by the `MAX` associated constant on this type
+   --> E:\tools\cargo-home\registry\src\index.crates.io-1949cf8c6b5b557f\aho-corasick-1.1.5\src\packed\pattern.rs:125:35
+    |
+125 |         self.minimum_len = usize::MAX;
+    |                                   ^^^
+
+warning: use of deprecated module `core::u8`: all constants in this module replaced by associated constants on the type
+ --> E:\tools\cargo-home\registry\src\index.crates.io-1949cf8c6b5b557f\aho-corasick-1.1.5\src\util\prefilter.rs:5:5
+  |
+5 |     u8,
+  |     ^^
+
+warning: use of deprecated constant `core::u8::MAX`: replaced by the `MAX` associated constant on this type
+   --> E:\tools\cargo-home\registry\src\index.crates.io-1949cf8c6b5b557f\aho-corasick-1.1.5\src\util\prefilter.rs:510:22
+    |
+510 |         if max > u8::MAX as usize {
+    |                      ^^^
+
+warning: use of deprecated constant `core::i32::MAX`: replaced by the `MAX` associated constant on this type
+   --> E:\tools\cargo-home\registry\src\index.crates.io-1949cf8c6b5b557f\aho-corasick-1.1.5\src\util\primitives.rs:103:46
+    |
+103 |         SmallIndex::new_unchecked(core::i32::MAX as usize - 1);
+    |                                              ^^^
+
+warning: associated constant `BITS` is never used
+  --> E:\tools\cargo-home\registry\src\index.crates.io-1949cf8c6b5b557f\aho-corasick-1.1.5\src\packed\vector.rs:32:11
+   |
+28 | pub(crate) trait Vector:
+   |                  ------ associated constant in this trait
+...
+32 |     const BITS: usize;
+   |           ^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: hiding a lifetime that's elided elsewhere is confusing
+    --> E:\tools\cargo-home\registry\src\index.crates.io-1949cf8c6b5b557f\aho-corasick-1.1.5\src\automaton.rs:1117:13
+     |
+1117 |     fn next(&mut self) -> Option<std::io::Result<StreamChunk>> {
+     |             ^^^^^^^^^                            ^^^^^^^^^^^ the same lifetime is hidden here
+     |             |
+     |             the lifetime is elided here
+     |
+     = help: the same lifetime is referred to in inconsistent ways, making the signature confusing
+     = note: `#[warn(mismatched_lifetime_syntaxes)]` on by default
+help: use `'_` for type paths
+     |
+1117 |     fn next(&mut self) -> Option<std::io::Result<StreamChunk<'_>>> {
+     |                                                             ++++
+
+warning: hiding a lifetime that's elided elsewhere is confusing
+  --> E:\tools\cargo-home\registry\src\index.crates.io-1949cf8c6b5b557f\aho-corasick-1.1.5\src\util\alphabet.rs:85:28
+   |
+85 |     pub(crate) fn elements(&self, class: u8) -> ByteClassElements {
+   |                            ^^^^^                ^^^^^^^^^^^^^^^^^ the same lifetime is hidden here
+   |                            |
+   |                            the lifetime is elided here
+   |
+   = help: the same lifetime is referred to in inconsistent ways, making the signature confusing
+help: use `'_` for type paths
+   |
+85 |     pub(crate) fn elements(&self, class: u8) -> ByteClassElements<'_> {
+   |                                                                  ++++
+
+warning: hiding a lifetime that's elided elsewhere is confusing
+  --> E:\tools\cargo-home\registry\src\index.crates.io-1949cf8c6b5b557f\aho-corasick-1.1.5\src\util\alphabet.rs:93:23
+   |
+93 |     fn element_ranges(&self, class: u8) -> ByteClassElementRanges {
+   |                       ^^^^^                ^^^^^^^^^^^^^^^^^^^^^^ the same lifetime is hidden here
+   |                       |
+   |                       the lifetime is elided here
+   |
+   = help: the same lifetime is referred to in inconsistent ways, making the signature confusing
+help: use `'_` for type paths
+   |
+93 |     fn element_ranges(&self, class: u8) -> ByteClassElementRanges<'_> {
+   |                                                                  ++++
+
+       Fresh shlex v2.0.1
+warning: `aho-corasick` (lib) generated 13 warnings
+       Fresh windows-link v0.2.1
+       Fresh regex-syntax v0.8.12
+       Fresh minimal-lexical v0.2.1
+warning: use of deprecated associated function `core::num::<impl i32>::max_value`: replaced by the `MAX` associated constant on this type
+   --> E:\tools\cargo-home\registry\src\index.crates.io-1949cf8c6b5b557f\minimal-lexical-0.2.1\src\parse.rs:190:21
+    |
+190 |     if value > i32::max_value() as usize {
+    |                     ^^^^^^^^^
+    |
+    = note: `#[warn(deprecated)]` on by default
+
+warning: use of deprecated associated function `core::num::<impl i32>::max_value`: replaced by the `MAX` associated constant on this type
+   --> E:\tools\cargo-home\registry\src\index.crates.io-1949cf8c6b5b557f\minimal-lexical-0.2.1\src\parse.rs:191:14
+    |
+191 |         i32::max_value()
+    |              ^^^^^^^^^
+
+warning: hiding a lifetime that's elided elsewhere is confusing
+   --> E:\tools\cargo-home\registry\src\index.crates.io-1949cf8c6b5b557f\minimal-lexical-0.2.1\src\bigint.rs:127:17
+    |
+127 | pub fn rview(x: &[Limb]) -> ReverseView<Limb> {
+    |                 ^^^^^^^     ^^^^^^^^^^^^^^^^^ the same lifetime is hidden here
+    |                 |
+    |                 the lifetime is elided here
+    |
+    = help: the same lifetime is referred to in inconsistent ways, making the signature confusing
+    = note: `#[warn(mismatched_lifetime_syntaxes)]` on by default
+help: use `'_` for type paths
+    |
+127 | pub fn rview(x: &[Limb]) -> ReverseView<'_, Limb> {
+    |                                         +++
+
+       Fresh syn v3.0.10
+warning: `minimal-lexical` (lib) generated 3 warnings
+       Fresh regex-automata v0.4.19
+       Fresh nom v7.1.3
+warning: unexpected `cfg` condition value: `cargo-clippy`
+   --> E:\tools\cargo-home\registry\src\index.crates.io-1949cf8c6b5b557f\nom-7.1.3\src\lib.rs:375:13
+    |
+375 | #![cfg_attr(feature = "cargo-clippy", allow(clippy::doc_markdown))]
+    |             ^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = note: expected values for `feature` are: `alloc`, `default`, `docsrs`, and `std`
+    = help: consider adding `cargo-clippy` as a feature in `Cargo.toml`
+    = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+    = note: `#[warn(unexpected_cfgs)]` on by default
+
+warning: unexpected `cfg` condition name: `nightly`
+   --> E:\tools\cargo-home\registry\src\index.crates.io-1949cf8c6b5b557f\nom-7.1.3\src\lib.rs:379:12
+    |
+379 | #[cfg_attr(nightly, warn(rustdoc::missing_doc_code_examples))]
+    |            ^^^^^^^
+    |
+    = help: expected names are: `docsrs`, `feature`, and `test` and 34 more
+    = help: consider using a Cargo feature instead
+    = help: or consider adding in `Cargo.toml` the `check-cfg` lint config for the lint:
+             [lints.rust]
+             unexpected_cfgs = { level = "warn", check-cfg = ['cfg(nightly)'] }
+    = help: or consider adding `println!("cargo::rustc-check-cfg=cfg(nightly)");` to the top of the `build.rs`
+    = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition name: `nightly`
+   --> E:\tools\cargo-home\registry\src\index.crates.io-1949cf8c6b5b557f\nom-7.1.3\src\lib.rs:391:12
+    |
+391 | #[cfg_attr(nightly, allow(rustdoc::missing_doc_code_examples))]
+    |            ^^^^^^^
+    |
+    = help: consider using a Cargo feature instead
+    = help: or consider adding in `Cargo.toml` the `check-cfg` lint config for the lint:
+             [lints.rust]
+             unexpected_cfgs = { level = "warn", check-cfg = ['cfg(nightly)'] }
+    = help: or consider adding `println!("cargo::rustc-check-cfg=cfg(nightly)");` to the top of the `build.rs`
+    = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition name: `nightly`
+   --> E:\tools\cargo-home\registry\src\index.crates.io-1949cf8c6b5b557f\nom-7.1.3\src\lib.rs:418:14
+    |
+418 |   #[cfg_attr(nightly, allow(rustdoc::missing_doc_code_examples))]
+    |              ^^^^^^^
+    |
+    = help: consider using a Cargo feature instead
+    = help: or consider adding in `Cargo.toml` the `check-cfg` lint config for the lint:
+             [lints.rust]
+             unexpected_cfgs = { level = "warn", check-cfg = ['cfg(nightly)'] }
+    = help: or consider adding `println!("cargo::rustc-check-cfg=cfg(nightly)");` to the top of the `build.rs`
+    = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unused import: `self::str::*`
+   --> E:\tools\cargo-home\registry\src\index.crates.io-1949cf8c6b5b557f\nom-7.1.3\src\lib.rs:439:9
+    |
+439 | pub use self::str::*;
+    |         ^^^^^^^^^^^^
+    |
+    = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unexpected `cfg` condition name: `nightly`
+  --> E:\tools\cargo-home\registry\src\index.crates.io-1949cf8c6b5b557f\nom-7.1.3\src\internal.rs:49:12
+   |
+49 | #[cfg_attr(nightly, warn(rustdoc::missing_doc_code_examples))]
+   |            ^^^^^^^
+   |
+   = help: consider using a Cargo feature instead
+   = help: or consider adding in `Cargo.toml` the `check-cfg` lint config for the lint:
+            [lints.rust]
+            unexpected_cfgs = { level = "warn", check-cfg = ['cfg(nightly)'] }
+   = help: or consider adding `println!("cargo::rustc-check-cfg=cfg(nightly)");` to the top of the `build.rs`
+   = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition name: `nightly`
+  --> E:\tools\cargo-home\registry\src\index.crates.io-1949cf8c6b5b557f\nom-7.1.3\src\internal.rs:96:12
+   |
+96 | #[cfg_attr(nightly, warn(rustdoc::missing_doc_code_examples))]
+   |            ^^^^^^^
+   |
+   = help: consider using a Cargo feature instead
+   = help: or consider adding in `Cargo.toml` the `check-cfg` lint config for the lint:
+            [lints.rust]
+            unexpected_cfgs = { level = "warn", check-cfg = ['cfg(nightly)'] }
+   = help: or consider adding `println!("cargo::rustc-check-cfg=cfg(nightly)");` to the top of the `build.rs`
+   = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition name: `nightly`
+   --> E:\tools\cargo-home\registry\src\index.crates.io-1949cf8c6b5b557f\nom-7.1.3\src\internal.rs:340:12
+    |
+340 | #[cfg_attr(nightly, warn(rustdoc::missing_doc_code_examples))]
+    |            ^^^^^^^
+    |
+    = help: consider using a Cargo feature instead
+    = help: or consider adding in `Cargo.toml` the `check-cfg` lint config for the lint:
+             [lints.rust]
+             unexpected_cfgs = { level = "warn", check-cfg = ['cfg(nightly)'] }
+    = help: or consider adding `println!("cargo::rustc-check-cfg=cfg(nightly)");` to the top of the `build.rs`
+    = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition name: `nightly`
+   --> E:\tools\cargo-home\registry\src\index.crates.io-1949cf8c6b5b557f\nom-7.1.3\src\internal.rs:357:12
+    |
+357 | #[cfg_attr(nightly, warn(rustdoc::missing_doc_code_examples))]
+    |            ^^^^^^^
+    |
+    = help: consider using a Cargo feature instead
+    = help: or consider adding in `Cargo.toml` the `check-cfg` lint config for the lint:
+             [lints.rust]
+             unexpected_cfgs = { level = "warn", check-cfg = ['cfg(nightly)'] }
+    = help: or consider adding `println!("cargo::rustc-check-cfg=cfg(nightly)");` to the top of the `build.rs`
+    = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition name: `nightly`
+   --> E:\tools\cargo-home\registry\src\index.crates.io-1949cf8c6b5b557f\nom-7.1.3\src\internal.rs:374:12
+    |
+374 | #[cfg_attr(nightly, warn(rustdoc::missing_doc_code_examples))]
+    |            ^^^^^^^
+    |
+    = help: consider using a Cargo feature instead
+    = help: or consider adding in `Cargo.toml` the `check-cfg` lint config for the lint:
+             [lints.rust]
+             unexpected_cfgs = { level = "warn", check-cfg = ['cfg(nightly)'] }
+    = help: or consider adding `println!("cargo::rustc-check-cfg=cfg(nightly)");` to the top of the `build.rs`
+    = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition name: `nightly`
+   --> E:\tools\cargo-home\registry\src\index.crates.io-1949cf8c6b5b557f\nom-7.1.3\src\internal.rs:392:12
+    |
+392 | #[cfg_attr(nightly, warn(rustdoc::missing_doc_code_examples))]
+    |            ^^^^^^^
+    |
+    = help: consider using a Cargo feature instead
+    = help: or consider adding in `Cargo.toml` the `check-cfg` lint config for the lint:
+             [lints.rust]
+             unexpected_cfgs = { level = "warn", check-cfg = ['cfg(nightly)'] }
+    = help: or consider adding `println!("cargo::rustc-check-cfg=cfg(nightly)");` to the top of the `build.rs`
+    = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition name: `nightly`
+   --> E:\tools\cargo-home\registry\src\index.crates.io-1949cf8c6b5b557f\nom-7.1.3\src\internal.rs:409:12
+    |
+409 | #[cfg_attr(nightly, warn(rustdoc::missing_doc_code_examples))]
+    |            ^^^^^^^
+    |
+    = help: consider using a Cargo feature instead
+    = help: or consider adding in `Cargo.toml` the `check-cfg` lint config for the lint:
+             [lints.rust]
+             unexpected_cfgs = { level = "warn", check-cfg = ['cfg(nightly)'] }
+    = help: or consider adding `println!("cargo::rustc-check-cfg=cfg(nightly)");` to the top of the `build.rs`
+    = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition name: `nightly`
+   --> E:\tools\cargo-home\registry\src\index.crates.io-1949cf8c6b5b557f\nom-7.1.3\src\internal.rs:430:12
+    |
+430 | #[cfg_attr(nightly, warn(rustdoc::missing_doc_code_examples))]
+    |            ^^^^^^^
+    |
+    = help: consider using a Cargo feature instead
+    = help: or consider adding in `Cargo.toml` the `check-cfg` lint config for the lint:
+             [lints.rust]
+             unexpected_cfgs = { level = "warn", check-cfg = ['cfg(nightly)'] }
+    = help: or consider adding `println!("cargo::rustc-check-cfg=cfg(nightly)");` to the top of the `build.rs`
+    = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+       Fresh libloading v0.8.9
+       Fresh libc v0.2.191
+warning: `nom` (lib) generated 13 warnings
+       Fresh find-msvc-tools v0.1.18
+       Fresh clang-sys v1.9.1
+warning: unexpected `cfg` condition value: `cargo-clippy`
+  --> E:\tools\cargo-home\registry\src\index.crates.io-1949cf8c6b5b557f\clang-sys-1.9.1\src\lib.rs:23:13
+   |
+23 | #![cfg_attr(feature = "cargo-clippy", allow(clippy::unreadable_literal))]
+   |             ^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = note: expected values for `feature` are: `clang_10_0`, `clang_11_0`, `clang_12_0`, `clang_13_0`, `clang_14_0`, `clang_15_0`, `clang_16_0`, `clang_17_0`, `clang_18_0`, `clang_19_0`, `clang_20_0`, `clang_3_5`, `clang_3_6`, `clang_3_7`, `clang_3_8`, `clang_3_9`, `clang_4_0`, `clang_5_0`, `clang_6_0`, `clang_7_0`, `clang_8_0`, `clang_9_0`, `libcpp`, `libloading`, `runtime`, and `static`
+   = help: consider adding `cargo-clippy` as a feature in `Cargo.toml`
+   = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+   = note: `#[warn(unexpected_cfgs)]` on by default
+
+warning: unexpected `cfg` condition value: `cargo-clippy`
+    --> E:\tools\cargo-home\registry\src\index.crates.io-1949cf8c6b5b557f\clang-sys-1.9.1\src\link.rs:173:24
+     |
+   8 |   macro_rules! link {
+...
+ 173 |               #[cfg_attr(feature="cargo-clippy", allow(clippy::missing_safety_doc))]
+     |                          ^^^^^^^^^^^^^^^^^^^^^^
+     |
+    ::: E:\tools\cargo-home\registry\src\index.crates.io-1949cf8c6b5b557f\clang-sys-1.9.1\src\lib.rs:1944:1
+     |
+1944 | / link!(
+1945 | |     pub fn clang_CXCursorSet_contains(set: CXCursorSet, cursor: CXCursor) -> c_uint;
+1946 | |     pub fn clang_CXCursorSet_insert(set: CXCursorSet, cursor: CXCursor) -> c_uint;
+1947 | |     pub fn clang_CXIndex_getGlobalOptions(index: CXIndex) -> CXGlobalOptFlags;
+...    |
+2879 | |     pub fn clang_VerbatimLineComment_getText(comment: CXComment) -> CXString;
+2880 | | );
+     | |_- in this macro invocation
+     |
+     = note: expected values for `feature` are: `clang_10_0`, `clang_11_0`, `clang_12_0`, `clang_13_0`, `clang_14_0`, `clang_15_0`, `clang_16_0`, `clang_17_0`, `clang_18_0`, `clang_19_0`, `clang_20_0`, `clang_3_5`, `clang_3_6`, `clang_3_7`, `clang_3_8`, `clang_3_9`, `clang_4_0`, `clang_5_0`, `clang_6_0`, `clang_7_0`, `clang_8_0`, `clang_9_0`, `libcpp`, `libloading`, `runtime`, and `static`
+     = help: consider adding `cargo-clippy` as a feature in `Cargo.toml`
+     = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition value: `cargo-clippy`
+    --> E:\tools\cargo-home\registry\src\index.crates.io-1949cf8c6b5b557f\clang-sys-1.9.1\src\link.rs:174:24
+     |
+   8 |   macro_rules! link {
+...
+ 174 |               #[cfg_attr(feature="cargo-clippy", allow(clippy::too_many_arguments))]
+     |                          ^^^^^^^^^^^^^^^^^^^^^^
+     |
+    ::: E:\tools\cargo-home\registry\src\index.crates.io-1949cf8c6b5b557f\clang-sys-1.9.1\src\lib.rs:1944:1
+     |
+1944 | / link!(
+1945 | |     pub fn clang_CXCursorSet_contains(set: CXCursorSet, cursor: CXCursor) -> c_uint;
+1946 | |     pub fn clang_CXCursorSet_insert(set: CXCursorSet, cursor: CXCursor) -> c_uint;
+1947 | |     pub fn clang_CXIndex_getGlobalOptions(index: CXIndex) -> CXGlobalOptFlags;
+...    |
+2879 | |     pub fn clang_VerbatimLineComment_getText(comment: CXComment) -> CXString;
+2880 | | );
+     | |_- in this macro invocation
+     |
+     = note: expected values for `feature` are: `clang_10_0`, `clang_11_0`, `clang_12_0`, `clang_13_0`, `clang_14_0`, `clang_15_0`, `clang_16_0`, `clang_17_0`, `clang_18_0`, `clang_19_0`, `clang_20_0`, `clang_3_5`, `clang_3_6`, `clang_3_7`, `clang_3_8`, `clang_3_9`, `clang_4_0`, `clang_5_0`, `clang_6_0`, `clang_7_0`, `clang_8_0`, `clang_9_0`, `libcpp`, `libloading`, `runtime`, and `static`
+     = help: consider adding `cargo-clippy` as a feature in `Cargo.toml`
+     = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: `extern` declarations without an explicit ABI are deprecated
+    --> E:\tools\cargo-home\registry\src\index.crates.io-1949cf8c6b5b557f\clang-sys-1.9.1\src\link.rs:96:42
+     |
+   8 |   macro_rules! link {
+...
+  96 |                   pub $name: Option<unsafe extern fn($($pname: $pty), *) $(-> $ret)*>,
+     |                                            ^^^^^^ help: explicitly specify the "C" ABI: `extern "C"`
+     |
+    ::: E:\tools\cargo-home\registry\src\index.crates.io-1949cf8c6b5b557f\clang-sys-1.9.1\src\lib.rs:1944:1
+     |
+1944 | / link!(
+1945 | |     pub fn clang_CXCursorSet_contains(set: CXCursorSet, cursor: CXCursor) -> c_uint;
+1946 | |     pub fn clang_CXCursorSet_insert(set: CXCursorSet, cursor: CXCursor) -> c_uint;
+1947 | |     pub fn clang_CXIndex_getGlobalOptions(index: CXIndex) -> CXGlobalOptFlags;
+...    |
+2879 | |     pub fn clang_VerbatimLineComment_getText(comment: CXComment) -> CXString;
+2880 | | );
+     | |_- in this macro invocation
+     |
+     = note: `#[warn(missing_abi)]` on by default
+
+warning: `extern` declarations without an explicit ABI are deprecated
+    --> E:\tools\cargo-home\registry\src\index.crates.io-1949cf8c6b5b557f\clang-sys-1.9.1\src\link.rs:128:54
+     |
+ 126 | /                 macro_rules! check {
+ 127 | |                     ($fn:expr, $version:ident) => {
+ 128 | |                         if self.library.get::<unsafe extern fn()>($fn).is_ok() {
+     | |                                                      ^^^^^^ help: explicitly specify the "C" ABI: `extern "C"`
+ 129 | |                             return Some(Version::$version);
+ 130 | |                         }
+ 131 | |                     };
+ 132 | |                 }
+     | |_________________- this warning originates in the macro `check` which comes from the expansion of the macro `link`
+     |
+    ::: E:\tools\cargo-home\registry\src\index.crates.io-1949cf8c6b5b557f\clang-sys-1.9.1\src\lib.rs:1944:1
+     |
+1944 | / link!(
+1945 | |     pub fn clang_CXCursorSet_contains(set: CXCursorSet, cursor: CXCursor) -> c_uint;
+1946 | |     pub fn clang_CXCursorSet_insert(set: CXCursorSet, cursor: CXCursor) -> c_uint;
+1947 | |     pub fn clang_CXIndex_getGlobalOptions(index: CXIndex) -> CXGlobalOptFlags;
+...    |
+2879 | |     pub fn clang_VerbatimLineComment_getText(comment: CXComment) -> CXString;
+2880 | | );
+     | |_- in this macro invocation
+
+       Fresh regex v1.13.2
+warning: `clang-sys` (lib) generated 19 warnings (14 duplicates)
+       Fresh cc v1.14.0
+       Fresh cexpr v0.6.0
+       Fresh prettyplease v0.3.0
+       Fresh log v0.4.35
+       Fresh rustc-hash v2.1.4
+       Fresh bitflags v2.13.2
+       Fresh cmake v0.1.58
+warning: use of deprecated method `cc::Tool::env`: use `get_envs` instead
+   --> E:\tools\cargo-home\registry\src\index.crates.io-1949cf8c6b5b557f\cmake-0.1.58\src\lib.rs:822:34
+    |
+822 |         for (k, v) in c_compiler.env().iter().chain(&self.env) {
+    |                                  ^^^
+    |
+    = note: `#[warn(deprecated)]` on by default
+
+warning: use of deprecated method `cc::Tool::env`: use `get_envs` instead
+   --> E:\tools\cargo-home\registry\src\index.crates.io-1949cf8c6b5b557f\cmake-0.1.58\src\lib.rs:837:34
+    |
+837 |         for (k, v) in c_compiler.env().iter().chain(&self.env) {
+    |                                  ^^^
+
+warning: `cmake` (lib) generated 2 warnings
+       Fresh bindgen v0.73.2
+       Fresh dunce v1.0.5
+   Compiling aws-lc-fips-sys v0.14.5
+       Fresh zmij v1.0.23
+       Fresh serde_core v1.0.230
+     Running `set CARGO='C:\Users\Untitled\.rustup\toolchains\stable-x86_64-pc-windows-msvc\bin\cargo.exe'&& set CARGO_CRATE_NAME=build_script_main&& set CARGO_MANIFEST_DIR='E:\tools\cargo-home\registry\src\index.crates.io-1949cf8c6b5b557f\aws-lc-fips-sys-0.14.5'&& set CARGO_MANIFEST_PATH='E:\tools\cargo-home\registry\src\index.crates.io-1949cf8c6b5b557f\aws-lc-fips-sys-0.14.5\Cargo.toml'&& set CARGO_PKG_AUTHORS=AWS-LC&& set CARGO_PKG_DESCRIPTION='AWS-LC is a general-purpose cryptographic library maintained by the AWS Cryptography team for AWS and their customers. This is the FIPS validated version of AWS-LC.'&& set CARGO_PKG_HOMEPAGE=''&& set CARGO_PKG_LICENSE='ISC AND (Apache-2.0 OR ISC) AND OpenSSL'&& set CARGO_PKG_LICENSE_FILE=''&& set CARGO_PKG_NAME=aws-lc-fips-sys&& set CARGO_PKG_README=README.md&& set CARGO_PKG_REPOSITORY='https://github.com/aws/aws-lc-rs'&& set CARGO_PKG_RUST_VERSION=1.71.0&& set CARGO_PKG_VERSION=0.14.5&& set CARGO_PKG_VERSION_MAJOR=0&& set CARGO_PKG_VERSION_MINOR=14&& set CARGO_PKG_VERSION_PATCH=5&& set CARGO_PKG_VERSION_PRE=''&& set PATH='E:/tools/cargo-home\bin;E:\tools\nasm\nasm-3.02;C:\Users\Untitled\bin;E:\Git\ucrt64\bin;E:\Git\usr\local\bin;E:\Git\usr\bin;E:\Git\usr\bin;E:\Git\ucrt64\bin;E:\Git\usr\bin;C:\Users\Untitled\bin;E:\CAD-FILES\orchestra\p08-console\.venv\Scripts;C:\Users\Untitled\AppData\Local\Microsoft\WindowsApps\Microsoft.PowerShell_8wekyb3d8bbwe;C:\Program Files\Microsoft MPI\Bin;C:\Program Files (x86)\Razer\ChromaBroadcast\bin;C:\Program Files\Razer\ChromaBroadcast\bin;C:\WINDOWS\system32;C:\WINDOWS;C:\WINDOWS\System32\Wbem;C:\WINDOWS\System32\WindowsPowerShell\v1.0;C:\WINDOWS\System32\OpenSSH;C:\Program Files\dotnet;C:\WINDOWS\system32\config\systemprofile\AppData\Local\Microsoft\WindowsApps;C:\Program Files (x86)\NVIDIA Corporation\PhysX\Common;C:\Android;C:\Program Files\NVIDIA Corporation\NVIDIA app\NvDLISR;C:\Program Files\7-Zip;C:\Program Files\chromedriver-win64;C:\Program Files\WSL;C:\Program Files\Docker\Docker\resources\bin;C:\Program Files\Go\bin;C:\Program Files\nodejs;E:\easyeda-pro;C:\Program Files\CMake\bin;E:\Git\cmd;C:\Users\Untitled\.cargo\bin;C:\Users\Untitled\AppData\Local\Programs\Python\Python313\Scripts;C:\Users\Untitled\AppData\Local\Programs\Python\Python313;C:\Users\Untitled\AppData\Local\Programs\Python\Launcher;C:\Users\Untitled\AppData\Local\Microsoft\WindowsApps;C:\Users\Untitled\AppData\Local\Programs\Microsoft VS Code\bin;C:\Program Files (x86)\Nmap;C:\Users\Untitled\AppData\Local\Microsoft\WinGet\Packages\Schniz.fnm_Microsoft.Winget.Source_8wekyb3d8bbwe;C:\Users\Untitled\.local\bin;C:\Users\Untitled\AppData\Local\Programs\cursor\resources\app\bin;C:\Users\Untitled\AppData\Local\Programs\Ollama;C:\Users\Untitled\AppData\Local\Microsoft\WinGet\Packages\Gyan.FFmpeg_Microsoft.Winget.Source_8wekyb3d8bbwe\ffmpeg-8.1.1-full_build\bin;C:\Users\Untitled\AppData\Local\Programs\Microsoft VS Code\bin\copilot-shim;C:\Users\Untitled\Desktop\CAD\SU2\install\bin;C:\Users\Untitled\.dotnet\tools;C:\Users\Untitled\go\bin;C:\Program Files\R\R-4.6.2\bin;C:\Program Files (x86)\Microsoft Visual Studio\Installer;C:\Users\Untitled\AppData\Local\Microsoft\WinGet\Packages\astral-sh.uv_Microsoft.Winget.Source_8wekyb3d8bbwe;C:\Users\Untitled\AppData\Roaming\npm;C:\Users\Untitled\AppData\Local\Microsoft\WinGet\Packages\Ninja-build.Ninja_Microsoft.Winget.Source_8wekyb3d8bbwe;C:\Program Files (x86)\Arm GNU Toolchain arm-none-eabi\14.2 rel1\bin;E:\pico\picotool\picotool;E:\tools\poppler\poppler-26.09.0\Library\bin;C:\Users\Untitled\AppData\Local\Programs\Python\Python313;C:\Program Files\nodejs;C:\Program Files\Git\cmd;C:\Program Files\Git\ucrt64\bin;C:\Program Files\Git\mingw64\bin;C:\Windows\System32;E:\Git\usr\bin\vendor_perl;E:\Git\usr\bin\core_perl;C:\Users\Untitled\.rustup\toolchains\stable-x86_64-pc-windows-msvc\bin'&& C:\Users\Untitled\.rustup\toolchains\stable-x86_64-pc-windows-msvc\bin\rustc.exe --crate-name build_script_main --edition=2021 'E:\tools\cargo-home\registry\src\index.crates.io-1949cf8c6b5b557f\aws-lc-fips-sys-0.14.5\builder\main.rs' --error-format=json --json=diagnostic-rendered-ansi,artifacts,future-incompat,unused-externs-silent --crate-type bin --emit=dep-info,link -C embed-bitcode=no -C debug-assertions=off --cfg 'feature="default"' --cfg 'feature="fips"' --check-cfg 'cfg(docsrs,test)' --check-cfg 'cfg(feature, values("asan", "bindgen", "default", "fips", "ssl"))' -C metadata=5bd1562bd871b111 --out-dir 'E:/tools/pqmax-target\release\build\aws-lc-fips-sys/267fe8c7cc4a371e\out' -C strip=debuginfo -L 'dependency=E:/tools/pqmax-target\release\build\aho-corasick/f600fc47251b1ee2\out' -L 'dependency=E:/tools/pqmax-target\release\build\bitflags/5c30df79e7ec567b\out' -L 'dependency=E:/tools/pqmax-target\release\build\cc/60fac94e3db1171d\out' -L 'dependency=E:/tools/pqmax-target\release\build\cexpr/9df03bf7a0a43698\out' -L 'dependency=E:/tools/pqmax-target\release\build\clang-sys/fa35574f1d9579e3\out' -L 'dependency=E:/tools/pqmax-target\release\build\find-msvc-tools/b4c43cdada5bacbf\out' -L 'dependency=E:/tools/pqmax-target\release\build\glob/effa943a63fbc0d2\out' -L 'dependency=E:/tools/pqmax-target\release\build\libc/be5eef709f196d17\out' -L 'dependency=E:/tools/pqmax-target\release\build\libloading/12263e2fa64f0bde\out' -L 'dependency=E:/tools/pqmax-target\release\build\log/99209cbee94eb056\out' -L 'dependency=E:/tools/pqmax-target\release\build\memchr/34381c42dac0fbda\out' -L 'dependency=E:/tools/pqmax-target\release\build\minimal-lexical/89b9cbeb4bd9aa09\out' -L 'dependency=E:/tools/pqmax-target\release\build\nom/472ba00b4124f192\out' -L 'dependency=E:/tools/pqmax-target\release\build\prettyplease/94a0134f6fc8bfe7\out' -L 'dependency=E:/tools/pqmax-target\release\build\proc-macro2/f722be53f3809384\out' -L 'dependency=E:/tools/pqmax-target\release\build\quote/954229b4d09b4035\out' -L 'dependency=E:/tools/pqmax-target\release\build\regex-automata/0b8bc770895050ee\out' -L 'dependency=E:/tools/pqmax-target\release\build\regex-syntax/e193851eb4b05ca1\out' -L 'dependency=E:/tools/pqmax-target\release\build\regex/904c8267fa2a9a68\out' -L 'dependency=E:/tools/pqmax-target\release\build\rustc-hash/b500dbd7c058448b\out' -L 'dependency=E:/tools/pqmax-target\release\build\shlex/d10bdd87bc242fdb\out' -L 'dependency=E:/tools/pqmax-target\release\build\syn/1144c485beb10519\out' -L 'dependency=E:/tools/pqmax-target\release\build\unicode-ident/9586c145898b7a59\out' -L 'dependency=E:/tools/pqmax-target\release\build\windows-link/5125f42838e3886f\out' --extern 'bindgen=E:/tools/pqmax-target\release\build\bindgen/056cb37d77f4a7ab\out\libbindgen-056cb37d77f4a7ab.rlib' --extern 'cc=E:/tools/pqmax-target\release\build\cc/60fac94e3db1171d\out\libcc-60fac94e3db1171d.rlib' --extern 'cmake=E:/tools/pqmax-target\release\build\cmake/9ca07fe628b98f67\out\libcmake-9ca07fe628b98f67.rlib' --extern 'dunce=E:/tools/pqmax-target\release\build\dunce/914fb532a259f49d\out\libdunce-914fb532a259f49d.rlib' --extern 'regex=E:/tools/pqmax-target\release\build\regex/904c8267fa2a9a68\out\libregex-904c8267fa2a9a68.rlib' --cap-lints warn --force-warn=unused_crate_dependencies`
+       Fresh memchr v2.8.4
+       Fresh zeroize v1.9.2
+       Fresh itoa v1.0.19
+       Fresh serde_json v1.0.157
+     Running `set CARGO='C:\Users\Untitled\.rustup\toolchains\stable-x86_64-pc-windows-msvc\bin\cargo.exe'&& set CARGO_CFG_FEATURE=default,fips&& set CARGO_CFG_PANIC=unwind&& set CARGO_CFG_TARGET_ABI=''&& set CARGO_CFG_TARGET_ARCH=x86_64&& set CARGO_CFG_TARGET_ENDIAN=little&& set CARGO_CFG_TARGET_ENV=msvc&& set CARGO_CFG_TARGET_FAMILY=windows&& set CARGO_CFG_TARGET_FEATURE=cmpxchg16b,fxsr,sse,sse2,sse3&& set CARGO_CFG_TARGET_HAS_ATOMIC=128,16,32,64,8,ptr&& set CARGO_CFG_TARGET_HAS_ATOMIC_PRIMITIVE_ALIGNMENT=128,16,32,64,8,ptr&& set CARGO_CFG_TARGET_OS=windows&& set CARGO_CFG_TARGET_POINTER_WIDTH=64&& set CARGO_CFG_TARGET_VENDOR=pc&& set CARGO_CFG_WINDOWS=''&& set CARGO_ENCODED_RUSTFLAGS=''&& set CARGO_FEATURE_DEFAULT=1&& set CARGO_FEATURE_FIPS=1&& set CARGO_MANIFEST_DIR='E:\tools\cargo-home\registry\src\index.crates.io-1949cf8c6b5b557f\aws-lc-fips-sys-0.14.5'&& set CARGO_MANIFEST_LINKS=aws_lc_fips_0_14_5&& set CARGO_MANIFEST_PATH='E:\tools\cargo-home\registry\src\index.crates.io-1949cf8c6b5b557f\aws-lc-fips-sys-0.14.5\Cargo.toml'&& set CARGO_PKG_AUTHORS=AWS-LC&& set CARGO_PKG_DESCRIPTION='AWS-LC is a general-purpose cryptographic library maintained by the AWS Cryptography team for AWS and their customers. This is the FIPS validated version of AWS-LC.'&& set CARGO_PKG_HOMEPAGE=''&& set CARGO_PKG_LICENSE='ISC AND (Apache-2.0 OR ISC) AND OpenSSL'&& set CARGO_PKG_LICENSE_FILE=''&& set CARGO_PKG_NAME=aws-lc-fips-sys&& set CARGO_PKG_README=README.md&& set CARGO_PKG_REPOSITORY='https://github.com/aws/aws-lc-rs'&& set CARGO_PKG_RUST_VERSION=1.71.0&& set CARGO_PKG_VERSION=0.14.5&& set CARGO_PKG_VERSION_MAJOR=0&& set CARGO_PKG_VERSION_MINOR=14&& set CARGO_PKG_VERSION_PATCH=5&& set CARGO_PKG_VERSION_PRE=''&& set CARGO_TRIM_PATHS_REMAP=''&& set CARGO_TRIM_PATHS_SCOPE=none&& set DEBUG=false&& set HOST=x86_64-pc-windows-msvc&& set NUM_JOBS=4&& set OPT_LEVEL=3&& set OUT_DIR='E:/tools/pqmax-target\release\build\aws-lc-fips-sys/7be4f976a1a2daac\out'&& set PATH='E:/tools/pqmax-target\release;C:\Users\Untitled\.rustup\toolchains\stable-x86_64-pc-windows-msvc\lib\rustlib\x86_64-pc-windows-msvc\lib;E:/tools/cargo-home\bin;E:\tools\nasm\nasm-3.02;C:\Users\Untitled\bin;E:\Git\ucrt64\bin;E:\Git\usr\local\bin;E:\Git\usr\bin;E:\Git\usr\bin;E:\Git\ucrt64\bin;E:\Git\usr\bin;C:\Users\Untitled\bin;E:\CAD-FILES\orchestra\p08-console\.venv\Scripts;C:\Users\Untitled\AppData\Local\Microsoft\WindowsApps\Microsoft.PowerShell_8wekyb3d8bbwe;C:\Program Files\Microsoft MPI\Bin;C:\Program Files (x86)\Razer\ChromaBroadcast\bin;C:\Program Files\Razer\ChromaBroadcast\bin;C:\WINDOWS\system32;C:\WINDOWS;C:\WINDOWS\System32\Wbem;C:\WINDOWS\System32\WindowsPowerShell\v1.0;C:\WINDOWS\System32\OpenSSH;C:\Program Files\dotnet;C:\WINDOWS\system32\config\systemprofile\AppData\Local\Microsoft\WindowsApps;C:\Program Files (x86)\NVIDIA Corporation\PhysX\Common;C:\Android;C:\Program Files\NVIDIA Corporation\NVIDIA app\NvDLISR;C:\Program Files\7-Zip;C:\Program Files\chromedriver-win64;C:\Program Files\WSL;C:\Program Files\Docker\Docker\resources\bin;C:\Program Files\Go\bin;C:\Program Files\nodejs;E:\easyeda-pro;C:\Program Files\CMake\bin;E:\Git\cmd;C:\Users\Untitled\.cargo\bin;C:\Users\Untitled\AppData\Local\Programs\Python\Python313\Scripts;C:\Users\Untitled\AppData\Local\Programs\Python\Python313;C:\Users\Untitled\AppData\Local\Programs\Python\Launcher;C:\Users\Untitled\AppData\Local\Microsoft\WindowsApps;C:\Users\Untitled\AppData\Local\Programs\Microsoft VS Code\bin;C:\Program Files (x86)\Nmap;C:\Users\Untitled\AppData\Local\Microsoft\WinGet\Packages\Schniz.fnm_Microsoft.Winget.Source_8wekyb3d8bbwe;C:\Users\Untitled\.local\bin;C:\Users\Untitled\AppData\Local\Programs\cursor\resources\app\bin;C:\Users\Untitled\AppData\Local\Programs\Ollama;C:\Users\Untitled\AppData\Local\Microsoft\WinGet\Packages\Gyan.FFmpeg_Microsoft.Winget.Source_8wekyb3d8bbwe\ffmpeg-8.1.1-full_build\bin;C:\Users\Untitled\AppData\Local\Programs\Microsoft VS Code\bin\copilot-shim;C:\Users\Untitled\Desktop\CAD\SU2\install\bin;C:\Users\Untitled\.dotnet\tools;C:\Users\Untitled\go\bin;C:\Program Files\R\R-4.6.2\bin;C:\Program Files (x86)\Microsoft Visual Studio\Installer;C:\Users\Untitled\AppData\Local\Microsoft\WinGet\Packages\astral-sh.uv_Microsoft.Winget.Source_8wekyb3d8bbwe;C:\Users\Untitled\AppData\Roaming\npm;C:\Users\Untitled\AppData\Local\Microsoft\WinGet\Packages\Ninja-build.Ninja_Microsoft.Winget.Source_8wekyb3d8bbwe;C:\Program Files (x86)\Arm GNU Toolchain arm-none-eabi\14.2 rel1\bin;E:\pico\picotool\picotool;E:\tools\poppler\poppler-26.09.0\Library\bin;C:\Users\Untitled\AppData\Local\Programs\Python\Python313;C:\Program Files\nodejs;C:\Program Files\Git\cmd;C:\Program Files\Git\ucrt64\bin;C:\Program Files\Git\mingw64\bin;C:\Windows\System32;E:\Git\usr\bin\vendor_perl;E:\Git\usr\bin\core_perl;C:\Users\Untitled\.rustup\toolchains\stable-x86_64-pc-windows-msvc\bin'&& set PROFILE=release&& set RUSTC='C:\Users\Untitled\.rustup\toolchains\stable-x86_64-pc-windows-msvc\bin\rustc.exe'&& set RUSTDOC='C:\Users\Untitled\.rustup\toolchains\stable-x86_64-pc-windows-msvc\bin\rustdoc.exe'&& set TARGET=x86_64-pc-windows-msvc&& E:/tools/pqmax-target\release\build\aws-lc-fips-sys/267fe8c7cc4a371e\out\build_script_main`
+[aws-lc-fips-sys 0.14.5] cargo:rerun-if-env-changed=AWS_LC_FIPS_SYS_NO_PREFIX_x86_64_pc_windows_msvc
+[aws-lc-fips-sys 0.14.5] cargo:rerun-if-env-changed=AWS_LC_FIPS_SYS_NO_PREFIX
+[aws-lc-fips-sys 0.14.5] cargo:rerun-if-env-changed=AWS_LC_FIPS_SYS_PREGENERATING_BINDINGS_x86_64_pc_windows_msvc
+[aws-lc-fips-sys 0.14.5] cargo:rerun-if-env-changed=AWS_LC_FIPS_SYS_PREGENERATING_BINDINGS
+[aws-lc-fips-sys 0.14.5] cargo:rerun-if-env-changed=AWS_LC_FIPS_SYS_EXTERNAL_BINDGEN_x86_64_pc_windows_msvc
+[aws-lc-fips-sys 0.14.5] cargo:rerun-if-env-changed=AWS_LC_FIPS_SYS_EXTERNAL_BINDGEN
+[aws-lc-fips-sys 0.14.5] cargo:rerun-if-env-changed=AWS_LC_FIPS_SYS_NO_ASM_x86_64_pc_windows_msvc
+[aws-lc-fips-sys 0.14.5] cargo:rerun-if-env-changed=AWS_LC_FIPS_SYS_NO_ASM
+[aws-lc-fips-sys 0.14.5] cargo:rerun-if-env-changed=AWS_LC_FIPS_SYS_PREBUILT_NASM_x86_64_pc_windows_msvc
+[aws-lc-fips-sys 0.14.5] cargo:rerun-if-env-changed=AWS_LC_FIPS_SYS_PREBUILT_NASM
+[aws-lc-fips-sys 0.14.5] cargo:rerun-if-env-changed=AWS_LC_FIPS_SYS_C_STD_x86_64_pc_windows_msvc
+[aws-lc-fips-sys 0.14.5] cargo:rerun-if-env-changed=AWS_LC_FIPS_SYS_C_STD
+[aws-lc-fips-sys 0.14.5] cargo:rerun-if-env-changed=AWS_LC_FIPS_SYS_CMAKE_BUILDER_x86_64_pc_windows_msvc
+[aws-lc-fips-sys 0.14.5] cargo:rerun-if-env-changed=AWS_LC_FIPS_SYS_CMAKE_BUILDER
+[aws-lc-fips-sys 0.14.5] cargo:rerun-if-env-changed=AWS_LC_FIPS_SYS_NO_PREGENERATED_SRC_x86_64_pc_windows_msvc
+[aws-lc-fips-sys 0.14.5] cargo:rerun-if-env-changed=AWS_LC_FIPS_SYS_NO_PREGENERATED_SRC
+[aws-lc-fips-sys 0.14.5] cargo:rerun-if-env-changed=AWS_LC_FIPS_SYS_SMALL_x86_64_pc_windows_msvc
+[aws-lc-fips-sys 0.14.5] cargo:rerun-if-env-changed=AWS_LC_FIPS_SYS_SMALL
+[aws-lc-fips-sys 0.14.5] cargo:rerun-if-env-changed=AWS_LC_FIPS_SYS_EFFECTIVE_TARGET_x86_64_pc_windows_msvc
+[aws-lc-fips-sys 0.14.5] cargo:rerun-if-env-changed=AWS_LC_FIPS_SYS_EFFECTIVE_TARGET
+[aws-lc-fips-sys 0.14.5] cargo:rerun-if-env-changed=AWS_LC_FIPS_SYS_NO_JITTER_ENTROPY_x86_64_pc_windows_msvc
+[aws-lc-fips-sys 0.14.5] cargo:rerun-if-env-changed=AWS_LC_FIPS_SYS_NO_JITTER_ENTROPY
+[aws-lc-fips-sys 0.14.5] cargo:rerun-if-env-changed=AWS_LC_FIPS_SYS_INCLUDES_x86_64_pc_windows_msvc
+[aws-lc-fips-sys 0.14.5] cargo:rerun-if-env-changed=AWS_LC_FIPS_SYS_INCLUDES
+[aws-lc-fips-sys 0.14.5] cargo:rerun-if-env-changed=AWS_LC_FIPS_SYS_SANITIZER_x86_64_pc_windows_msvc
+[aws-lc-fips-sys 0.14.5] cargo:rerun-if-env-changed=AWS_LC_FIPS_SYS_SANITIZER
+[aws-lc-fips-sys 0.14.5] cargo:rerun-if-env-changed=AWS_LC_FIPS_SYS_LINK_WHOLE_ARCHIVE_x86_64_pc_windows_msvc
+[aws-lc-fips-sys 0.14.5] cargo:rerun-if-env-changed=AWS_LC_FIPS_SYS_LINK_WHOLE_ARCHIVE
+[aws-lc-fips-sys 0.14.5] cargo:rerun-if-env-changed=AWS_LC_FIPS_SYS_STATIC_x86_64_pc_windows_msvc
+[aws-lc-fips-sys 0.14.5] cargo:rerun-if-env-changed=AWS_LC_FIPS_SYS_STATIC
+[aws-lc-fips-sys 0.14.5] cargo:rerun-if-env-changed=AWS_LC_FIPS_SYS_SYSTEM_DIR_x86_64_pc_windows_msvc
+[aws-lc-fips-sys 0.14.5] cargo:rerun-if-env-changed=AWS_LC_FIPS_SYS_SYSTEM_DIR
+[aws-lc-fips-sys 0.14.5] cargo:rerun-if-env-changed=AWS_LC_FIPS_SYS_USE_SYSTEM_x86_64_pc_windows_msvc
+[aws-lc-fips-sys 0.14.5] cargo:rerun-if-env-changed=AWS_LC_FIPS_SYS_USE_SYSTEM
+[aws-lc-fips-sys 0.14.5] cargo:rerun-if-env-changed=AWS_LC_FIPS_SYS_SYSTEM_BINDINGS_x86_64_pc_windows_msvc
+[aws-lc-fips-sys 0.14.5] cargo:rerun-if-env-changed=AWS_LC_FIPS_SYS_SYSTEM_BINDINGS
+[aws-lc-fips-sys 0.14.5] cargo:rerun-if-env-changed=AWS_LC_FIPS_SYS_SYSTEM_SKIP_VERSION_CHECK_x86_64_pc_windows_msvc
+[aws-lc-fips-sys 0.14.5] cargo:rerun-if-env-changed=AWS_LC_FIPS_SYS_SYSTEM_SKIP_VERSION_CHECK
+[aws-lc-fips-sys 0.14.5] cargo:rerun-if-env-changed=OPENSSL_DIR_x86_64_pc_windows_msvc
+[aws-lc-fips-sys 0.14.5] cargo:rerun-if-env-changed=OPENSSL_DIR
+[aws-lc-fips-sys 0.14.5] cargo:rerun-if-env-changed=OPENSSL_INCLUDE_DIR_x86_64_pc_windows_msvc
+[aws-lc-fips-sys 0.14.5] cargo:rerun-if-env-changed=OPENSSL_INCLUDE_DIR
+[aws-lc-fips-sys 0.14.5] cargo:rerun-if-env-changed=OPENSSL_LIB_DIR_x86_64_pc_windows_msvc
+[aws-lc-fips-sys 0.14.5] cargo:rerun-if-env-changed=OPENSSL_LIB_DIR
+[aws-lc-fips-sys 0.14.5] cargo:warning=Building with: CMake
+[aws-lc-fips-sys 0.14.5] cargo:warning=Symbol Prefix: Some("aws_lc_fips_0_14_5")
+[aws-lc-fips-sys 0.14.5] cargo:rerun-if-env-changed=OECORE_NATIVE_SYSROOT
+[aws-lc-fips-sys 0.14.5] cargo:rerun-if-env-changed=AWS_LC_FIPS_SYS_CMAKE_x86_64_pc_windows_msvc
+[aws-lc-fips-sys 0.14.5] cargo:rerun-if-env-changed=AWS_LC_FIPS_SYS_CMAKE
+[aws-lc-fips-sys 0.14.5] cargo:rerun-if-env-changed=CMAKE_x86_64_pc_windows_msvc
+[aws-lc-fips-sys 0.14.5] cargo:rerun-if-env-changed=CMAKE
+[aws-lc-fips-sys 0.14.5] cargo:warning=Target platform: 'x86_64-pc-windows-msvc'
+[aws-lc-fips-sys 0.14.5] cargo:warning=######
+[aws-lc-fips-sys 0.14.5] cargo:warning=If bindgen is unable to locate a header file, use the BINDGEN_EXTRA_CLANG_ARGS environment variable to specify additional include paths.
+[aws-lc-fips-sys 0.14.5] cargo:warning=See: https://github.com/rust-lang/rust-bindgen?tab=readme-ov-file#environment-variables
+[aws-lc-fips-sys 0.14.5] cargo:warning=######
+[aws-lc-fips-sys 0.14.5] cargo:warning=Clang version: clang version 23.1.7 (https://github.com/llvm/llvm-project 6532c21545b74e8dbc62183785d397da73e2442e)
+[aws-lc-fips-sys 0.14.5] cargo:warning=Generating bindings - internal bindgen. Platform: x86_64-pc-windows-msvc
+[aws-lc-fips-sys 0.14.5] cargo:warning=Emitting configuration: cargo:rustc-cfg=use_bindgen_pregenerated
+[aws-lc-fips-sys 0.14.5] cargo:rustc-cfg=use_bindgen_pregenerated
+[aws-lc-fips-sys 0.14.5] cargo:rerun-if-env-changed=CC_x86_64-pc-windows-msvc
+[aws-lc-fips-sys 0.14.5] cargo:rerun-if-env-changed=CC_x86_64_pc_windows_msvc
+[aws-lc-fips-sys 0.14.5] cargo:rerun-if-env-changed=HOST_CC
+[aws-lc-fips-sys 0.14.5] cargo:rerun-if-env-changed=CC
+[aws-lc-fips-sys 0.14.5] cargo:rerun-if-env-changed=CXX_x86_64-pc-windows-msvc
+[aws-lc-fips-sys 0.14.5] cargo:rerun-if-env-changed=CXX_x86_64_pc_windows_msvc
+[aws-lc-fips-sys 0.14.5] cargo:rerun-if-env-changed=HOST_CXX
+[aws-lc-fips-sys 0.14.5] cargo:rerun-if-env-changed=CXX
+[aws-lc-fips-sys 0.14.5] cargo:rerun-if-env-changed=CFLAGS_x86_64-pc-windows-msvc
+[aws-lc-fips-sys 0.14.5] cargo:rerun-if-env-changed=CFLAGS_x86_64_pc_windows_msvc
+[aws-lc-fips-sys 0.14.5] cargo:rerun-if-env-changed=HOST_CFLAGS
+[aws-lc-fips-sys 0.14.5] cargo:rerun-if-env-changed=CFLAGS
+[aws-lc-fips-sys 0.14.5] cargo:rerun-if-env-changed=CPPFLAGS_x86_64-pc-windows-msvc
+[aws-lc-fips-sys 0.14.5] cargo:rerun-if-env-changed=CPPFLAGS_x86_64_pc_windows_msvc
+[aws-lc-fips-sys 0.14.5] cargo:rerun-if-env-changed=HOST_CPPFLAGS
+[aws-lc-fips-sys 0.14.5] cargo:rerun-if-env-changed=CPPFLAGS
+[aws-lc-fips-sys 0.14.5] cargo:rerun-if-env-changed=AWS_LC_FIPS_SYS_HOST_CC_x86_64_pc_windows_msvc
+[aws-lc-fips-sys 0.14.5] cargo:rerun-if-env-changed=AWS_LC_FIPS_SYS_CC_x86_64_pc_windows_msvc
+[aws-lc-fips-sys 0.14.5] cargo:rerun-if-env-changed=AWS_LC_FIPS_SYS_HOST_CC
+[aws-lc-fips-sys 0.14.5] cargo:rerun-if-env-changed=AWS_LC_FIPS_SYS_CC
+[aws-lc-fips-sys 0.14.5] cargo:rerun-if-env-changed=AWS_LC_FIPS_SYS_HOST_CXX_x86_64_pc_windows_msvc
+[aws-lc-fips-sys 0.14.5] cargo:rerun-if-env-changed=AWS_LC_FIPS_SYS_CXX_x86_64_pc_windows_msvc
+[aws-lc-fips-sys 0.14.5] cargo:rerun-if-env-changed=AWS_LC_FIPS_SYS_HOST_CXX
+[aws-lc-fips-sys 0.14.5] cargo:rerun-if-env-changed=AWS_LC_FIPS_SYS_CXX
+[aws-lc-fips-sys 0.14.5] cargo:rerun-if-env-changed=AWS_LC_FIPS_SYS_HOST_CFLAGS_x86_64_pc_windows_msvc
+[aws-lc-fips-sys 0.14.5] cargo:rerun-if-env-changed=AWS_LC_FIPS_SYS_CFLAGS_x86_64_pc_windows_msvc
+[aws-lc-fips-sys 0.14.5] cargo:rerun-if-env-changed=AWS_LC_FIPS_SYS_HOST_CFLAGS
+[aws-lc-fips-sys 0.14.5] cargo:rerun-if-env-changed=AWS_LC_FIPS_SYS_CFLAGS
+[aws-lc-fips-sys 0.14.5] cargo:rerun-if-env-changed=AWS_LC_FIPS_SYS_CMAKE_GENERATOR_x86_64_pc_windows_msvc
+[aws-lc-fips-sys 0.14.5] cargo:rerun-if-env-changed=AWS_LC_FIPS_SYS_CMAKE_GENERATOR
+[aws-lc-fips-sys 0.14.5] cargo:rerun-if-env-changed=CMAKE_GENERATOR_x86_64_pc_windows_msvc
+[aws-lc-fips-sys 0.14.5] cargo:rerun-if-env-changed=CMAKE_GENERATOR
+[aws-lc-fips-sys 0.14.5] cargo:rerun-if-env-changed=AWS_LC_FIPS_SYS_CMAKE_TOOLCHAIN_FILE_x86_64_pc_windows_msvc
+[aws-lc-fips-sys 0.14.5] cargo:rerun-if-env-changed=AWS_LC_FIPS_SYS_CMAKE_TOOLCHAIN_FILE
+[aws-lc-fips-sys 0.14.5] cargo:rerun-if-env-changed=CMAKE_TOOLCHAIN_FILE_x86_64_pc_windows_msvc
+[aws-lc-fips-sys 0.14.5] cargo:rerun-if-env-changed=CMAKE_TOOLCHAIN_FILE
+[aws-lc-fips-sys 0.14.5] cargo:rerun-if-env-changed=CC_PREFER_CLANG_CL_OVER_MSVC
+[aws-lc-fips-sys 0.14.5] CC_PREFER_CLANG_CL_OVER_MSVC = None
+[aws-lc-fips-sys 0.14.5] cargo:rerun-if-env-changed=VCINSTALLDIR
+[aws-lc-fips-sys 0.14.5] VCINSTALLDIR = None
+[aws-lc-fips-sys 0.14.5] cargo:rerun-if-env-changed=VSTEL_MSBuildProjectFullPath
+[aws-lc-fips-sys 0.14.5] VSTEL_MSBuildProjectFullPath = None
+[aws-lc-fips-sys 0.14.5] cargo:rerun-if-env-changed=VCToolsVersion
+[aws-lc-fips-sys 0.14.5] VCToolsVersion = None
+[aws-lc-fips-sys 0.14.5] cargo:rerun-if-env-changed=VSCMD_ARG_VCVARS_SPECTRE
+[aws-lc-fips-sys 0.14.5] VSCMD_ARG_VCVARS_SPECTRE = None
+[aws-lc-fips-sys 0.14.5] cargo:rerun-if-env-changed=WindowsSdkDir
+[aws-lc-fips-sys 0.14.5] WindowsSdkDir = None
+[aws-lc-fips-sys 0.14.5] cargo:rerun-if-env-changed=WindowsSDKVersion
+[aws-lc-fips-sys 0.14.5] WindowsSDKVersion = None
+[aws-lc-fips-sys 0.14.5] cargo:rerun-if-env-changed=LIB
+[aws-lc-fips-sys 0.14.5] LIB = None
+[aws-lc-fips-sys 0.14.5] PATH = Some(E:/tools/pqmax-target\release;C:\Users\Untitled\.rustup\toolchains\stable-x86_64-pc-windows-msvc\lib\rustlib\x86_64-pc-windows-msvc\lib;E:/tools/cargo-home\bin;E:\tools\nasm\nasm-3.02;C:\Users\Untitled\bin;E:\Git\ucrt64\bin;E:\Git\usr\local\bin;E:\Git\usr\bin;E:\Git\usr\bin;E:\Git\ucrt64\bin;E:\Git\usr\bin;C:\Users\Untitled\bin;E:\CAD-FILES\orchestra\p08-console\.venv\Scripts;C:\Users\Untitled\AppData\Local\Microsoft\WindowsApps\Microsoft.PowerShell_8wekyb3d8bbwe;C:\Program Files\Microsoft MPI\Bin;C:\Program Files (x86)\Razer\ChromaBroadcast\bin;C:\Program Files\Razer\ChromaBroadcast\bin;C:\WINDOWS\system32;C:\WINDOWS;C:\WINDOWS\System32\Wbem;C:\WINDOWS\System32\WindowsPowerShell\v1.0;C:\WINDOWS\System32\OpenSSH;C:\Program Files\dotnet;C:\WINDOWS\system32\config\systemprofile\AppData\Local\Microsoft\WindowsApps;C:\Program Files (x86)\NVIDIA Corporation\PhysX\Common;C:\Android;C:\Program Files\NVIDIA Corporation\NVIDIA app\NvDLISR;C:\Program Files\7-Zip;C:\Program Files\chromedriver-win64;C:\Program Files\WSL;C:\Program Files\Docker\Docker\resources\bin;C:\Program Files\Go\bin;C:\Program Files\nodejs;E:\easyeda-pro;C:\Program Files\CMake\bin;E:\Git\cmd;C:\Users\Untitled\.cargo\bin;C:\Users\Untitled\AppData\Local\Programs\Python\Python313\Scripts;C:\Users\Untitled\AppData\Local\Programs\Python\Python313;C:\Users\Untitled\AppData\Local\Programs\Python\Launcher;C:\Users\Untitled\AppData\Local\Microsoft\WindowsApps;C:\Users\Untitled\AppData\Local\Programs\Microsoft VS Code\bin;C:\Program Files (x86)\Nmap;C:\Users\Untitled\AppData\Local\Microsoft\WinGet\Packages\Schniz.fnm_Microsoft.Winget.Source_8wekyb3d8bbwe;C:\Users\Untitled\.local\bin;C:\Users\Untitled\AppData\Local\Programs\cursor\resources\app\bin;C:\Users\Untitled\AppData\Local\Programs\Ollama;C:\Users\Untitled\AppData\Local\Microsoft\WinGet\Packages\Gyan.FFmpeg_Microsoft.Winget.Source_8wekyb3d8bbwe\ffmpeg-8.1.1-full_build\bin;C:\Users\Untitled\AppData\Local\Programs\Microsoft VS Code\bin\copilot-shim;C:\Users\Untitled\Desktop\CAD\SU2\install\bin;C:\Users\Untitled\.dotnet\tools;C:\Users\Untitled\go\bin;C:\Program Files\R\R-4.6.2\bin;C:\Program Files (x86)\Microsoft Visual Studio\Installer;C:\Users\Untitled\AppData\Local\Microsoft\WinGet\Packages\astral-sh.uv_Microsoft.Winget.Source_8wekyb3d8bbwe;C:\Users\Untitled\AppData\Roaming\npm;C:\Users\Untitled\AppData\Local\Microsoft\WinGet\Packages\Ninja-build.Ninja_Microsoft.Winget.Source_8wekyb3d8bbwe;C:\Program Files (x86)\Arm GNU Toolchain arm-none-eabi\14.2 rel1\bin;E:\pico\picotool\picotool;E:\tools\poppler\poppler-26.09.0\Library\bin;C:\Users\Untitled\AppData\Local\Programs\Python\Python313;C:\Program Files\nodejs;C:\Program Files\Git\cmd;C:\Program Files\Git\ucrt64\bin;C:\Program Files\Git\mingw64\bin;C:\Windows\System32;E:\Git\usr\bin\vendor_perl;E:\Git\usr\bin\core_perl;C:\Users\Untitled\.rustup\toolchains\stable-x86_64-pc-windows-msvc\bin)
+[aws-lc-fips-sys 0.14.5] cargo:rerun-if-env-changed=INCLUDE
+[aws-lc-fips-sys 0.14.5] INCLUDE = None
+[aws-lc-fips-sys 0.14.5] cargo:rerun-if-env-changed=CC_x86_64-pc-windows-msvc
+[aws-lc-fips-sys 0.14.5] CC_x86_64-pc-windows-msvc = None
+[aws-lc-fips-sys 0.14.5] cargo:rerun-if-env-changed=CC_x86_64_pc_windows_msvc
+[aws-lc-fips-sys 0.14.5] CC_x86_64_pc_windows_msvc = None
+[aws-lc-fips-sys 0.14.5] cargo:rerun-if-env-changed=HOST_CC
+[aws-lc-fips-sys 0.14.5] HOST_CC = None
+[aws-lc-fips-sys 0.14.5] cargo:rerun-if-env-changed=CC
+[aws-lc-fips-sys 0.14.5] CC = None
+[aws-lc-fips-sys 0.14.5] cargo:rerun-if-env-changed=EXTERNAL_INCLUDE
+[aws-lc-fips-sys 0.14.5] cargo:rerun-if-env-changed=CL
+[aws-lc-fips-sys 0.14.5] cargo:rerun-if-env-changed=_CL_
+[aws-lc-fips-sys 0.14.5] cargo:rerun-if-env-changed=LIBPATH
+[aws-lc-fips-sys 0.14.5] cargo:rerun-if-env-changed=CRATE_CC_NO_DEFAULTS
+[aws-lc-fips-sys 0.14.5] CRATE_CC_NO_DEFAULTS = None
+[aws-lc-fips-sys 0.14.5] cargo:rerun-if-env-changed=CPPFLAGS
+[aws-lc-fips-sys 0.14.5] CPPFLAGS = None
+[aws-lc-fips-sys 0.14.5] cargo:rerun-if-env-changed=HOST_CPPFLAGS
+[aws-lc-fips-sys 0.14.5] HOST_CPPFLAGS = None
+[aws-lc-fips-sys 0.14.5] cargo:rerun-if-env-changed=CPPFLAGS_x86_64_pc_windows_msvc
+[aws-lc-fips-sys 0.14.5] CPPFLAGS_x86_64_pc_windows_msvc = None
+[aws-lc-fips-sys 0.14.5] cargo:rerun-if-env-changed=CPPFLAGS_x86_64-pc-windows-msvc
+[aws-lc-fips-sys 0.14.5] CPPFLAGS_x86_64-pc-windows-msvc = None
+[aws-lc-fips-sys 0.14.5] cargo:rerun-if-env-changed=CFLAGS
+[aws-lc-fips-sys 0.14.5] CFLAGS = None
+[aws-lc-fips-sys 0.14.5] cargo:rerun-if-env-changed=HOST_CFLAGS
+[aws-lc-fips-sys 0.14.5] HOST_CFLAGS = None
+[aws-lc-fips-sys 0.14.5] cargo:rerun-if-env-changed=CFLAGS_x86_64_pc_windows_msvc
+[aws-lc-fips-sys 0.14.5] CFLAGS_x86_64_pc_windows_msvc = None
+[aws-lc-fips-sys 0.14.5] cargo:rerun-if-env-changed=CFLAGS_x86_64-pc-windows-msvc
+[aws-lc-fips-sys 0.14.5] CFLAGS_x86_64-pc-windows-msvc = None
+[aws-lc-fips-sys 0.14.5] FOUND in Installation: "E:\VisualStudio\18\Community\VC\Auxiliary\Build\"
+[aws-lc-fips-sys 0.14.5] **********************************************************************
+[aws-lc-fips-sys 0.14.5] ** Visual Studio 2026 Developer Command Prompt v18.13.0
+[aws-lc-fips-sys 0.14.5] ** Copyright (c) 2026 Microsoft Corporation
+[aws-lc-fips-sys 0.14.5] **********************************************************************
+[aws-lc-fips-sys 0.14.5] [vcvarsall.bat] Environment initialized for: 'x64'
+[aws-lc-fips-sys 0.14.5] Visual Studio environment variables set for x64.
+[aws-lc-fips-sys 0.14.5] CMAKE_TOOLCHAIN_FILE_x86_64-pc-windows-msvc = None
+[aws-lc-fips-sys 0.14.5] CMAKE_TOOLCHAIN_FILE_x86_64_pc_windows_msvc = None
+[aws-lc-fips-sys 0.14.5] HOST_CMAKE_TOOLCHAIN_FILE = None
+[aws-lc-fips-sys 0.14.5] CMAKE_TOOLCHAIN_FILE = None
+[aws-lc-fips-sys 0.14.5] CMAKE_PREFIX_PATH_x86_64-pc-windows-msvc = None
+[aws-lc-fips-sys 0.14.5] CMAKE_PREFIX_PATH_x86_64_pc_windows_msvc = None
+[aws-lc-fips-sys 0.14.5] HOST_CMAKE_PREFIX_PATH = None
+[aws-lc-fips-sys 0.14.5] CMAKE_PREFIX_PATH = None
+[aws-lc-fips-sys 0.14.5] CMAKE_x86_64-pc-windows-msvc = None
+[aws-lc-fips-sys 0.14.5] CMAKE_x86_64_pc_windows_msvc = None
+[aws-lc-fips-sys 0.14.5] HOST_CMAKE = None
+[aws-lc-fips-sys 0.14.5] CMAKE = Some("cmake")
+[aws-lc-fips-sys 0.14.5] running: "cmake" "E:\\tools\\cargo-home\\registry\\src\\index.crates.io-1949cf8c6b5b557f\\aws-lc-fips-sys-0.14.5" "-B" "E:/tools/pqmax-target\\release\\build\\aws-lc-fips-sys/7be4f976a1a2daac\\out\\build" "-G" "Ninja" "-DBUILD_SHARED_LIBS=1" "-DBORINGSSL_PREFIX=aws_lc_fips_0_14_5_" "-DBORINGSSL_PREFIX_HEADERS=E:\\tools\\cargo-home\\registry\\src\\index.crates.io-1949cf8c6b5b557f\\aws-lc-fips-sys-0.14.5\\generated-include" "-DBUILD_TESTING=OFF" "-DBUILD_TOOL=OFF" "-DENABLE_SOURCE_MODIFICATION=OFF" "-DBUILD_LIBSSL=OFF" "-DFIPS=1" "-DOPENSSL_SMALL=OFF" "-DMY_ASSEMBLER_IS_TOO_OLD_FOR_512AVX=OFF" "-DCMAKE_ASM_NASM_FLAGS=" "-DCMAKE_BUILD_TYPE=RELEASE" "-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreadedDLL" "-DCMAKE_INSTALL_PREFIX=E:/tools/pqmax-target\\release\\build\\aws-lc-fips-sys/7be4f976a1a2daac\\out" "-DCMAKE_C_FLAGS= -W0" "-DCMAKE_C_COMPILER=E:/VisualStudio/18/Community/VC/Tools/MSVC/14.52.37025/bin/HostX64/x64/cl.exe" "-DCMAKE_CXX_FLAGS= -W0" "-DCMAKE_CXX_COMPILER=E:/VisualStudio/18/Community/VC/Tools/MSVC/14.52.37025/bin/HostX64/x64/cl.exe" "-DCMAKE_ASM_FLAGS= -W0" "-DCMAKE_ASM_COMPILER=E:/VisualStudio/18/Community/VC/Tools/MSVC/14.52.37025/bin/HostX64/x64/cl.exe" "-UOPENSSL_NO_ASM" "--no-warn-unused-cli"
+[aws-lc-fips-sys 0.14.5] The --no-warn-unused-cli option is deprecated.  Use -Wno-unused-cli instead.
+[aws-lc-fips-sys 0.14.5] -- The C compiler identification is MSVC 19.52.37032.0
+[aws-lc-fips-sys 0.14.5] -- Detecting C compiler ABI info
+[aws-lc-fips-sys 0.14.5] -- Detecting C compiler ABI info - done
+[aws-lc-fips-sys 0.14.5] -- Check for working C compiler: E:/VisualStudio/18/Community/VC/Tools/MSVC/14.52.37025/bin/HostX64/x64/cl.exe - skipped
+[aws-lc-fips-sys 0.14.5] -- Detecting C compile features
+[aws-lc-fips-sys 0.14.5] -- Detecting C compile features - done
+[aws-lc-fips-sys 0.14.5] CMake Warning (deprecated) at aws-lc/CMakeLists.txt:1 (cmake_minimum_required):
+[aws-lc-fips-sys 0.14.5]   Compatibility with CMake < 3.10 will be removed from a future version of
+[aws-lc-fips-sys 0.14.5]   CMake.
+[aws-lc-fips-sys 0.14.5] 
+[aws-lc-fips-sys 0.14.5]   Update the VERSION argument <min> value.  Or, use the <min>...<max> syntax
+[aws-lc-fips-sys 0.14.5]   to tell CMake that the project requires at least <min> but has been updated
+[aws-lc-fips-sys 0.14.5]   to work with policies introduced by <max> or earlier.
+[aws-lc-fips-sys 0.14.5] This warning is for project developers.  Use -Wno-author or -Wno-deprecated
+[aws-lc-fips-sys 0.14.5] to suppress it.
+[aws-lc-fips-sys 0.14.5] 
+[aws-lc-fips-sys 0.14.5] -- Go compiler 1.27.4 found
+[aws-lc-fips-sys 0.14.5] -- SET_LIB_SONAME: 0
+[aws-lc-fips-sys 0.14.5] -- COHABITANT_HEADERS: 0
+[aws-lc-fips-sys 0.14.5] -- INSTALL_OPENSSL_SHIM: 1
+[aws-lc-fips-sys 0.14.5] -- COHABITANT_BINARIES: OFF
+[aws-lc-fips-sys 0.14.5] -- ENABLE_SYMBOL_VERSIONING: OFF
+[aws-lc-fips-sys 0.14.5] -- Entropy source configured: Dynamic (default: CPU Jitter)
+[aws-lc-fips-sys 0.14.5] -- Entropy source configured: Dynamic (default: CPU Jitter)
+[aws-lc-fips-sys 0.14.5] -- Found Perl: E:/Git/usr/bin/perl.exe (found version "5.44.0")
+[aws-lc-fips-sys 0.14.5] -- Prefix build configured: performing build using prefix "aws_lc_fips_0_14_5_" and headers path "E:\tools\cargo-home\registry\src\index.crates.io-1949cf8c6b5b557f\aws-lc-fips-sys-0.14.5\generated-include"
+[aws-lc-fips-sys 0.14.5] -- Performing Test HAVE_C_FLAG__Wshadow
+[aws-lc-fips-sys 0.14.5] -- Performing Test HAVE_C_FLAG__Wshadow - Failed
+[aws-lc-fips-sys 0.14.5] -- Performing Test CMAKE_HAVE_LIBC_PTHREAD
+[aws-lc-fips-sys 0.14.5] -- Performing Test CMAKE_HAVE_LIBC_PTHREAD - Failed
+[aws-lc-fips-sys 0.14.5] -- Looking for pthread_create in pthreads
+[aws-lc-fips-sys 0.14.5] -- Looking for pthread_create in pthreads - not found
+[aws-lc-fips-sys 0.14.5] -- Looking for pthread_create in pthread
+[aws-lc-fips-sys 0.14.5] -- Looking for pthread_create in pthread - not found
+[aws-lc-fips-sys 0.14.5] -- Found Threads: TRUE
+[aws-lc-fips-sys 0.14.5] -- The ASM_NASM compiler identification is NASM
+[aws-lc-fips-sys 0.14.5] -- Found assembler: E:/tools/nasm/nasm-3.02/nasm.exe
+[aws-lc-fips-sys 0.14.5] -- Configuring done (4.5s)
+[aws-lc-fips-sys 0.14.5] -- Generating done (0.3s)
+[aws-lc-fips-sys 0.14.5] -- Build files have been written to: E:/tools/pqmax-target/release/build/aws-lc-fips-sys/7be4f976a1a2daac/out/build
+[aws-lc-fips-sys 0.14.5] running: "cmake" "--build" "E:/tools/pqmax-target\\release\\build\\aws-lc-fips-sys/7be4f976a1a2daac\\out\\build" "--target" "install" "--config" "Release" "--parallel" "4"
+[aws-lc-fips-sys 0.14.5] [1/322] Generating aesni-gcm-avx512.asm
+[aws-lc-fips-sys 0.14.5] [2/322] Generating aesni-gcm-x86_64.asm
+[aws-lc-fips-sys 0.14.5] [3/322] Generating aesni-x86_64.asm
+[aws-lc-fips-sys 0.14.5] [4/322] Generating aesni-xts-avx512.asm
+[aws-lc-fips-sys 0.14.5] [5/322] Generating ghash-ssse3-x86_64.asm
+[aws-lc-fips-sys 0.14.5] [6/322] Generating ghash-x86_64.asm
+[aws-lc-fips-sys 0.14.5] [7/322] Generating p256_beeu-x86_64-asm.asm
+[aws-lc-fips-sys 0.14.5] [8/322] Generating md5-x86_64.asm
+[aws-lc-fips-sys 0.14.5] [9/322] Generating rdrand-x86_64.asm
+[aws-lc-fips-sys 0.14.5] [10/322] Generating p256-x86_64-asm.asm
+[aws-lc-fips-sys 0.14.5] [11/322] Generating rsaz-2k-avx512.asm
+[aws-lc-fips-sys 0.14.5] [12/322] Generating rsaz-avx2.asm
+[aws-lc-fips-sys 0.14.5] [13/322] Generating rsaz-3k-avx512.asm
+[aws-lc-fips-sys 0.14.5] [14/322] Generating rsaz-4k-avx512.asm
+[aws-lc-fips-sys 0.14.5] [15/322] Generating sha512-x86_64.asm
+[aws-lc-fips-sys 0.14.5] [16/322] Generating sha256-x86_64.asm
+[aws-lc-fips-sys 0.14.5] [17/322] Generating vpaes-x86_64.asm
+[aws-lc-fips-sys 0.14.5] [18/322] Generating sha1-x86_64.asm
+[aws-lc-fips-sys 0.14.5] [19/322] Generating x86_64-mont.asm
+[aws-lc-fips-sys 0.14.5] [20/322] Generating x86_64-mont5.asm
+[aws-lc-fips-sys 0.14.5] [21/322] Generating chacha/chacha-x86_64.asm
+[aws-lc-fips-sys 0.14.5] [22/322] Building ASM_NASM object aws-lc\crypto\fipsmodule\CMakeFiles\bcm_library.dir\aesni-gcm-avx512.asm.obj
+[aws-lc-fips-sys 0.14.5] [23/322] Building ASM_NASM object aws-lc\crypto\fipsmodule\CMakeFiles\bcm_library.dir\aesni-gcm-x86_64.asm.obj
+[aws-lc-fips-sys 0.14.5] [24/322] Generating cipher_extra/chacha20_poly1305_x86_64.asm
+[aws-lc-fips-sys 0.14.5] [25/322] Building ASM_NASM object aws-lc\crypto\fipsmodule\CMakeFiles\bcm_library.dir\aesni-xts-avx512.asm.obj
+[aws-lc-fips-sys 0.14.5] [26/322] Building ASM_NASM object aws-lc\crypto\fipsmodule\CMakeFiles\bcm_library.dir\aesni-x86_64.asm.obj
+[aws-lc-fips-sys 0.14.5] [27/322] Building ASM_NASM object aws-lc\crypto\fipsmodule\CMakeFiles\bcm_library.dir\ghash-ssse3-x86_64.asm.obj
+[aws-lc-fips-sys 0.14.5] [28/322] Building ASM_NASM object aws-lc\crypto\fipsmodule\CMakeFiles\bcm_library.dir\ghash-x86_64.asm.obj
+[aws-lc-fips-sys 0.14.5] [29/322] Building ASM_NASM object aws-lc\crypto\fipsmodule\CMakeFiles\bcm_library.dir\md5-x86_64.asm.obj
+[aws-lc-fips-sys 0.14.5] [30/322] Building ASM_NASM object aws-lc\crypto\fipsmodule\CMakeFiles\bcm_library.dir\p256_beeu-x86_64-asm.asm.obj
+[aws-lc-fips-sys 0.14.5] [31/322] Building ASM_NASM object aws-lc\crypto\fipsmodule\CMakeFiles\bcm_library.dir\p256-x86_64-asm.asm.obj
+[aws-lc-fips-sys 0.14.5] [32/322] Building ASM_NASM object aws-lc\crypto\fipsmodule\CMakeFiles\bcm_library.dir\rdrand-x86_64.asm.obj
+[aws-lc-fips-sys 0.14.5] [33/322] Building ASM_NASM object aws-lc\crypto\fipsmodule\CMakeFiles\bcm_library.dir\rsaz-avx2.asm.obj
+[aws-lc-fips-sys 0.14.5] [34/322] Building ASM_NASM object aws-lc\crypto\fipsmodule\CMakeFiles\bcm_library.dir\rsaz-2k-avx512.asm.obj
+[aws-lc-fips-sys 0.14.5] [35/322] Building ASM_NASM object aws-lc\crypto\fipsmodule\CMakeFiles\bcm_library.dir\rsaz-3k-avx512.asm.obj
+[aws-lc-fips-sys 0.14.5] [36/322] Building ASM_NASM object aws-lc\crypto\fipsmodule\CMakeFiles\bcm_library.dir\rsaz-4k-avx512.asm.obj
+[aws-lc-fips-sys 0.14.5] [37/322] Building ASM_NASM object aws-lc\crypto\fipsmodule\CMakeFiles\bcm_library.dir\sha1-x86_64.asm.obj
+[aws-lc-fips-sys 0.14.5] [38/322] Building ASM_NASM object aws-lc\crypto\fipsmodule\CMakeFiles\bcm_library.dir\sha256-x86_64.asm.obj
+[aws-lc-fips-sys 0.14.5] [39/322] Building ASM_NASM object aws-lc\crypto\fipsmodule\CMakeFiles\bcm_library.dir\sha512-x86_64.asm.obj
+[aws-lc-fips-sys 0.14.5] [40/322] Building ASM_NASM object aws-lc\crypto\fipsmodule\CMakeFiles\bcm_library.dir\vpaes-x86_64.asm.obj
+[aws-lc-fips-sys 0.14.5] [41/322] Building ASM_NASM object aws-lc\crypto\fipsmodule\CMakeFiles\bcm_library.dir\x86_64-mont5.asm.obj
+[aws-lc-fips-sys 0.14.5] [42/322] Building ASM_NASM object aws-lc\crypto\fipsmodule\CMakeFiles\bcm_library.dir\x86_64-mont.asm.obj
+[aws-lc-fips-sys 0.14.5] [43/322] Generating cipher_extra/aes128gcmsiv-x86_64.asm
+[aws-lc-fips-sys 0.14.5] [44/322] Generating cipher_extra/aesni-sha1-x86_64.asm
+[aws-lc-fips-sys 0.14.5] [45/322] Generating test/trampoline-x86_64.asm
+[aws-lc-fips-sys 0.14.5] [46/322] Generating cipher_extra/aesni-sha256-x86_64.asm
+[aws-lc-fips-sys 0.14.5] [47/322] Building C object aws-lc\third_party\jitterentropy\CMakeFiles\jitterentropy.dir\jitterentropy-library\src\jitterentropy-base.c.obj
+[aws-lc-fips-sys 0.14.5] cl : Command line warning D9025 : overriding '/O2' with '/Od'
+[aws-lc-fips-sys 0.14.5] [48/322] Building C object aws-lc\third_party\jitterentropy\CMakeFiles\jitterentropy.dir\jitterentropy-library\src\jitterentropy-gcd.c.obj
+[aws-lc-fips-sys 0.14.5] cl : Command line warning D9025 : overriding '/O2' with '/Od'
+[aws-lc-fips-sys 0.14.5] [49/322] Building C object aws-lc\crypto\fipsmodule\CMakeFiles\bcm_library.dir\bcm.c.obj
+[aws-lc-fips-sys 0.14.5] [50/322] Building C object aws-lc\third_party\jitterentropy\CMakeFiles\jitterentropy.dir\jitterentropy-library\src\jitterentropy-health.c.obj
+[aws-lc-fips-sys 0.14.5] cl : Command line warning D9025 : overriding '/O2' with '/Od'
+[aws-lc-fips-sys 0.14.5] [51/322] Linking C static library aws-lc\crypto\fipsmodule\bcm_library.lib
+[aws-lc-fips-sys 0.14.5] [52/322] Generating fips_msvc_end.obj
+[aws-lc-fips-sys 0.14.5] fips_shared_library_marker.c
+[aws-lc-fips-sys 0.14.5] [53/322] Building C object aws-lc\third_party\jitterentropy\CMakeFiles\jitterentropy.dir\jitterentropy-library\src\jitterentropy-noise.c.obj
+[aws-lc-fips-sys 0.14.5] cl : Command line warning D9025 : overriding '/O2' with '/Od'
+[aws-lc-fips-sys 0.14.5] [54/322] Generating fips_msvc_start.obj
+[aws-lc-fips-sys 0.14.5] fips_shared_library_marker.c
+[aws-lc-fips-sys 0.14.5] [55/322] Building C object aws-lc\third_party\jitterentropy\CMakeFiles\jitterentropy.dir\jitterentropy-library\src\jitterentropy-sha3.c.obj
+[aws-lc-fips-sys 0.14.5] cl : Command line warning D9025 : overriding '/O2' with '/Od'
+[aws-lc-fips-sys 0.14.5] [56/322] Building C object aws-lc\crypto\fipsmodule\CMakeFiles\fipsmodule.dir\fips_shared_support.c.obj
+[aws-lc-fips-sys 0.14.5] [57/322] Building C object aws-lc\crypto\fipsmodule\CMakeFiles\fipsmodule.dir\cpucap\cpucap.c.obj
+[aws-lc-fips-sys 0.14.5] [58/322] Generating bcm.lib
+[aws-lc-fips-sys 0.14.5] [59/322] Building C object aws-lc\third_party\jitterentropy\CMakeFiles\jitterentropy.dir\jitterentropy-library\src\jitterentropy-timer.c.obj
+[aws-lc-fips-sys 0.14.5] cl : Command line warning D9025 : overriding '/O2' with '/Od'
+[aws-lc-fips-sys 0.14.5] [60/322] Generating err_data.c
+[aws-lc-fips-sys 0.14.5] [61/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\asn1\a_bool.c.obj
+[aws-lc-fips-sys 0.14.5] [62/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\asn1\a_d2i_fp.c.obj
+[aws-lc-fips-sys 0.14.5] [63/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\asn1\a_dup.c.obj
+[aws-lc-fips-sys 0.14.5] [64/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\asn1\a_i2d_fp.c.obj
+[aws-lc-fips-sys 0.14.5] [65/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\asn1\a_bitstr.c.obj
+[aws-lc-fips-sys 0.14.5] [66/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\asn1\a_gentm.c.obj
+[aws-lc-fips-sys 0.14.5] [67/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\asn1\a_int.c.obj
+[aws-lc-fips-sys 0.14.5] [68/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\asn1\a_octet.c.obj
+[aws-lc-fips-sys 0.14.5] [69/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\asn1\a_mbstr.c.obj
+[aws-lc-fips-sys 0.14.5] [70/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\asn1\a_object.c.obj
+[aws-lc-fips-sys 0.14.5] [71/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\asn1\a_strex.c.obj
+[aws-lc-fips-sys 0.14.5] [72/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\asn1\a_strnid.c.obj
+[aws-lc-fips-sys 0.14.5] [73/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\asn1\a_time.c.obj
+[aws-lc-fips-sys 0.14.5] [74/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\asn1\a_type.c.obj
+[aws-lc-fips-sys 0.14.5] [75/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\asn1\a_utctm.c.obj
+[aws-lc-fips-sys 0.14.5] [76/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\asn1\a_utf8.c.obj
+[aws-lc-fips-sys 0.14.5] [77/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\asn1\asn1_lib.c.obj
+[aws-lc-fips-sys 0.14.5] [78/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\asn1\asn_pack.c.obj
+[aws-lc-fips-sys 0.14.5] [79/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\asn1\asn1_par.c.obj
+[aws-lc-fips-sys 0.14.5] [80/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\asn1\f_int.c.obj
+[aws-lc-fips-sys 0.14.5] [81/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\asn1\f_string.c.obj
+[aws-lc-fips-sys 0.14.5] [82/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\asn1\tasn_fre.c.obj
+[aws-lc-fips-sys 0.14.5] [83/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\asn1\tasn_enc.c.obj
+[aws-lc-fips-sys 0.14.5] [84/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\asn1\tasn_new.c.obj
+[aws-lc-fips-sys 0.14.5] [85/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\asn1\tasn_dec.c.obj
+[aws-lc-fips-sys 0.14.5] [86/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\asn1\tasn_typ.c.obj
+[aws-lc-fips-sys 0.14.5] [87/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\asn1\tasn_utl.c.obj
+[aws-lc-fips-sys 0.14.5] [88/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\asn1\posix_time.c.obj
+[aws-lc-fips-sys 0.14.5] [89/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\base64\base64.c.obj
+[aws-lc-fips-sys 0.14.5] [90/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\bio\bio.c.obj
+[aws-lc-fips-sys 0.14.5] [91/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\bio\bio_addr.c.obj
+[aws-lc-fips-sys 0.14.5] [92/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\bio\bio_mem.c.obj
+[aws-lc-fips-sys 0.14.5] [93/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\bio\connect.c.obj
+[aws-lc-fips-sys 0.14.5] [94/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\bio\dgram.c.obj
+[aws-lc-fips-sys 0.14.5] [95/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\bio\errno.c.obj
+[aws-lc-fips-sys 0.14.5] [96/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\bio\fd.c.obj
+[aws-lc-fips-sys 0.14.5] [97/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\bio\file.c.obj
+[aws-lc-fips-sys 0.14.5] [98/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\bio\printf.c.obj
+[aws-lc-fips-sys 0.14.5] [99/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\bio\hexdump.c.obj
+[aws-lc-fips-sys 0.14.5] [100/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\bio\pair.c.obj
+[aws-lc-fips-sys 0.14.5] [101/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\bio\md.c.obj
+[aws-lc-fips-sys 0.14.5] [102/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\bn_extra\bn_asn1.c.obj
+[aws-lc-fips-sys 0.14.5] [103/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\bio\socket.c.obj
+[aws-lc-fips-sys 0.14.5] [104/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\bio\socket_helper.c.obj
+[aws-lc-fips-sys 0.14.5] [105/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\blake2\blake2.c.obj
+[aws-lc-fips-sys 0.14.5] [106/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\bn_extra\convert.c.obj
+[aws-lc-fips-sys 0.14.5] [107/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\bytestring\ber.c.obj
+[aws-lc-fips-sys 0.14.5] [108/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\buf\buf.c.obj
+[aws-lc-fips-sys 0.14.5] [109/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\bytestring\asn1_compat.c.obj
+[aws-lc-fips-sys 0.14.5] [110/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\bytestring\unicode.c.obj
+[aws-lc-fips-sys 0.14.5] [111/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\chacha\chacha.c.obj
+[aws-lc-fips-sys 0.14.5] [112/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\bytestring\cbb.c.obj
+[aws-lc-fips-sys 0.14.5] [113/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\bytestring\cbs.c.obj
+[aws-lc-fips-sys 0.14.5] [114/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\cipher_extra\cipher_extra.c.obj
+[aws-lc-fips-sys 0.14.5] [115/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\cipher_extra\derive_key.c.obj
+[aws-lc-fips-sys 0.14.5] [116/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\cipher_extra\e_aesctrhmac.c.obj
+[aws-lc-fips-sys 0.14.5] [117/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\cipher_extra\e_aesgcmsiv.c.obj
+[aws-lc-fips-sys 0.14.5] [118/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\cipher_extra\e_chacha20poly1305.c.obj
+[aws-lc-fips-sys 0.14.5] [119/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\cipher_extra\e_aes_cbc_hmac_sha1.c.obj
+[aws-lc-fips-sys 0.14.5] [120/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\cipher_extra\e_aes_cbc_hmac_sha256.c.obj
+[aws-lc-fips-sys 0.14.5] [121/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\cipher_extra\e_des.c.obj
+[aws-lc-fips-sys 0.14.5] [122/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\cipher_extra\e_null.c.obj
+[aws-lc-fips-sys 0.14.5] [123/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\cipher_extra\e_rc2.c.obj
+[aws-lc-fips-sys 0.14.5] [124/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\cipher_extra\e_rc4.c.obj
+[aws-lc-fips-sys 0.14.5] [125/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\cipher_extra\e_tls.c.obj
+[aws-lc-fips-sys 0.14.5] [126/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\cipher_extra\tls_cbc.c.obj
+[aws-lc-fips-sys 0.14.5] [127/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\crypto.c.obj
+[aws-lc-fips-sys 0.14.5] [128/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\conf\conf.c.obj
+[aws-lc-fips-sys 0.14.5] [129/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\console\console.c.obj
+[aws-lc-fips-sys 0.14.5] [130/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\dh_extra\dh_asn1.c.obj
+[aws-lc-fips-sys 0.14.5] [131/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\dh_extra\params.c.obj
+[aws-lc-fips-sys 0.14.5] [132/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\digest_extra\digest_extra.c.obj
+[aws-lc-fips-sys 0.14.5] [133/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\des\des.c.obj
+[aws-lc-fips-sys 0.14.5] [134/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\dsa\dsa.c.obj
+[aws-lc-fips-sys 0.14.5] [135/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\dsa\dsa_asn1.c.obj
+[aws-lc-fips-sys 0.14.5] [136/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\ecdh_extra\ecdh_extra.c.obj
+[aws-lc-fips-sys 0.14.5] [137/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\ecdsa_extra\ecdsa_asn1.c.obj
+[aws-lc-fips-sys 0.14.5] [138/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\ec_extra\ec_asn1.c.obj
+[aws-lc-fips-sys 0.14.5] [139/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\ec_extra\ec_derive.c.obj
+[aws-lc-fips-sys 0.14.5] [140/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\err_data.c.obj
+[aws-lc-fips-sys 0.14.5] [141/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\ec_extra\hash_to_curve.c.obj
+[aws-lc-fips-sys 0.14.5] [142/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\err\err.c.obj
+[aws-lc-fips-sys 0.14.5] [143/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\evp_extra\p_dh.c.obj
+[aws-lc-fips-sys 0.14.5] [144/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\engine\engine.c.obj
+[aws-lc-fips-sys 0.14.5] [145/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\evp_extra\evp_asn1.c.obj
+[aws-lc-fips-sys 0.14.5] [146/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\evp_extra\p_dsa_asn1.c.obj
+[aws-lc-fips-sys 0.14.5] [147/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\evp_extra\p_dh_asn1.c.obj
+[aws-lc-fips-sys 0.14.5] [148/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\evp_extra\p_dsa.c.obj
+[aws-lc-fips-sys 0.14.5] [149/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\evp_extra\p_ec_asn1.c.obj
+[aws-lc-fips-sys 0.14.5] [150/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\evp_extra\p_hmac_asn1.c.obj
+[aws-lc-fips-sys 0.14.5] [151/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\evp_extra\p_ed25519_asn1.c.obj
+[aws-lc-fips-sys 0.14.5] [152/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\evp_extra\p_kem_asn1.c.obj
+[aws-lc-fips-sys 0.14.5] [153/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\evp_extra\p_rsa_asn1.c.obj
+[aws-lc-fips-sys 0.14.5] [154/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\evp_extra\p_x25519.c.obj
+[aws-lc-fips-sys 0.14.5] [155/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\evp_extra\p_pqdsa_asn1.c.obj
+[aws-lc-fips-sys 0.14.5] [156/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\evp_extra\p_x25519_asn1.c.obj
+[aws-lc-fips-sys 0.14.5] [157/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\evp_extra\p_methods.c.obj
+[aws-lc-fips-sys 0.14.5] [158/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\evp_extra\print.c.obj
+[aws-lc-fips-sys 0.14.5] [159/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\evp_extra\sign.c.obj
+[aws-lc-fips-sys 0.14.5] [160/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\evp_extra\scrypt.c.obj
+[aws-lc-fips-sys 0.14.5] [161/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\ex_data.c.obj
+[aws-lc-fips-sys 0.14.5] [162/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\hpke\hpke.c.obj
+[aws-lc-fips-sys 0.14.5] [163/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\hrss\hrss.c.obj
+[aws-lc-fips-sys 0.14.5] [164/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\kyber\kyber512r3_ref.c.obj
+[aws-lc-fips-sys 0.14.5] [165/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\kyber\kyber768r3_ref.c.obj
+[aws-lc-fips-sys 0.14.5] [166/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\kyber\kyber1024r3_ref.c.obj
+[aws-lc-fips-sys 0.14.5] [167/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\kyber\kem_kyber.c.obj
+[aws-lc-fips-sys 0.14.5] [168/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\kyber\pqcrystals_kyber_ref_common\fips202.c.obj
+[aws-lc-fips-sys 0.14.5] [169/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\lhash\lhash.c.obj
+[aws-lc-fips-sys 0.14.5] [170/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\mem.c.obj
+[aws-lc-fips-sys 0.14.5] [171/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\obj\obj.c.obj
+[aws-lc-fips-sys 0.14.5] [172/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\obj\obj_xref.c.obj
+[aws-lc-fips-sys 0.14.5] [173/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\ocsp\ocsp_asn.c.obj
+[aws-lc-fips-sys 0.14.5] [174/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\ocsp\ocsp_client.c.obj
+[aws-lc-fips-sys 0.14.5] [175/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\ocsp\ocsp_extension.c.obj
+[aws-lc-fips-sys 0.14.5] [176/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\ocsp\ocsp_lib.c.obj
+[aws-lc-fips-sys 0.14.5] [177/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\ocsp\ocsp_print.c.obj
+[aws-lc-fips-sys 0.14.5] [178/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\ocsp\ocsp_http.c.obj
+[aws-lc-fips-sys 0.14.5] [179/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\pem\pem_info.c.obj
+[aws-lc-fips-sys 0.14.5] [180/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\ocsp\ocsp_server.c.obj
+[aws-lc-fips-sys 0.14.5] [181/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\ocsp\ocsp_verify.c.obj
+[aws-lc-fips-sys 0.14.5] [182/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\pem\pem_all.c.obj
+[aws-lc-fips-sys 0.14.5] [183/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\pem\pem_oth.c.obj
+[aws-lc-fips-sys 0.14.5] [184/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\pem\pem_pk8.c.obj
+[aws-lc-fips-sys 0.14.5] [185/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\pem\pem_pkey.c.obj
+[aws-lc-fips-sys 0.14.5] [186/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\pem\pem_x509.c.obj
+[aws-lc-fips-sys 0.14.5] [187/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\pem\pem_lib.c.obj
+[aws-lc-fips-sys 0.14.5] [188/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\pem\pem_xaux.c.obj
+[aws-lc-fips-sys 0.14.5] [189/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\pkcs7\bio\cipher.c.obj
+[aws-lc-fips-sys 0.14.5] [190/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\pkcs7\pkcs7_asn1.c.obj
+[aws-lc-fips-sys 0.14.5] [191/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\pkcs7\pkcs7.c.obj
+[aws-lc-fips-sys 0.14.5] [192/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\pkcs7\pkcs7_x509.c.obj
+[aws-lc-fips-sys 0.14.5] [193/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\pkcs8\pkcs8.c.obj
+[aws-lc-fips-sys 0.14.5] [194/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\pkcs8\p5_pbev2.c.obj
+[aws-lc-fips-sys 0.14.5] [195/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\poly1305\poly1305.c.obj
+[aws-lc-fips-sys 0.14.5] [196/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\pkcs8\pkcs8_x509.c.obj
+[aws-lc-fips-sys 0.14.5] [197/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\rand_extra\ccrandomgeneratebytes.c.obj
+[aws-lc-fips-sys 0.14.5] [198/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\rand_extra\deterministic.c.obj
+[aws-lc-fips-sys 0.14.5] [199/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\poly1305\poly1305_arm.c.obj
+[aws-lc-fips-sys 0.14.5] [200/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\poly1305\poly1305_vec.c.obj
+[aws-lc-fips-sys 0.14.5] [201/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\pool\pool.c.obj
+[aws-lc-fips-sys 0.14.5] [202/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\rand_extra\getentropy.c.obj
+[aws-lc-fips-sys 0.14.5] [203/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\rand_extra\rand_extra.c.obj
+[aws-lc-fips-sys 0.14.5] [204/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\rand_extra\snapsafe_fallback.c.obj
+[aws-lc-fips-sys 0.14.5] [205/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\rand_extra\urandom.c.obj
+[aws-lc-fips-sys 0.14.5] [206/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\rc4\rc4.c.obj
+[aws-lc-fips-sys 0.14.5] [207/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\rand_extra\windows.c.obj
+[aws-lc-fips-sys 0.14.5] [208/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\refcount_c11.c.obj
+[aws-lc-fips-sys 0.14.5] [209/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\refcount_lock.c.obj
+[aws-lc-fips-sys 0.14.5] [210/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\refcount_win.c.obj
+[aws-lc-fips-sys 0.14.5] [211/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\rsa_extra\rsa_print.c.obj
+[aws-lc-fips-sys 0.14.5] [212/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\rsa_extra\rsa_asn1.c.obj
+[aws-lc-fips-sys 0.14.5] [213/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\rsa_extra\rsassa_pss_asn1.c.obj
+[aws-lc-fips-sys 0.14.5] [214/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\rsa_extra\rsa_crypt.c.obj
+[aws-lc-fips-sys 0.14.5] [215/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\thread.c.obj
+[aws-lc-fips-sys 0.14.5] [216/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\stack\stack.c.obj
+[aws-lc-fips-sys 0.14.5] [217/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\siphash\siphash.c.obj
+[aws-lc-fips-sys 0.14.5] [218/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\spake25519\spake25519.c.obj
+[aws-lc-fips-sys 0.14.5] [219/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\thread_none.c.obj
+[aws-lc-fips-sys 0.14.5] [220/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\thread_pthread.c.obj
+[aws-lc-fips-sys 0.14.5] [221/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\thread_win.c.obj
+[aws-lc-fips-sys 0.14.5] [222/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\trust_token\pmbtoken.c.obj
+[aws-lc-fips-sys 0.14.5] [223/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\ube\ube.c.obj
+[aws-lc-fips-sys 0.14.5] [224/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\trust_token\trust_token.c.obj
+[aws-lc-fips-sys 0.14.5] [225/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\trust_token\voprf.c.obj
+[aws-lc-fips-sys 0.14.5] [226/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\ube\snapsafe_detect.c.obj
+[aws-lc-fips-sys 0.14.5] [227/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\x509\a_digest.c.obj
+[aws-lc-fips-sys 0.14.5] [228/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\ube\fork_detect.c.obj
+[aws-lc-fips-sys 0.14.5] [229/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\x509\a_sign.c.obj
+[aws-lc-fips-sys 0.14.5] [230/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\x509\a_verify.c.obj
+[aws-lc-fips-sys 0.14.5] [231/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\x509\algorithm.c.obj
+[aws-lc-fips-sys 0.14.5] [232/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\x509\i2d_pr.c.obj
+[aws-lc-fips-sys 0.14.5] [233/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\x509\asn1_gen.c.obj
+[aws-lc-fips-sys 0.14.5] [234/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\x509\by_dir.c.obj
+[aws-lc-fips-sys 0.14.5] [235/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\x509\by_file.c.obj
+[aws-lc-fips-sys 0.14.5] [236/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\x509\name_print.c.obj
+[aws-lc-fips-sys 0.14.5] [237/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\x509\t_crl.c.obj
+[aws-lc-fips-sys 0.14.5] [238/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\x509\policy.c.obj
+[aws-lc-fips-sys 0.14.5] [239/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\x509\rsa_pss.c.obj
+[aws-lc-fips-sys 0.14.5] [240/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\x509\t_req.c.obj
+[aws-lc-fips-sys 0.14.5] [241/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\x509\t_x509.c.obj
+[aws-lc-fips-sys 0.14.5] [242/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\x509\t_x509a.c.obj
+[aws-lc-fips-sys 0.14.5] [243/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\x509\v3_akey.c.obj
+[aws-lc-fips-sys 0.14.5] [244/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\x509\v3_akeya.c.obj
+[aws-lc-fips-sys 0.14.5] [245/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\x509\v3_alt.c.obj
+[aws-lc-fips-sys 0.14.5] [246/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\x509\v3_bcons.c.obj
+[aws-lc-fips-sys 0.14.5] [247/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\x509\v3_bitst.c.obj
+[aws-lc-fips-sys 0.14.5] [248/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\x509\v3_conf.c.obj
+[aws-lc-fips-sys 0.14.5] [249/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\x509\v3_enum.c.obj
+[aws-lc-fips-sys 0.14.5] [250/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\x509\v3_cpols.c.obj
+[aws-lc-fips-sys 0.14.5] [251/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\x509\v3_crld.c.obj
+[aws-lc-fips-sys 0.14.5] [252/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\x509\v3_extku.c.obj
+[aws-lc-fips-sys 0.14.5] [253/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\x509\v3_ia5.c.obj
+[aws-lc-fips-sys 0.14.5] [254/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\x509\v3_genn.c.obj
+[aws-lc-fips-sys 0.14.5] [255/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\x509\v3_info.c.obj
+[aws-lc-fips-sys 0.14.5] [256/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\x509\v3_int.c.obj
+[aws-lc-fips-sys 0.14.5] [257/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\x509\v3_ocsp.c.obj
+[aws-lc-fips-sys 0.14.5] [258/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\x509\v3_lib.c.obj
+[aws-lc-fips-sys 0.14.5] [259/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\x509\v3_pcons.c.obj
+[aws-lc-fips-sys 0.14.5] [260/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\x509\v3_ncons.c.obj
+[aws-lc-fips-sys 0.14.5] [261/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\x509\v3_pmaps.c.obj
+[aws-lc-fips-sys 0.14.5] [262/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\x509\v3_prn.c.obj
+[aws-lc-fips-sys 0.14.5] [263/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\x509\v3_skey.c.obj
+[aws-lc-fips-sys 0.14.5] [264/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\x509\v3_purp.c.obj
+[aws-lc-fips-sys 0.14.5] [265/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\x509\x_algor.c.obj
+[aws-lc-fips-sys 0.14.5] [266/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\x509\v3_utl.c.obj
+[aws-lc-fips-sys 0.14.5] [267/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\x509\x_all.c.obj
+[aws-lc-fips-sys 0.14.5] [268/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\x509\x_attrib.c.obj
+[aws-lc-fips-sys 0.14.5] [269/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\x509\x_exten.c.obj
+[aws-lc-fips-sys 0.14.5] [270/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\x509\x_crl.c.obj
+[aws-lc-fips-sys 0.14.5] [271/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\x509\x_pubkey.c.obj
+[aws-lc-fips-sys 0.14.5] [272/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\x509\x_name.c.obj
+[aws-lc-fips-sys 0.14.5] [273/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\x509\x_sig.c.obj
+[aws-lc-fips-sys 0.14.5] [274/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\x509\x_spki.c.obj
+[aws-lc-fips-sys 0.14.5] [275/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\x509\x_req.c.obj
+[aws-lc-fips-sys 0.14.5] [276/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\x509\x_val.c.obj
+[aws-lc-fips-sys 0.14.5] [277/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\x509\x_x509a.c.obj
+[aws-lc-fips-sys 0.14.5] [278/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\x509\x_x509.c.obj
+[aws-lc-fips-sys 0.14.5] [279/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\x509\x509_d2.c.obj
+[aws-lc-fips-sys 0.14.5] [280/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\x509\x509_def.c.obj
+[aws-lc-fips-sys 0.14.5] [281/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\x509\x509_att.c.obj
+[aws-lc-fips-sys 0.14.5] [282/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\x509\x509_cmp.c.obj
+[aws-lc-fips-sys 0.14.5] [283/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\x509\x509_ext.c.obj
+[aws-lc-fips-sys 0.14.5] [284/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\x509\x509_lu.c.obj
+[aws-lc-fips-sys 0.14.5] [285/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\x509\x509_obj.c.obj
+[aws-lc-fips-sys 0.14.5] [286/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\x509\x509_req.c.obj
+[aws-lc-fips-sys 0.14.5] [287/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\x509\x509_txt.c.obj
+[aws-lc-fips-sys 0.14.5] [288/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\x509\x509_set.c.obj
+[aws-lc-fips-sys 0.14.5] [289/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\x509\x509_trs.c.obj
+[aws-lc-fips-sys 0.14.5] [290/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\x509\x509_v3.c.obj
+[aws-lc-fips-sys 0.14.5] [291/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\x509\x509.c.obj
+[aws-lc-fips-sys 0.14.5] [292/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\x509\x509_vfy.c.obj
+[aws-lc-fips-sys 0.14.5] [293/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\x509\x509_vpm.c.obj
+[aws-lc-fips-sys 0.14.5] [294/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\x509\x509cset.c.obj
+[aws-lc-fips-sys 0.14.5] [295/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\x509\x509name.c.obj
+[aws-lc-fips-sys 0.14.5] [296/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\x509\x509rset.c.obj
+[aws-lc-fips-sys 0.14.5] [297/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\x509\x509spki.c.obj
+[aws-lc-fips-sys 0.14.5] [298/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\decrepit\cast\cast_tables.c.obj
+[aws-lc-fips-sys 0.14.5] [299/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\decrepit\bio\base64_bio.c.obj
+[aws-lc-fips-sys 0.14.5] [300/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\decrepit\dh\dh_decrepit.c.obj
+[aws-lc-fips-sys 0.14.5] [301/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\decrepit\blowfish\blowfish.c.obj
+[aws-lc-fips-sys 0.14.5] [302/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\decrepit\evp\evp_do_all.c.obj
+[aws-lc-fips-sys 0.14.5] [303/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\decrepit\cfb\cfb.c.obj
+[aws-lc-fips-sys 0.14.5] [304/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\decrepit\rsa\rsa_decrepit.c.obj
+[aws-lc-fips-sys 0.14.5] [305/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\decrepit\obj\obj_decrepit.c.obj
+[aws-lc-fips-sys 0.14.5] [306/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\decrepit\x509\x509_decrepit.c.obj
+[aws-lc-fips-sys 0.14.5] [307/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\decrepit\cast\cast.c.obj
+[aws-lc-fips-sys 0.14.5] [308/322] Building ASM_NASM object aws-lc\crypto\CMakeFiles\crypto_objects.dir\chacha\chacha-x86_64.asm.obj
+[aws-lc-fips-sys 0.14.5] [309/322] Building ASM_NASM object aws-lc\crypto\CMakeFiles\crypto_objects.dir\cipher_extra\aes128gcmsiv-x86_64.asm.obj
+[aws-lc-fips-sys 0.14.5] [310/322] Building ASM_NASM object aws-lc\crypto\CMakeFiles\crypto_objects.dir\cipher_extra\chacha20_poly1305_x86_64.asm.obj
+[aws-lc-fips-sys 0.14.5] [311/322] Building ASM_NASM object aws-lc\crypto\CMakeFiles\crypto_objects.dir\cipher_extra\aesni-sha1-x86_64.asm.obj
+[aws-lc-fips-sys 0.14.5] [312/322] Building C object aws-lc\crypto\CMakeFiles\crypto_objects.dir\decrepit\ripemd\ripemd.c.obj
+[aws-lc-fips-sys 0.14.5] [313/322] Building C object aws-lc\crypto\CMakeFiles\fips_empty_main.dir\fipsmodule\fips_empty_main.c.obj
+[aws-lc-fips-sys 0.14.5] [314/322] Building ASM_NASM object aws-lc\crypto\CMakeFiles\crypto_objects.dir\test\trampoline-x86_64.asm.obj
+[aws-lc-fips-sys 0.14.5] [315/322] Building ASM_NASM object aws-lc\crypto\CMakeFiles\crypto_objects.dir\cipher_extra\aesni-sha256-x86_64.asm.obj
+[aws-lc-fips-sys 0.14.5] [316/322] Linking C shared library aws-lc\crypto\precrypto.dll
+[aws-lc-fips-sys 0.14.5] [317/322] Linking C executable aws-lc\crypto\fips_empty_main.exe
+[aws-lc-fips-sys 0.14.5] [318/322] Generating generated_fips_shared_support.c
+[aws-lc-fips-sys 0.14.5] [319/322] Building C object aws-lc\crypto\CMakeFiles\generated_fipsmodule.dir\generated_fips_shared_support.c.obj
+[aws-lc-fips-sys 0.14.5] [320/322] Building C object aws-lc\crypto\CMakeFiles\generated_fipsmodule.dir\fipsmodule\cpucap\cpucap.c.obj
+[aws-lc-fips-sys 0.14.5] [321/322] Linking C shared library artifacts\aws_lc_fips_0_14_5_crypto.dll
+[aws-lc-fips-sys 0.14.5] [321/322] Install the project...
+[aws-lc-fips-sys 0.14.5] -- Install configuration: "RELEASE"
+[aws-lc-fips-sys 0.14.5] cargo:root=E:/tools/pqmax-target\release\build\aws-lc-fips-sys/7be4f976a1a2daac\out
+[aws-lc-fips-sys 0.14.5] cargo:libdir=E:/tools/pqmax-target\release\build\aws-lc-fips-sys/7be4f976a1a2daac\out\build\artifacts
+[aws-lc-fips-sys 0.14.5] cargo:link_kind=dylib
+[aws-lc-fips-sys 0.14.5] cargo:libcrypto_path=E:/tools/pqmax-target\release\build\aws-lc-fips-sys/7be4f976a1a2daac\out\build\artifacts\aws_lc_fips_0_14_5_crypto.lib
+[aws-lc-fips-sys 0.14.5] cargo:rustc-link-search=native=E:/tools/pqmax-target\release\build\aws-lc-fips-sys/7be4f976a1a2daac\out\build\artifacts
+[aws-lc-fips-sys 0.14.5] cargo:rustc-link-lib=dylib=aws_lc_fips_0_14_5_crypto
+[aws-lc-fips-sys 0.14.5] cargo:system_libs=
+[aws-lc-fips-sys 0.14.5] cargo:include=E:/tools/pqmax-target\release\build\aws-lc-fips-sys/7be4f976a1a2daac\out\include
+[aws-lc-fips-sys 0.14.5] cargo:libcrypto=aws_lc_fips_0_14_5_crypto
+[aws-lc-fips-sys 0.14.5] cargo:rerun-if-changed=aws-lc/
+[aws-lc-fips-sys 0.14.5] cargo:bindings=E:/tools/pqmax-target\release\build\aws-lc-fips-sys/7be4f976a1a2daac\out\bindings.rs
+[aws-lc-fips-sys 0.14.5] cargo:conf=OPENSSL_NO_ASYNC,OPENSSL_NO_BF,OPENSSL_NO_BLAKE2,OPENSSL_NO_BUF_FREELISTS,OPENSSL_NO_CAMELLIA,OPENSSL_NO_CAPIENG,OPENSSL_NO_CAST,OPENSSL_NO_CMS,OPENSSL_NO_COMP,OPENSSL_NO_CRYPTO_MDEBUG,OPENSSL_NO_CT,OPENSSL_NO_DANE,OPENSSL_NO_DEPRECATED,OPENSSL_NO_DGRAM,OPENSSL_NO_DYNAMIC_ENGINE,OPENSSL_NO_EC_NISTP_64_GCC_128,OPENSSL_NO_EC2M,OPENSSL_NO_EGD,OPENSSL_NO_ENGINE,OPENSSL_NO_GMP,OPENSSL_NO_GOST,OPENSSL_NO_HEARTBEATS,OPENSSL_NO_HW,OPENSSL_NO_IDEA,OPENSSL_NO_JPAKE,OPENSSL_NO_KRB5,OPENSSL_NO_MD2,OPENSSL_NO_MDC2,OPENSSL_NO_OCB,OPENSSL_NO_RC2,OPENSSL_NO_RC5,OPENSSL_NO_RFC3779,OPENSSL_NO_RIPEMD,OPENSSL_NO_RMD160,OPENSSL_NO_SCTP,OPENSSL_NO_SEED,OPENSSL_NO_SM2,OPENSSL_NO_SM3,OPENSSL_NO_SM4,OPENSSL_NO_SRP,OPENSSL_NO_SSL_TRACE,OPENSSL_NO_SSL2,OPENSSL_NO_SSL3,OPENSSL_NO_SSL3_METHOD,OPENSSL_NO_STATIC_ENGINE,OPENSSL_NO_STORE,OPENSSL_NO_TS,OPENSSL_NO_WHIRLPOOL
+[aws-lc-fips-sys 0.14.5] cargo:rerun-if-changed=builder/
+warning: aws-lc-fips-sys@0.14.5: Building with: CMake
+warning: aws-lc-fips-sys@0.14.5: Symbol Prefix: Some("aws_lc_fips_0_14_5")
+warning: aws-lc-fips-sys@0.14.5: Target platform: 'x86_64-pc-windows-msvc'
+warning: aws-lc-fips-sys@0.14.5: ######
+warning: aws-lc-fips-sys@0.14.5: If bindgen is unable to locate a header file, use the BINDGEN_EXTRA_CLANG_ARGS environment variable to specify additional include paths.
+warning: aws-lc-fips-sys@0.14.5: See: https://github.com/rust-lang/rust-bindgen?tab=readme-ov-file#environment-variables
+warning: aws-lc-fips-sys@0.14.5: ######
+warning: aws-lc-fips-sys@0.14.5: Clang version: clang version 23.1.7 (https://github.com/llvm/llvm-project 6532c21545b74e8dbc62183785d397da73e2442e)
+warning: aws-lc-fips-sys@0.14.5: Generating bindings - internal bindgen. Platform: x86_64-pc-windows-msvc
+warning: aws-lc-fips-sys@0.14.5: Emitting configuration: cargo:rustc-cfg=use_bindgen_pregenerated
+       Dirty aws-lc-rs v1.20.0: info of dependency `aws-lc-fips-sys` changed
+   Compiling aws-lc-rs v1.20.0
+     Running `set CARGO='C:\Users\Untitled\.rustup\toolchains\stable-x86_64-pc-windows-msvc\bin\cargo.exe'&& set CARGO_CFG_FEATURE=alloc,fips,unstable&& set CARGO_CFG_PANIC=unwind&& set CARGO_CFG_TARGET_ABI=''&& set CARGO_CFG_TARGET_ARCH=x86_64&& set CARGO_CFG_TARGET_ENDIAN=little&& set CARGO_CFG_TARGET_ENV=msvc&& set CARGO_CFG_TARGET_FAMILY=windows&& set CARGO_CFG_TARGET_FEATURE=cmpxchg16b,fxsr,sse,sse2,sse3&& set CARGO_CFG_TARGET_HAS_ATOMIC=128,16,32,64,8,ptr&& set CARGO_CFG_TARGET_HAS_ATOMIC_PRIMITIVE_ALIGNMENT=128,16,32,64,8,ptr&& set CARGO_CFG_TARGET_OS=windows&& set CARGO_CFG_TARGET_POINTER_WIDTH=64&& set CARGO_CFG_TARGET_VENDOR=pc&& set CARGO_CFG_WINDOWS=''&& set CARGO_ENCODED_RUSTFLAGS=''&& set CARGO_FEATURE_ALLOC=1&& set CARGO_FEATURE_FIPS=1&& set CARGO_FEATURE_UNSTABLE=1&& set CARGO_MANIFEST_DIR='E:\tools\cargo-home\registry\src\index.crates.io-1949cf8c6b5b557f\aws-lc-rs-1.20.0'&& set CARGO_MANIFEST_LINKS=aws_lc_rs_1_20_0_sys&& set CARGO_MANIFEST_PATH='E:\tools\cargo-home\registry\src\index.crates.io-1949cf8c6b5b557f\aws-lc-rs-1.20.0\Cargo.toml'&& set CARGO_PKG_AUTHORS=AWS-LibCrypto&& set CARGO_PKG_DESCRIPTION='aws-lc-rs is a cryptographic library using AWS-LC for its cryptographic operations. This library strives to be API-compatible with the popular Rust library named ring.'&& set CARGO_PKG_HOMEPAGE='https://github.com/aws/aws-lc-rs'&& set CARGO_PKG_LICENSE='ISC AND (Apache-2.0 OR ISC)'&& set CARGO_PKG_LICENSE_FILE=''&& set CARGO_PKG_NAME=aws-lc-rs&& set CARGO_PKG_README=README.md&& set CARGO_PKG_REPOSITORY='https://github.com/aws/aws-lc-rs'&& set CARGO_PKG_RUST_VERSION=1.71.0&& set CARGO_PKG_VERSION=1.20.0&& set CARGO_PKG_VERSION_MAJOR=1&& set CARGO_PKG_VERSION_MINOR=20&& set CARGO_PKG_VERSION_PATCH=0&& set CARGO_PKG_VERSION_PRE=''&& set CARGO_TRIM_PATHS_REMAP=''&& set CARGO_TRIM_PATHS_SCOPE=none&& set DEBUG=false&& set DEP_AWS_LC_FIPS_0_14_5_BINDINGS='E:/tools/pqmax-target\release\build\aws-lc-fips-sys/7be4f976a1a2daac\out\bindings.rs'&& set DEP_AWS_LC_FIPS_0_14_5_CONF=OPENSSL_NO_ASYNC,OPENSSL_NO_BF,OPENSSL_NO_BLAKE2,OPENSSL_NO_BUF_FREELISTS,OPENSSL_NO_CAMELLIA,OPENSSL_NO_CAPIENG,OPENSSL_NO_CAST,OPENSSL_NO_CMS,OPENSSL_NO_COMP,OPENSSL_NO_CRYPTO_MDEBUG,OPENSSL_NO_CT,OPENSSL_NO_DANE,OPENSSL_NO_DEPRECATED,OPENSSL_NO_DGRAM,OPENSSL_NO_DYNAMIC_ENGINE,OPENSSL_NO_EC_NISTP_64_GCC_128,OPENSSL_NO_EC2M,OPENSSL_NO_EGD,OPENSSL_NO_ENGINE,OPENSSL_NO_GMP,OPENSSL_NO_GOST,OPENSSL_NO_HEARTBEATS,OPENSSL_NO_HW,OPENSSL_NO_IDEA,OPENSSL_NO_JPAKE,OPENSSL_NO_KRB5,OPENSSL_NO_MD2,OPENSSL_NO_MDC2,OPENSSL_NO_OCB,OPENSSL_NO_RC2,OPENSSL_NO_RC5,OPENSSL_NO_RFC3779,OPENSSL_NO_RIPEMD,OPENSSL_NO_RMD160,OPENSSL_NO_SCTP,OPENSSL_NO_SEED,OPENSSL_NO_SM2,OPENSSL_NO_SM3,OPENSSL_NO_SM4,OPENSSL_NO_SRP,OPENSSL_NO_SSL_TRACE,OPENSSL_NO_SSL2,OPENSSL_NO_SSL3,OPENSSL_NO_SSL3_METHOD,OPENSSL_NO_STATIC_ENGINE,OPENSSL_NO_STORE,OPENSSL_NO_TS,OPENSSL_NO_WHIRLPOOL&& set DEP_AWS_LC_FIPS_0_14_5_INCLUDE='E:/tools/pqmax-target\release\build\aws-lc-fips-sys/7be4f976a1a2daac\out\include'&& set DEP_AWS_LC_FIPS_0_14_5_LIBCRYPTO=aws_lc_fips_0_14_5_crypto&& set DEP_AWS_LC_FIPS_0_14_5_LIBCRYPTO_PATH='E:/tools/pqmax-target\release\build\aws-lc-fips-sys/7be4f976a1a2daac\out\build\artifacts\aws_lc_fips_0_14_5_crypto.lib'&& set DEP_AWS_LC_FIPS_0_14_5_LIBDIR='E:/tools/pqmax-target\release\build\aws-lc-fips-sys/7be4f976a1a2daac\out\build\artifacts'&& set DEP_AWS_LC_FIPS_0_14_5_LINK_KIND=dylib&& set DEP_AWS_LC_FIPS_0_14_5_ROOT='E:/tools/pqmax-target\release\build\aws-lc-fips-sys/7be4f976a1a2daac\out'&& set DEP_AWS_LC_FIPS_0_14_5_SYSTEM_LIBS=''&& set HOST=x86_64-pc-windows-msvc&& set NUM_JOBS=4&& set OPT_LEVEL=3&& set OUT_DIR='E:/tools/pqmax-target\release\build\aws-lc-rs/61f4ccf9d8dee74a\out'&& set PATH='E:/tools/pqmax-target\release;C:\Users\Untitled\.rustup\toolchains\stable-x86_64-pc-windows-msvc\lib\rustlib\x86_64-pc-windows-msvc\lib;E:/tools/cargo-home\bin;E:\tools\nasm\nasm-3.02;C:\Users\Untitled\bin;E:\Git\ucrt64\bin;E:\Git\usr\local\bin;E:\Git\usr\bin;E:\Git\usr\bin;E:\Git\ucrt64\bin;E:\Git\usr\bin;C:\Users\Untitled\bin;E:\CAD-FILES\orchestra\p08-console\.venv\Scripts;C:\Users\Untitled\AppData\Local\Microsoft\WindowsApps\Microsoft.PowerShell_8wekyb3d8bbwe;C:\Program Files\Microsoft MPI\Bin;C:\Program Files (x86)\Razer\ChromaBroadcast\bin;C:\Program Files\Razer\ChromaBroadcast\bin;C:\WINDOWS\system32;C:\WINDOWS;C:\WINDOWS\System32\Wbem;C:\WINDOWS\System32\WindowsPowerShell\v1.0;C:\WINDOWS\System32\OpenSSH;C:\Program Files\dotnet;C:\WINDOWS\system32\config\systemprofile\AppData\Local\Microsoft\WindowsApps;C:\Program Files (x86)\NVIDIA Corporation\PhysX\Common;C:\Android;C:\Program Files\NVIDIA Corporation\NVIDIA app\NvDLISR;C:\Program Files\7-Zip;C:\Program Files\chromedriver-win64;C:\Program Files\WSL;C:\Program Files\Docker\Docker\resources\bin;C:\Program Files\Go\bin;C:\Program Files\nodejs;E:\easyeda-pro;C:\Program Files\CMake\bin;E:\Git\cmd;C:\Users\Untitled\.cargo\bin;C:\Users\Untitled\AppData\Local\Programs\Python\Python313\Scripts;C:\Users\Untitled\AppData\Local\Programs\Python\Python313;C:\Users\Untitled\AppData\Local\Programs\Python\Launcher;C:\Users\Untitled\AppData\Local\Microsoft\WindowsApps;C:\Users\Untitled\AppData\Local\Programs\Microsoft VS Code\bin;C:\Program Files (x86)\Nmap;C:\Users\Untitled\AppData\Local\Microsoft\WinGet\Packages\Schniz.fnm_Microsoft.Winget.Source_8wekyb3d8bbwe;C:\Users\Untitled\.local\bin;C:\Users\Untitled\AppData\Local\Programs\cursor\resources\app\bin;C:\Users\Untitled\AppData\Local\Programs\Ollama;C:\Users\Untitled\AppData\Local\Microsoft\WinGet\Packages\Gyan.FFmpeg_Microsoft.Winget.Source_8wekyb3d8bbwe\ffmpeg-8.1.1-full_build\bin;C:\Users\Untitled\AppData\Local\Programs\Microsoft VS Code\bin\copilot-shim;C:\Users\Untitled\Desktop\CAD\SU2\install\bin;C:\Users\Untitled\.dotnet\tools;C:\Users\Untitled\go\bin;C:\Program Files\R\R-4.6.2\bin;C:\Program Files (x86)\Microsoft Visual Studio\Installer;C:\Users\Untitled\AppData\Local\Microsoft\WinGet\Packages\astral-sh.uv_Microsoft.Winget.Source_8wekyb3d8bbwe;C:\Users\Untitled\AppData\Roaming\npm;C:\Users\Untitled\AppData\Local\Microsoft\WinGet\Packages\Ninja-build.Ninja_Microsoft.Winget.Source_8wekyb3d8bbwe;C:\Program Files (x86)\Arm GNU Toolchain arm-none-eabi\14.2 rel1\bin;E:\pico\picotool\picotool;E:\tools\poppler\poppler-26.09.0\Library\bin;C:\Users\Untitled\AppData\Local\Programs\Python\Python313;C:\Program Files\nodejs;C:\Program Files\Git\cmd;C:\Program Files\Git\ucrt64\bin;C:\Program Files\Git\mingw64\bin;C:\Windows\System32;E:\Git\usr\bin\vendor_perl;E:\Git\usr\bin\core_perl;C:\Users\Untitled\.rustup\toolchains\stable-x86_64-pc-windows-msvc\bin'&& set PROFILE=release&& set RUSTC='C:\Users\Untitled\.rustup\toolchains\stable-x86_64-pc-windows-msvc\bin\rustc.exe'&& set RUSTDOC='C:\Users\Untitled\.rustup\toolchains\stable-x86_64-pc-windows-msvc\bin\rustdoc.exe'&& set TARGET=x86_64-pc-windows-msvc&& E:/tools/pqmax-target\release\build\aws-lc-rs/11ef6998a0eefdbd\out\build_script_build`
+     Running `set CARGO='C:\Users\Untitled\.rustup\toolchains\stable-x86_64-pc-windows-msvc\bin\cargo.exe'&& set CARGO_CRATE_NAME=aws_lc_fips_sys&& set CARGO_MANIFEST_DIR='E:\tools\cargo-home\registry\src\index.crates.io-1949cf8c6b5b557f\aws-lc-fips-sys-0.14.5'&& set CARGO_MANIFEST_PATH='E:\tools\cargo-home\registry\src\index.crates.io-1949cf8c6b5b557f\aws-lc-fips-sys-0.14.5\Cargo.toml'&& set CARGO_PKG_AUTHORS=AWS-LC&& set CARGO_PKG_DESCRIPTION='AWS-LC is a general-purpose cryptographic library maintained by the AWS Cryptography team for AWS and their customers. This is the FIPS validated version of AWS-LC.'&& set CARGO_PKG_HOMEPAGE=''&& set CARGO_PKG_LICENSE='ISC AND (Apache-2.0 OR ISC) AND OpenSSL'&& set CARGO_PKG_LICENSE_FILE=''&& set CARGO_PKG_NAME=aws-lc-fips-sys&& set CARGO_PKG_README=README.md&& set CARGO_PKG_REPOSITORY='https://github.com/aws/aws-lc-rs'&& set CARGO_PKG_RUST_VERSION=1.71.0&& set CARGO_PKG_VERSION=0.14.5&& set CARGO_PKG_VERSION_MAJOR=0&& set CARGO_PKG_VERSION_MINOR=14&& set CARGO_PKG_VERSION_PATCH=5&& set CARGO_PKG_VERSION_PRE=''&& set OUT_DIR='E:/tools/pqmax-target\release\build\aws-lc-fips-sys/7be4f976a1a2daac\out'&& set PATH='E:/tools/cargo-home\bin;E:\tools\nasm\nasm-3.02;C:\Users\Untitled\bin;E:\Git\ucrt64\bin;E:\Git\usr\local\bin;E:\Git\usr\bin;E:\Git\usr\bin;E:\Git\ucrt64\bin;E:\Git\usr\bin;C:\Users\Untitled\bin;E:\CAD-FILES\orchestra\p08-console\.venv\Scripts;C:\Users\Untitled\AppData\Local\Microsoft\WindowsApps\Microsoft.PowerShell_8wekyb3d8bbwe;C:\Program Files\Microsoft MPI\Bin;C:\Program Files (x86)\Razer\ChromaBroadcast\bin;C:\Program Files\Razer\ChromaBroadcast\bin;C:\WINDOWS\system32;C:\WINDOWS;C:\WINDOWS\System32\Wbem;C:\WINDOWS\System32\WindowsPowerShell\v1.0;C:\WINDOWS\System32\OpenSSH;C:\Program Files\dotnet;C:\WINDOWS\system32\config\systemprofile\AppData\Local\Microsoft\WindowsApps;C:\Program Files (x86)\NVIDIA Corporation\PhysX\Common;C:\Android;C:\Program Files\NVIDIA Corporation\NVIDIA app\NvDLISR;C:\Program Files\7-Zip;C:\Program Files\chromedriver-win64;C:\Program Files\WSL;C:\Program Files\Docker\Docker\resources\bin;C:\Program Files\Go\bin;C:\Program Files\nodejs;E:\easyeda-pro;C:\Program Files\CMake\bin;E:\Git\cmd;C:\Users\Untitled\.cargo\bin;C:\Users\Untitled\AppData\Local\Programs\Python\Python313\Scripts;C:\Users\Untitled\AppData\Local\Programs\Python\Python313;C:\Users\Untitled\AppData\Local\Programs\Python\Launcher;C:\Users\Untitled\AppData\Local\Microsoft\WindowsApps;C:\Users\Untitled\AppData\Local\Programs\Microsoft VS Code\bin;C:\Program Files (x86)\Nmap;C:\Users\Untitled\AppData\Local\Microsoft\WinGet\Packages\Schniz.fnm_Microsoft.Winget.Source_8wekyb3d8bbwe;C:\Users\Untitled\.local\bin;C:\Users\Untitled\AppData\Local\Programs\cursor\resources\app\bin;C:\Users\Untitled\AppData\Local\Programs\Ollama;C:\Users\Untitled\AppData\Local\Microsoft\WinGet\Packages\Gyan.FFmpeg_Microsoft.Winget.Source_8wekyb3d8bbwe\ffmpeg-8.1.1-full_build\bin;C:\Users\Untitled\AppData\Local\Programs\Microsoft VS Code\bin\copilot-shim;C:\Users\Untitled\Desktop\CAD\SU2\install\bin;C:\Users\Untitled\.dotnet\tools;C:\Users\Untitled\go\bin;C:\Program Files\R\R-4.6.2\bin;C:\Program Files (x86)\Microsoft Visual Studio\Installer;C:\Users\Untitled\AppData\Local\Microsoft\WinGet\Packages\astral-sh.uv_Microsoft.Winget.Source_8wekyb3d8bbwe;C:\Users\Untitled\AppData\Roaming\npm;C:\Users\Untitled\AppData\Local\Microsoft\WinGet\Packages\Ninja-build.Ninja_Microsoft.Winget.Source_8wekyb3d8bbwe;C:\Program Files (x86)\Arm GNU Toolchain arm-none-eabi\14.2 rel1\bin;E:\pico\picotool\picotool;E:\tools\poppler\poppler-26.09.0\Library\bin;C:\Users\Untitled\AppData\Local\Programs\Python\Python313;C:\Program Files\nodejs;C:\Program Files\Git\cmd;C:\Program Files\Git\ucrt64\bin;C:\Program Files\Git\mingw64\bin;C:\Windows\System32;E:\Git\usr\bin\vendor_perl;E:\Git\usr\bin\core_perl;C:\Users\Untitled\.rustup\toolchains\stable-x86_64-pc-windows-msvc\bin'&& C:\Users\Untitled\.rustup\toolchains\stable-x86_64-pc-windows-msvc\bin\rustc.exe --crate-name aws_lc_fips_sys --edition=2021 'E:\tools\cargo-home\registry\src\index.crates.io-1949cf8c6b5b557f\aws-lc-fips-sys-0.14.5\src\lib.rs' --error-format=json --json=diagnostic-rendered-ansi,artifacts,future-incompat,unused-externs-silent --crate-type lib --emit=dep-info,metadata,link -C opt-level=3 -C embed-bitcode=no --cfg 'feature="default"' --cfg 'feature="fips"' --check-cfg 'cfg(docsrs,test)' --check-cfg 'cfg(feature, values("asan", "bindgen", "default", "fips", "ssl"))' -C metadata=bbc1d12ed0b2b207 -C extra-filename=-10b79eb2705fedb8 --out-dir 'E:/tools/pqmax-target\release\build\aws-lc-fips-sys/10b79eb2705fedb8\out' -C strip=debuginfo --cap-lints warn --force-warn=unused_crate_dependencies -L 'native=E:/tools/pqmax-target\release\build\aws-lc-fips-sys/7be4f976a1a2daac\out\build\artifacts' -l dylib=aws_lc_fips_0_14_5_crypto --cfg use_bindgen_pregenerated`
+[aws-lc-rs 1.20.0] cargo:rustc-check-cfg=cfg(aws_lc_rs_docsrs)
+[aws-lc-rs 1.20.0] cargo:rustc-check-cfg=cfg(disable_slow_tests)
+[aws-lc-rs 1.20.0] cargo:rustc-check-cfg=cfg(dev_tests_only)
+[aws-lc-rs 1.20.0] cargo:rerun-if-env-changed=AWS_LC_RS_DISABLE_SLOW_TESTS
+[aws-lc-rs 1.20.0] cargo:rerun-if-env-changed=AWS_LC_RS_DEV_TESTS_ONLY
+[aws-lc-rs 1.20.0] cargo:include=E:/tools/pqmax-target\release\build\aws-lc-fips-sys/7be4f976a1a2daac\out\include
+[aws-lc-rs 1.20.0] cargo:libcrypto=aws_lc_fips_0_14_5_crypto
+[aws-lc-rs 1.20.0] cargo:libcrypto_path=E:/tools/pqmax-target\release\build\aws-lc-fips-sys/7be4f976a1a2daac\out\build\artifacts\aws_lc_fips_0_14_5_crypto.lib
+[aws-lc-rs 1.20.0] cargo:libdir=E:/tools/pqmax-target\release\build\aws-lc-fips-sys/7be4f976a1a2daac\out\build\artifacts
+[aws-lc-rs 1.20.0] cargo:link_kind=dylib
+[aws-lc-rs 1.20.0] cargo:root=E:/tools/pqmax-target\release\build\aws-lc-fips-sys/7be4f976a1a2daac\out
+[aws-lc-rs 1.20.0] cargo:system_libs=
+[aws-lc-rs 1.20.0] cargo:bindings=E:/tools/pqmax-target\release\build\aws-lc-fips-sys/7be4f976a1a2daac\out\bindings.rs
+[aws-lc-rs 1.20.0] cargo:conf=OPENSSL_NO_ASYNC,OPENSSL_NO_BF,OPENSSL_NO_BLAKE2,OPENSSL_NO_BUF_FREELISTS,OPENSSL_NO_CAMELLIA,OPENSSL_NO_CAPIENG,OPENSSL_NO_CAST,OPENSSL_NO_CMS,OPENSSL_NO_COMP,OPENSSL_NO_CRYPTO_MDEBUG,OPENSSL_NO_CT,OPENSSL_NO_DANE,OPENSSL_NO_DEPRECATED,OPENSSL_NO_DGRAM,OPENSSL_NO_DYNAMIC_ENGINE,OPENSSL_NO_EC_NISTP_64_GCC_128,OPENSSL_NO_EC2M,OPENSSL_NO_EGD,OPENSSL_NO_ENGINE,OPENSSL_NO_GMP,OPENSSL_NO_GOST,OPENSSL_NO_HEARTBEATS,OPENSSL_NO_HW,OPENSSL_NO_IDEA,OPENSSL_NO_JPAKE,OPENSSL_NO_KRB5,OPENSSL_NO_MD2,OPENSSL_NO_MDC2,OPENSSL_NO_OCB,OPENSSL_NO_RC2,OPENSSL_NO_RC5,OPENSSL_NO_RFC3779,OPENSSL_NO_RIPEMD,OPENSSL_NO_RMD160,OPENSSL_NO_SCTP,OPENSSL_NO_SEED,OPENSSL_NO_SM2,OPENSSL_NO_SM3,OPENSSL_NO_SM4,OPENSSL_NO_SRP,OPENSSL_NO_SSL_TRACE,OPENSSL_NO_SSL2,OPENSSL_NO_SSL3,OPENSSL_NO_SSL3_METHOD,OPENSSL_NO_STATIC_ENGINE,OPENSSL_NO_STORE,OPENSSL_NO_TS,OPENSSL_NO_WHIRLPOOL
+     Running `set CARGO='C:\Users\Untitled\.rustup\toolchains\stable-x86_64-pc-windows-msvc\bin\cargo.exe'&& set CARGO_CRATE_NAME=aws_lc_rs&& set CARGO_MANIFEST_DIR='E:\tools\cargo-home\registry\src\index.crates.io-1949cf8c6b5b557f\aws-lc-rs-1.20.0'&& set CARGO_MANIFEST_PATH='E:\tools\cargo-home\registry\src\index.crates.io-1949cf8c6b5b557f\aws-lc-rs-1.20.0\Cargo.toml'&& set CARGO_PKG_AUTHORS=AWS-LibCrypto&& set CARGO_PKG_DESCRIPTION='aws-lc-rs is a cryptographic library using AWS-LC for its cryptographic operations. This library strives to be API-compatible with the popular Rust library named ring.'&& set CARGO_PKG_HOMEPAGE='https://github.com/aws/aws-lc-rs'&& set CARGO_PKG_LICENSE='ISC AND (Apache-2.0 OR ISC)'&& set CARGO_PKG_LICENSE_FILE=''&& set CARGO_PKG_NAME=aws-lc-rs&& set CARGO_PKG_README=README.md&& set CARGO_PKG_REPOSITORY='https://github.com/aws/aws-lc-rs'&& set CARGO_PKG_RUST_VERSION=1.71.0&& set CARGO_PKG_VERSION=1.20.0&& set CARGO_PKG_VERSION_MAJOR=1&& set CARGO_PKG_VERSION_MINOR=20&& set CARGO_PKG_VERSION_PATCH=0&& set CARGO_PKG_VERSION_PRE=''&& set OUT_DIR='E:/tools/pqmax-target\release\build\aws-lc-rs/61f4ccf9d8dee74a\out'&& set PATH='E:/tools/cargo-home\bin;E:\tools\nasm\nasm-3.02;C:\Users\Untitled\bin;E:\Git\ucrt64\bin;E:\Git\usr\local\bin;E:\Git\usr\bin;E:\Git\usr\bin;E:\Git\ucrt64\bin;E:\Git\usr\bin;C:\Users\Untitled\bin;E:\CAD-FILES\orchestra\p08-console\.venv\Scripts;C:\Users\Untitled\AppData\Local\Microsoft\WindowsApps\Microsoft.PowerShell_8wekyb3d8bbwe;C:\Program Files\Microsoft MPI\Bin;C:\Program Files (x86)\Razer\ChromaBroadcast\bin;C:\Program Files\Razer\ChromaBroadcast\bin;C:\WINDOWS\system32;C:\WINDOWS;C:\WINDOWS\System32\Wbem;C:\WINDOWS\System32\WindowsPowerShell\v1.0;C:\WINDOWS\System32\OpenSSH;C:\Program Files\dotnet;C:\WINDOWS\system32\config\systemprofile\AppData\Local\Microsoft\WindowsApps;C:\Program Files (x86)\NVIDIA Corporation\PhysX\Common;C:\Android;C:\Program Files\NVIDIA Corporation\NVIDIA app\NvDLISR;C:\Program Files\7-Zip;C:\Program Files\chromedriver-win64;C:\Program Files\WSL;C:\Program Files\Docker\Docker\resources\bin;C:\Program Files\Go\bin;C:\Program Files\nodejs;E:\easyeda-pro;C:\Program Files\CMake\bin;E:\Git\cmd;C:\Users\Untitled\.cargo\bin;C:\Users\Untitled\AppData\Local\Programs\Python\Python313\Scripts;C:\Users\Untitled\AppData\Local\Programs\Python\Python313;C:\Users\Untitled\AppData\Local\Programs\Python\Launcher;C:\Users\Untitled\AppData\Local\Microsoft\WindowsApps;C:\Users\Untitled\AppData\Local\Programs\Microsoft VS Code\bin;C:\Program Files (x86)\Nmap;C:\Users\Untitled\AppData\Local\Microsoft\WinGet\Packages\Schniz.fnm_Microsoft.Winget.Source_8wekyb3d8bbwe;C:\Users\Untitled\.local\bin;C:\Users\Untitled\AppData\Local\Programs\cursor\resources\app\bin;C:\Users\Untitled\AppData\Local\Programs\Ollama;C:\Users\Untitled\AppData\Local\Microsoft\WinGet\Packages\Gyan.FFmpeg_Microsoft.Winget.Source_8wekyb3d8bbwe\ffmpeg-8.1.1-full_build\bin;C:\Users\Untitled\AppData\Local\Programs\Microsoft VS Code\bin\copilot-shim;C:\Users\Untitled\Desktop\CAD\SU2\install\bin;C:\Users\Untitled\.dotnet\tools;C:\Users\Untitled\go\bin;C:\Program Files\R\R-4.6.2\bin;C:\Program Files (x86)\Microsoft Visual Studio\Installer;C:\Users\Untitled\AppData\Local\Microsoft\WinGet\Packages\astral-sh.uv_Microsoft.Winget.Source_8wekyb3d8bbwe;C:\Users\Untitled\AppData\Roaming\npm;C:\Users\Untitled\AppData\Local\Microsoft\WinGet\Packages\Ninja-build.Ninja_Microsoft.Winget.Source_8wekyb3d8bbwe;C:\Program Files (x86)\Arm GNU Toolchain arm-none-eabi\14.2 rel1\bin;E:\pico\picotool\picotool;E:\tools\poppler\poppler-26.09.0\Library\bin;C:\Users\Untitled\AppData\Local\Programs\Python\Python313;C:\Program Files\nodejs;C:\Program Files\Git\cmd;C:\Program Files\Git\ucrt64\bin;C:\Program Files\Git\mingw64\bin;C:\Windows\System32;E:\Git\usr\bin\vendor_perl;E:\Git\usr\bin\core_perl;C:\Users\Untitled\.rustup\toolchains\stable-x86_64-pc-windows-msvc\bin'&& C:\Users\Untitled\.rustup\toolchains\stable-x86_64-pc-windows-msvc\bin\rustc.exe --crate-name aws_lc_rs --edition=2021 'E:\tools\cargo-home\registry\src\index.crates.io-1949cf8c6b5b557f\aws-lc-rs-1.20.0\src\lib.rs' --error-format=json --json=diagnostic-rendered-ansi,artifacts,future-incompat,unused-externs-silent --crate-type lib --emit=dep-info,metadata,link -C opt-level=3 -C embed-bitcode=no --cfg 'feature="alloc"' --cfg 'feature="fips"' --cfg 'feature="unstable"' --check-cfg 'cfg(docsrs,test)' --check-cfg 'cfg(feature, values("alloc", "asan", "aws-lc-sys", "bindgen", "default", "dev-tests-only", "fips", "legacy-des", "non-fips", "prebuilt-nasm", "ring-io", "ring-sig-verify", "test_logging", "unstable"))' -C metadata=7a69d7c1ac8206c2 -C extra-filename=-5c1a48f2b139d12b --out-dir 'E:/tools/pqmax-target\release\build\aws-lc-rs/5c1a48f2b139d12b\out' -C strip=debuginfo --extern 'aws_lc_fips_sys=E:/tools/pqmax-target\release\build\aws-lc-fips-sys/10b79eb2705fedb8\out\libaws_lc_fips_sys-10b79eb2705fedb8.rmeta' --extern 'zeroize=E:/tools/pqmax-target\release\build\zeroize/3aafe4b3daa3a0cc\out\libzeroize-3aafe4b3daa3a0cc.rmeta' --cap-lints warn --force-warn=unused_crate_dependencies -L 'native=E:/tools/pqmax-target\release\build\aws-lc-fips-sys/7be4f976a1a2daac\out\build\artifacts' --check-cfg 'cfg(aws_lc_rs_docsrs)' --check-cfg 'cfg(disable_slow_tests)' --check-cfg 'cfg(dev_tests_only)'`
+       Dirty pqmax-kat v0.1.0 (E:\CAD-FILES\orchestra\runtime\workspaces\08ba808e-d466-420c-8af4-c725f9cbf063\engineer\ab4d8095-9e97-59a9-96e4-0c1a2290d487\pqmax\crates\pqmax-kat): info of dependency `aws-lc-rs` changed
+   Compiling pqmax-kat v0.1.0 (E:\CAD-FILES\orchestra\runtime\workspaces\08ba808e-d466-420c-8af4-c725f9cbf063\engineer\ab4d8095-9e97-59a9-96e4-0c1a2290d487\pqmax\crates\pqmax-kat)
+     Running `set CARGO='C:\Users\Untitled\.rustup\toolchains\stable-x86_64-pc-windows-msvc\bin\cargo.exe'&& set CARGO_CRATE_NAME=pqmax_kat&& set CARGO_MANIFEST_DIR='E:\CAD-FILES\orchestra\runtime\workspaces\08ba808e-d466-420c-8af4-c725f9cbf063\engineer\ab4d8095-9e97-59a9-96e4-0c1a2290d487\pqmax\crates\pqmax-kat'&& set CARGO_MANIFEST_PATH='E:\CAD-FILES\orchestra\runtime\workspaces\08ba808e-d466-420c-8af4-c725f9cbf063\engineer\ab4d8095-9e97-59a9-96e4-0c1a2290d487\pqmax\crates\pqmax-kat\Cargo.toml'&& set CARGO_PKG_AUTHORS=''&& set CARGO_PKG_DESCRIPTION='Known-answer tests for every pqmax primitive, run against the exact library build pqmax ships'&& set CARGO_PKG_HOMEPAGE=''&& set CARGO_PKG_LICENSE=UNLICENSED&& set CARGO_PKG_LICENSE_FILE=''&& set CARGO_PKG_NAME=pqmax-kat&& set CARGO_PKG_README=''&& set CARGO_PKG_REPOSITORY=''&& set CARGO_PKG_RUST_VERSION=1.85&& set CARGO_PKG_VERSION=0.1.0&& set CARGO_PKG_VERSION_MAJOR=0&& set CARGO_PKG_VERSION_MINOR=1&& set CARGO_PKG_VERSION_PATCH=0&& set CARGO_PKG_VERSION_PRE=''&& set CARGO_PRIMARY_PACKAGE=1&& set PATH='E:/tools/cargo-home\bin;E:\tools\nasm\nasm-3.02;C:\Users\Untitled\bin;E:\Git\ucrt64\bin;E:\Git\usr\local\bin;E:\Git\usr\bin;E:\Git\usr\bin;E:\Git\ucrt64\bin;E:\Git\usr\bin;C:\Users\Untitled\bin;E:\CAD-FILES\orchestra\p08-console\.venv\Scripts;C:\Users\Untitled\AppData\Local\Microsoft\WindowsApps\Microsoft.PowerShell_8wekyb3d8bbwe;C:\Program Files\Microsoft MPI\Bin;C:\Program Files (x86)\Razer\ChromaBroadcast\bin;C:\Program Files\Razer\ChromaBroadcast\bin;C:\WINDOWS\system32;C:\WINDOWS;C:\WINDOWS\System32\Wbem;C:\WINDOWS\System32\WindowsPowerShell\v1.0;C:\WINDOWS\System32\OpenSSH;C:\Program Files\dotnet;C:\WINDOWS\system32\config\systemprofile\AppData\Local\Microsoft\WindowsApps;C:\Program Files (x86)\NVIDIA Corporation\PhysX\Common;C:\Android;C:\Program Files\NVIDIA Corporation\NVIDIA app\NvDLISR;C:\Program Files\7-Zip;C:\Program Files\chromedriver-win64;C:\Program Files\WSL;C:\Program Files\Docker\Docker\resources\bin;C:\Program Files\Go\bin;C:\Program Files\nodejs;E:\easyeda-pro;C:\Program Files\CMake\bin;E:\Git\cmd;C:\Users\Untitled\.cargo\bin;C:\Users\Untitled\AppData\Local\Programs\Python\Python313\Scripts;C:\Users\Untitled\AppData\Local\Programs\Python\Python313;C:\Users\Untitled\AppData\Local\Programs\Python\Launcher;C:\Users\Untitled\AppData\Local\Microsoft\WindowsApps;C:\Users\Untitled\AppData\Local\Programs\Microsoft VS Code\bin;C:\Program Files (x86)\Nmap;C:\Users\Untitled\AppData\Local\Microsoft\WinGet\Packages\Schniz.fnm_Microsoft.Winget.Source_8wekyb3d8bbwe;C:\Users\Untitled\.local\bin;C:\Users\Untitled\AppData\Local\Programs\cursor\resources\app\bin;C:\Users\Untitled\AppData\Local\Programs\Ollama;C:\Users\Untitled\AppData\Local\Microsoft\WinGet\Packages\Gyan.FFmpeg_Microsoft.Winget.Source_8wekyb3d8bbwe\ffmpeg-8.1.1-full_build\bin;C:\Users\Untitled\AppData\Local\Programs\Microsoft VS Code\bin\copilot-shim;C:\Users\Untitled\Desktop\CAD\SU2\install\bin;C:\Users\Untitled\.dotnet\tools;C:\Users\Untitled\go\bin;C:\Program Files\R\R-4.6.2\bin;C:\Program Files (x86)\Microsoft Visual Studio\Installer;C:\Users\Untitled\AppData\Local\Microsoft\WinGet\Packages\astral-sh.uv_Microsoft.Winget.Source_8wekyb3d8bbwe;C:\Users\Untitled\AppData\Roaming\npm;C:\Users\Untitled\AppData\Local\Microsoft\WinGet\Packages\Ninja-build.Ninja_Microsoft.Winget.Source_8wekyb3d8bbwe;C:\Program Files (x86)\Arm GNU Toolchain arm-none-eabi\14.2 rel1\bin;E:\pico\picotool\picotool;E:\tools\poppler\poppler-26.09.0\Library\bin;C:\Users\Untitled\AppData\Local\Programs\Python\Python313;C:\Program Files\nodejs;C:\Program Files\Git\cmd;C:\Program Files\Git\ucrt64\bin;C:\Program Files\Git\mingw64\bin;C:\Windows\System32;E:\Git\usr\bin\vendor_perl;E:\Git\usr\bin\core_perl;C:\Users\Untitled\.rustup\toolchains\stable-x86_64-pc-windows-msvc\bin'&& C:\Users\Untitled\.rustup\toolchains\stable-x86_64-pc-windows-msvc\bin\rustc.exe --crate-name pqmax_kat --edition=2024 'crates\pqmax-kat\src\lib.rs' --error-format=json --json=diagnostic-rendered-ansi,artifacts,future-incompat,unused-externs-silent --crate-type lib --emit=dep-info,metadata,link -C opt-level=3 -C embed-bitcode=no --check-cfg 'cfg(docsrs,test)' --check-cfg 'cfg(feature, values())' -C metadata=20f04688d4c4b65b -C extra-filename=-cc3b61900680546c --out-dir 'E:/tools/pqmax-target\release\build\pqmax-kat/cc3b61900680546c\out' -C strip=debuginfo -L 'dependency=E:/tools/pqmax-target\release\build\aws-lc-fips-sys/10b79eb2705fedb8\out' -L 'dependency=E:/tools/pqmax-target\release\build\itoa/5395289a61ac783f\out' -L 'dependency=E:/tools/pqmax-target\release\build\memchr/e43b3b25fa629b25\out' -L 'dependency=E:/tools/pqmax-target\release\build\serde_core/26ff2a31d2dcdc5f\out' -L 'dependency=E:/tools/pqmax-target\release\build\zeroize/3aafe4b3daa3a0cc\out' -L 'dependency=E:/tools/pqmax-target\release\build\zmij/808d80d07cbea11c\out' --extern 'aws_lc_rs=E:/tools/pqmax-target\release\build\aws-lc-rs/5c1a48f2b139d12b\out\libaws_lc_rs-5c1a48f2b139d12b.rmeta' --extern 'serde_json=E:/tools/pqmax-target\release\build\serde_json/9c7d6e9e89da3c80\out\libserde_json-9c7d6e9e89da3c80.rmeta' --force-warn=unused_crate_dependencies -L 'native=E:/tools/pqmax-target\release\build\aws-lc-fips-sys/7be4f976a1a2daac\out\build\artifacts'`
+    Finished `release` profile [optimized] target(s) in 51.69s
+exit status: 0
