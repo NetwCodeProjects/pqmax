@@ -1,8 +1,10 @@
 # pqmax file format, version 1
 
-Byte-exact layout of pqmax files and keys (SPEC §5–§6). This document covers the **Standard** profile, implemented in milestone M2. Max-profile sections are marked **M3** and are not implemented yet; an M2 build refuses Max files, keys and stanzas with "unsupported" (exit 4).
+Byte-exact layout of pqmax files and keys (SPEC §5–§6). §1–§11 cover the **Standard** profile (milestone M2). §12–§16 cover the **Max** profile (milestone M3).
 
-Implementation: `crates/pqmax-core` (`format.rs` §2–§4, `keys.rs` §5, `payload.rs` §6–§8). Golden files that must keep decrypting byte-exactly: `tests/golden/standard/` (§11).
+**Max status (M3):** implemented and tested, but **not ready to ship**. The HQC CVE gate is open (`docs/HQC-CVE-REVIEW.md`; CVE-2025-52473 is not confirmed fixed in the pinned liboqs). The owner's decision is pending. HQC-256 keeps its slot in the layout below. No Max golden file has been written (`tests/golden/max/MANIFEST.md`), so the Max layout is not yet frozen by golden files.
+
+Implementation: `crates/pqmax-core` (`format.rs` §2–§4, `keys.rs` §5, `payload.rs` §6–§8, `max.rs` and `pqc.rs` §12–§16). Golden files that must keep decrypting byte-exactly: `tests/golden/standard/` (§11).
 
 Cryptographic module: AWS-LC FIPS-branch 4.3.0 in FIPS mode; not a CMVP-validated configuration on this PC; ML-DSA-87 is not an approved service. (aws-lc-rs 1.20.0 with feature `fips`; see `docs/DECISIONS.md` OI-2.)
 
@@ -28,7 +30,7 @@ Header (cleartext, authenticated by the header MAC):
 |---:|---:|---|---|
 | 0 | 8 | magic | `50 51 4D 41 58 1A 0A 00` ("PQMAX", then 0x1A 0x0A 0x00 to catch text-mode damage) |
 | 8 | 2 | format version | `1`; any other value: "unsupported" |
-| 10 | 1 | profile | `1` Standard; `2` Max (**M3**, refused); anything else: malformed |
+| 10 | 1 | profile | `1` Standard; `2` Max (header layout in §13); anything else: malformed |
 | 11 | 1 | flags | bit 0 (`0x01`) signed; bit 1 (`0x02`) secret-key file (§5.3); other bits must be 0 |
 | 12 | 32 | file salt | random; HKDF salt for every public-key stanza KEK (§4.1) |
 | 44 | 32 | payload salt | random; HKDF salt for the file keys (§4.4) |
@@ -37,7 +39,7 @@ Header (cleartext, authenticated by the header MAC):
 | 82 | … | stanzas | `count` stanzas, §3 |
 | … | 48 | header MAC | HMAC-SHA-384(header-MAC key, every header byte before this field), §4.5 |
 
-Max adds a 16-byte XChaCha20 file nonce to the header (**M3**).
+A Max header (profile `2`) has a different layout after offset 12; see §13.
 
 `header_hash` = SHA-512(every header byte from offset 0 up to and including the header MAC). It is the AAD of every chunk and of the signature block, the first input to the file tag, and part of the signed message.
 
@@ -51,8 +53,8 @@ Each stanza is `type u8 ‖ length u32 ‖ body`. The length must equal the fixe
 |---:|---|---:|---|
 | `0x01` | Standard | 1,745 | public-key stanza, §3.1 |
 | `0x02` | Standard | 116 | password stanza, §3.2 |
-| `0x11` | Max | — | public-key stanza (**M3**); an M2 build refuses it as "unsupported" |
-| `0x12` | Max | — | password stanza (**M3**); an M2 build refuses it as "unsupported" |
+| `0x11` | Max | 38,146 | public-key stanza, §14.1 (only in a Max header) |
+| `0x12` | Max | 169 | password stanza, §14.2 (only in a Max header) |
 | other | — | — | malformed |
 
 A file may contain at most **4 password stanzas** (§3.3). A secret-key file (flag `0x02`) may contain password stanzas only.
@@ -97,9 +99,9 @@ In a file with one password stanza as the first stanza, the iteration count is a
 
 Passphrases for new stanzas and new secret-key files: at least 20 characters (Unicode scalar values) in Standard, refused otherwise (exit 10). The SPEC's other option, a generated 8-word passphrase, waits for the wordlist decision (§10, choice 9).
 
-### 3.4 Max stanzas (M3)
+### 3.4 Max stanzas
 
-Max public-key stanzas carry the ML-KEM-1024, FrodoKEM-1344-SHAKE, Classic McEliece-8192128 and HQC-256 ciphertexts, an ECDH P-521 ephemeral key, a 24-byte XChaCha20 nonce and the double-wrapped FK. Max password stanzas carry Argon2id and PBKDF2-HMAC-SHA-512 parameters and the factor flags. The layout is defined in M3.
+See §14. Profiles are never mixed: a Standard stanza type in a Max header is malformed, and so is a Max stanza type in a Standard header.
 
 ## 4. Key schedule (Standard)
 
@@ -275,13 +277,13 @@ The decrypter checks these in order and stops at the first failure:
 | 0 | success | |
 | 2 | usage | clap usage error |
 | 3 | I/O | `opening …: The system cannot find the file specified.` |
-| 4 | malformed / unsupported / truncated | `malformed input: magic: not a pqmax file`; `unsupported: profile Max is implemented in milestone M3 …` |
+| 4 | malformed / unsupported / truncated / refused usage | `malformed input: magic: not a pqmax file`; `unsupported: profile mixing: …`; `unsupported: keygen --profile max needs --keyfile …` |
 | 5 | KDF parameters | `password stanza refused: stanza 0: iterations 1 below the floor 600000` |
 | 6 | key | `key: no recipient stanza opens with the supplied key or passphrase` |
 | 7 | integrity | `header: …`, `chunk 1: authentication failed …`, `file tag: …`, `metadata: …` |
-| 8 | signature | `signature: verification failed (ML-DSA-87 ok, ECDSA P-384 FAILED)` |
+| 8 | signature | `signature: verification failed (ML-DSA-87 ok, ECDSA P-384 FAILED)`; Max: `(ML-DSA-87 ok, SLH-DSA-SHAKE-256s FAILED, ECDSA P-521 ok)` |
 | 9 | output exists | `output exists: …` (never overwritten) |
-| 10 | passphrase | `passphrase: at least 20 characters are required (Standard profile)` |
+| 10 | passphrase | `passphrase: at least 20 characters are required` |
 | 11 | crypto library | `cryptographic library failure: …` |
 
 Each error prints three lines on stderr: `pqmax: <operation> failed`, `cause …` and `remedy …`. Messages never contain keys, passphrases or plaintext. A test checks that the passphrase never appears in any message.
@@ -298,23 +300,9 @@ Each error prints three lines on stderr: `pqmax: <operation> failed`, `cause …
 - **Limit:** a power loss or an OS crash before the handle closes can leave a `.pqmax-tmp-*` file. It holds a partial plaintext of a file whose integrity was not yet verified. Delete such files by hand.
 - Existing files are never overwritten. With `-o <file>` the exact path is used. With `-o <folder>`, or no `-o`, the stored name is restored in that folder (default: the current folder).
 
-## 9. Max profile (M3)
+## 9. Max profile
 
-Not implemented in M2. The format reserves the following, so Max needs no new version:
-
-- profile code `2`;
-- stanza types `0x11` and `0x12`;
-- a 16-byte XChaCha20 file nonce in the header;
-- `header_hash` = SHA-512 ‖ SHA3-512 of the header;
-- header MACs: HMAC-SHA-512 and KMAC256;
-- HKDF-SHA-512 XOR KMAC256 key derivation;
-- XChaCha20 → Serpent-256-CTR → AES-256-GCM per chunk;
-- a KMAC256 file tag;
-- Padmé padding, checked as zeros;
-- ML-DSA-87 + SLH-DSA-SHAKE-256s + ECDSA P-521 signatures;
-- Argon2id → PBKDF2-HMAC-SHA-512 with key-file and YubiKey factors.
-
-Byte layouts follow in M3.
+Max uses format version 1 with profile code `2`; §12–§16 give its byte layout. The Standard parser still refuses profile `2` (exit 4), and the Max parser refuses profile `1` (exit 4). `pqmax` reads the profile byte (offset 10 of every file and key) and sends the input to the matching parser.
 
 ## 10. Open choices and their reasons
 
@@ -328,6 +316,14 @@ Byte layouts follow in M3.
 8. **Temporary-file name.** The name starts with a dot and the file is deleted on close. The Windows HIDDEN attribute is not used, because attributes belong to the file and the committed hard link would inherit it.
 9. **Generated passphrases.** The EFF large wordlist is needed for `pqmax passphrase` and for 8-word passphrases. The crates.io package `eff-wordlist` is AGPL-3.0 and pulls in `rand`, so it was not adopted. Fetching the list from eff.org is outside the mission's allowed download sources and awaits the owner's decision (via the Director, 2026-12-14). Until then the command reports "unsupported" and users type at least 20 characters.
 10. **FIPS module as a DLL.** On Windows, aws-lc-fips-sys builds the FIPS module as `aws_lc_fips_0_14_5_crypto.dll`. `scripts/package.ps1` ships it next to `pqmax.exe` with SHA-256 sums.
+11. **Max: Argon2id ceilings (M3).** m ≤ 4,194,304 KiB (4 GiB), t ≤ 16, p = 4 exactly. The SPEC sets floors only. On this 16 GB PC one derivation at the floor peaks at 2,054 MiB working set (measured). A 4 GiB ceiling leaves room for a stronger setting while keeping a hostile file within RAM. t ≤ 16 bounds the time to about 4× the floor. Fixed p = 4 matches the SPEC's lane count and removes a parameter an attacker could vary. The parser checks all of these before any allocation (§14.2).
+12. **Max: a key file is required with every Max passphrase in this build (M3, A14).** A passphrase-only Max stanza needs the SPEC's generated 8-word passphrase option, which waits for the wordlist decision (choice 9). Until then `pqmax` refuses a Max password recipient or Max keygen without `--keyfile` (exit 4, with operation, cause and remedy). The format itself allows a factors byte of 0. The library does not refuse it; the CLI does.
+13. **Max: YubiKey factor.** The YubiKey is behind a challenge-response trait. The only implementation is a test double (HMAC-SHA-1 with a fixed secret, the response format of a YubiKey HMAC-SHA1 slot), marked "untested on hardware". `pqmax` refuses `--yubikey` (exit 4). The factors byte records bit 1, and the tests cover it through the double.
+14. **Max: RNG.** The SPEC names BCryptGenRandom. pqmax reaches the OS generator through `getrandom` 0.4.4, which calls `ProcessPrng` (bcryptprimitives.dll), the primitive behind BCryptGenRandom on Windows 10 and 11. A direct BCryptGenRandom call needs unsafe code, which the pqmax crates forbid. This is a documented departure from the SPEC's wording, not from its intent (§16.4).
+15. **Max: chunk nonces.** XChaCha20 takes `file_nonce (16) ‖ u64be(i)`; Serpent-CTR takes the IV `u64be(i) ‖ 0^8`, so each chunk counts its 4,096 blocks from that IV; AES-256-GCM takes the Standard chunk nonce (§6.2). Each of the three keys is used for one file only, so a nonce depends only on the chunk index. The XChaCha20 file nonce is random anyway, as the SPEC asks.
+16. **Max: KMAC parameterisation.** The SPEC fixes KMAC256 with key = IKM and data = salt ‖ info. That is not SP 800-56C Rev. 2 §4.1 Option 3 (key = salt). It is an extra, non-credited layer XORed with HKDF-SHA-512, and the HKDF term alone carries the SP 800-56C structure (§14.3).
+17. **Max: one C runtime (OI-7).** liboqs hard-codes `/MT`. pqmax builds everything with the static C runtime (`+crt-static`; AWS-LC with `CMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded`), so pqmax.exe and the FIPS DLL import no C runtime DLL. The milestone plan preferred `/MD`, which would have meant editing liboqs's CMake, beyond the PR #52 patch scope. `docs/DECISIONS.md` OI-7 has the details and the tests.
+18. **Max: key sizes.** A Max public key is 1.39 MB, because Classic McEliece-8192128's public key is 1,357,824 bytes. The public-key file limit is 2 MiB, and the Max secret-key file limit is 8 MiB.
 
 ## 11. Worked example: `tests/golden/standard/public-key.pqx`
 
@@ -352,3 +348,257 @@ Byte layouts follow in M3.
 | 71,958 | 48 | file tag | |
 
 Total 72,006 bytes = 1,880 + 65,552 + 4,526 + 48. The stream is 46 + 70,000 = 70,046 bytes, in two chunks. `standard_roundtrip.rs::golden_header_layout_matches_format_md` checks these offsets field by field.
+
+## 12. Max keys
+
+Max algorithms besides those in §1, none implemented by pqmax:
+- From aws-lc-rs: SHA3-512, HKDF-SHA-512, HMAC-SHA-512, PBKDF2-HMAC-SHA-512, ECDH and ECDSA on P-521 (SHA-512, fixed 132-byte signatures).
+- From liboqs (2966c35 + slhdsa-c PR #52): FrodoKEM-1344-SHAKE, Classic McEliece-8192128, HQC-256 (liboqs `HQC-5`) and SLH-DSA-SHAKE-256s (pure, empty context).
+- From RustCrypto: XChaCha20, XChaCha20-Poly1305, Serpent-256 in CTR mode, Argon2id (v1.3).
+- From tiny-keccak: KMAC256.
+
+P-521 points are uncompressed SEC1 (133 bytes), and P-521 private scalars are 66-byte big-endian. The Max-only algorithms claim no FIPS credit.
+
+### 12.1 Public bundle (`.pub`, Max)
+
+| Offset | Length | Field |
+|---:|---:|---|
+| 0 | 8 | `"PQMAXPUB"` |
+| 8 | 2 | bundle version `1` |
+| 10 | 1 | profile `2` |
+| 11 | 1 | flags: bit 0 = signing keys present; other bits 0 |
+| 12 | 1,568 | ML-KEM-1024 encapsulation key |
+| 1,580 | 21,520 | FrodoKEM-1344-SHAKE public key |
+| 23,100 | 1,357,824 | Classic McEliece-8192128 public key |
+| 1,380,924 | 7,237 | HQC-256 public key |
+| 1,388,161 | 133 | ECDH P-521 public key |
+| 1,388,294 | 2,592 | ML-DSA-87 public key (signing only) |
+| 1,390,886 | 64 | SLH-DSA-SHAKE-256s public key (signing only) |
+| 1,390,950 | 133 | ECDSA P-521 public key (signing only) |
+
+Total length: 1,388,294 bytes, or 1,391,083 with signing keys. Any other length is malformed.
+
+### 12.2 Fingerprint
+
+`fingerprint` = SHA3-512(the whole canonical public bundle), 64 bytes. It is shown as hex and as a short form, as in Standard (§5.2).
+
+### 12.3 Secret bundle and secret-key file (Max)
+
+```
+"PQMAXSEC" ‖ u16 1 ‖ u32 public_len ‖ public bundle (§12.1)
+  ‖ ML-KEM-1024 dk (3,168) ‖ FrodoKEM sk (43,088) ‖ McEliece sk (14,120) ‖ HQC sk (7,333) ‖ ECDH P-521 d (66)
+  [‖ ML-DSA-87 seed (32) ‖ SLH-DSA sk (128) ‖ ECDSA P-521 d (66)]      // signing only
+```
+
+That is 1,459,098 bytes with signing keys. On load, every secret is checked against its public key:
+- ML-KEM: the ek is embedded in the dk.
+- FrodoKEM, McEliece and HQC: an encapsulate/decapsulate round trip.
+- ECDH: the public point is recomputed.
+- ML-DSA: the key is regenerated from the seed.
+- SLH-DSA: PK = the last 64 bytes of SK (FIPS 205 §9.1).
+- ECDSA: the key pair is checked.
+
+A mismatch is malformed (exit 4).
+
+The secret-key file is a Max file (§13–§15) with flag `0x02` and exactly one password stanza (§14.2) at the Argon2id floor, with the key-file factor (choice 12). Its content is the secret bundle under the name `pqmax-secret-key`. It is never decrypted to disk.
+
+## 13. Max header
+
+```
+header ‖ chunk_0 ‖ … ‖ chunk_{n-1} ‖ file_tag (64) ‖ [signature_block (34,631) if flag 0x01]
+```
+
+| Offset | Length | Field | Value / rule |
+|---:|---:|---|---|
+| 0 | 8 | magic | as §2 |
+| 8 | 2 | format version | `1` |
+| 10 | 1 | profile | `2` |
+| 11 | 1 | flags | as §2 |
+| 12 | 32 | file salt | random; HKDF/KMAC salt for every public-key stanza KEK |
+| 44 | 32 | payload salt | random; HKDF salt for the file keys (§15.1) |
+| 76 | 16 | file nonce | random; XChaCha20 nonce prefix (§15.2) |
+| 92 | 4 | chunk size | `65536` |
+| 96 | 2 | stanza count | `1..=64`, of which at most 4 are password stanzas |
+| 98 | … | stanzas | §14 |
+| … | 64 | header HMAC | HMAC-SHA-512(k_hmac, every header byte before this field) |
+| … | 64 | header KMAC | KMAC256(k_kmac, the same bytes, L = 512, S = `"pqmax v1 header"`) |
+
+Both MACs cover the same bytes, and both are checked in constant time (SP 800-185 §4.3, §3.5 for S).
+
+`header_hash` (128 bytes) = SHA-512(header) ‖ SHA3-512(header), where the header runs from offset 0 through the KMAC. It is the AAD of every chunk and of the signature block, it is the first input to the file tag, and it is part of the signed message.
+
+With one public-key stanza the header is 98 + 5 + 38,146 + 128 = **38,377** bytes. With one password stanza it is 98 + 5 + 169 + 128 = **400** bytes.
+
+## 14. Max stanzas
+
+### 14.1 Public-key stanza (type 0x11, 38,146 bytes)
+
+| Body offset | Length | Field |
+|---:|---:|---|
+| 0 | 1,568 | ML-KEM-1024 ciphertext |
+| 1,568 | 21,696 | FrodoKEM-1344-SHAKE ciphertext |
+| 23,264 | 208 | Classic McEliece-8192128 ciphertext |
+| 23,472 | 14,421 | HQC-256 ciphertext |
+| 37,893 | 133 | ephemeral ECDH P-521 public key (fresh per stanza) |
+| 38,026 | 24 | XChaCha20-Poly1305 nonce (random) |
+| 38,050 | 96 | `wrapped` FK (§14.4) |
+
+The sender encapsulates to each of the four KEMs in the recipient's bundle and runs ECDH with a fresh P-521 key. ML-KEM key checks follow FIPS 203 §7.2 and §7.3. The liboqs KEMs refuse a key of the wrong length. Every KEM in liboqs returns a 32-byte secret.
+
+### 14.2 Password stanza (type 0x12, 169 bytes)
+
+| Body offset | Length | Field | Bounds (checked by the parser before any allocation or derivation; exit 5) |
+|---:|---:|---|---|
+| 0 | 32 | salt (random) | SP 800-132 §5.1: at least 128 bits |
+| 32 | 4 | Argon2id memory `m` in KiB | 2,097,152 ≤ m ≤ 4,194,304 (SPEC floor 2 GiB; ceiling choice 11) |
+| 36 | 4 | Argon2id passes `t` | 4 ≤ t ≤ 16 |
+| 40 | 4 | Argon2id lanes `p` | exactly 4 |
+| 44 | 4 | PBKDF2-HMAC-SHA-512 iterations | 600,000 ≤ n ≤ 2^26 (as §3.3) |
+| 48 | 1 | factors | bit 0 key file, bit 1 YubiKey; other bits: malformed (exit 4) |
+| 49 | 24 | XChaCha20-Poly1305 nonce (random) | |
+| 73 | 96 | `wrapped` FK (§14.4) | |
+
+The stanza records which factors were used, never their values. Measured parser refusal times are in `evidence/m3/test-results.txt` (`TAMPER-MAX | stored …`).
+
+Password key `PK` (64 bytes):
+
+```
+A   = Argon2id(passphrase, salt, m, t, p, version 0x13, 64 bytes)
+P   = PBKDF2-HMAC-SHA-512(password = A, salt, n, 64 bytes)            // SP 800-132 §5.3
+IKM = P ‖ [HMAC-SHA-512(key = salt, key-file bytes)] ‖ [YubiKey response to challenge = salt]
+info = "pqmax v1 max password" ‖ factors ‖ u32 m ‖ u32 t ‖ u32 p ‖ u32 n
+PK  = KDF(salt, IKM, info)                                            // §14.3
+```
+
+The bracketed parts are present only when the factor bit is set. A decrypter whose factors differ from the stanza's skips the stanza without deriving.
+
+### 14.3 KDF: HKDF-SHA-512 XOR KMAC256
+
+```
+KDF(salt, IKM, info) = HKDF-SHA-512(salt, IKM, info, 64) XOR KMAC256(K = IKM, X = salt ‖ info, L = 512, S = "pqmax v1 kek")
+```
+
+- HKDF-SHA-512 is the two-step extract-then-expand derivation of SP 800-56C Rev. 2 §5.1, with the salt as the extraction salt.
+- KMAC256 is defined in SP 800-185 §4.3, with S as the customization string (§3.5).
+- The KMAC parameterisation is SPEC §6.2's and differs from SP 800-56C §4.1 Option 3 (choice 16).
+- XOR keeps the output as strong as the stronger term if one hash family fails. The XOR claims no FIPS credit.
+
+Public-key KEK:
+
+```
+IKM  = ss_mlkem (32) ‖ ss_frodo (32) ‖ ss_mceliece (32) ‖ ss_hqc (32) ‖ ss_ecdh (66)
+info = "pqmax v1 max" ‖ SHA-512(ct_mlkem ‖ ct_frodo ‖ ct_mceliece ‖ ct_hqc ‖ eph_pub) ‖ fingerprint(R)
+KEK  = KDF(file salt, IKM, info)
+```
+
+ML-KEM-1024's secret, the CNSA-approved one, comes first, following the hybrid form `Z′ = Z ‖ T` of SP 800-56C Rev. 2 §2. The order of the others is fixed. Binding every ciphertext and the recipient fingerprint into `info` ties the KEK to this stanza and this recipient.
+
+### 14.4 FK and the double wrap
+
+`FK` is 64 random bytes (§16.4), and `KEK` (or `PK`) is 64 bytes:
+
+```
+inner   = AES-256-GCM(key = KEK[0..32], nonce 0, AAD empty, FK)                    // 80 bytes
+wrapped = XChaCha20-Poly1305(key = KEK[32..64], nonce = stanza nonce, AAD empty, inner)   // 96 bytes
+```
+
+Each KEK is single-use, so nonce 0 is safe for the inner AES-GCM. The outer nonce is random anyway. A stanza opens only if both tags verify.
+
+## 15. Max payload
+
+### 15.1 File keys
+
+These are HKDF-SHA-512 with salt = payload salt, IKM = FK and one `info` label per purpose (SP 800-56C Rev. 2 §5.3: several expansions from one extraction):
+
+| Key | Length | info |
+|---|---:|---|
+| k_hmac | 64 | `"pqmax v1 max header-mac hmac-sha-512"` |
+| k_kmac | 64 | `"pqmax v1 max header-mac kmac256"` |
+| k_aes | 32 | `"pqmax v1 max payload aes-256-gcm"` |
+| k_serpent | 32 | `"pqmax v1 max payload serpent-256"` |
+| k_xchacha | 32 | `"pqmax v1 max payload xchacha20"` |
+| k_tag | 64 | `"pqmax v1 max file-tag kmac256"` |
+| k_sig | 32 | `"pqmax v1 max signature-block"` |
+
+### 15.2 Chunks
+
+The plaintext stream is the metadata record (§6.1) ‖ content ‖ Padmé padding (§15.3). It is cut into 65,536-byte chunks, the last of them 1..65,536 bytes. Chunk `i` is encrypted as follows:
+
+```
+c1 = XChaCha20(k_xchacha, nonce = file nonce (16) ‖ u64be(i), plaintext chunk)
+c2 = Serpent-256-CTR(k_serpent, IV = u64be(i) ‖ 0^8 (128-bit big-endian counter), c1)
+out_i = AES-256-GCM(k_aes, nonce = chunk_nonce(i, last) (§6.2), AAD = header_hash (128), c2) ‖ 16-byte tag
+```
+
+- Serpent-256 is keyed through `Serpent::new_from_slice` (a 32-byte key) and placed in CTR mode through `InnerIvInit`. The `KeyIvInit` path would take a 16-byte key and is not used; a test checks that it refuses 32 bytes.
+- A full chunk is 65,552 bytes on disk. The chunk count comes from the file length, as in §6.2.
+
+### 15.3 Padmé padding
+
+The stream length `L` = metadata length + content size, padded to `padme(L)` with **zero** bytes:
+
+```
+padme(L) = L                                   if L < 2
+E = ⌊log2 L⌋;  S = ⌊log2 E⌋ + 1;  mask = 2^(E−S) − 1;  padme(L) = (L + mask) & ~mask
+```
+
+This is Padmé from Nikitin et al., "Reducing Metadata Leakage from Encrypted Files and Communication with PURBs", PETS 2019 §4. The overhead is at most 12 %; the measured worst case was 5.81 % over 2,006 lengths. The decrypter checks three things, each refused with `metadata: …` (exit 7):
+- the decrypted stream length equals `padme(metadata length + size)`;
+- every padding byte is zero;
+- the content length equals `size`.
+
+### 15.4 File tag
+
+```
+file_tag = KMAC256(k_tag, header_hash ‖ out_0 ‖ … ‖ out_{n-1}, L = 512, S = "pqmax v1 file")    // 64 bytes
+```
+
+The tag is checked in constant time before any output is committed.
+
+### 15.5 Signature block (flag 0x01, 34,631 bytes)
+
+```
+message = "pqmax v1 sig" ‖ header_hash (128) ‖ file_tag (64)
+plain   = signer fingerprint (64) ‖ ML-DSA-87 sig (4,627) ‖ SLH-DSA-SHAKE-256s sig (29,792) ‖ ECDSA P-521 sig (132, r ‖ s fixed)
+block   = AES-256-GCM(k_sig, nonce 0, AAD = header_hash, plain) ‖ tag                    // 34,615 + 16
+```
+
+- ML-DSA-87 is used pure with the empty context (FIPS 204 §5.2, §5.3). SLH-DSA-SHAKE-256s is used pure with the empty context (FIPS 205 §10.2, §10.3).
+- The SLH-DSA signature must be exactly 29,792 bytes (FIPS 205 §11, Table 2) before liboqs sees it (the length gate; see `docs/HQC-CVE-REVIEW.md` for GHSA-4v62-6gqr-8xw7).
+- **All three signatures must verify.** The error names each verdict, for example `signature: verification failed (ML-DSA-87 ok, SLH-DSA-SHAKE-256s FAILED, ECDSA P-521 ok)` (exit 8).
+- The signer's public key comes from `--signer`, as in Standard (§10, choice 1).
+
+## 16. Max operations
+
+### 16.1 Decryption order
+
+The order is as in §7, with these differences:
+- step 2 also checks the Argon2id bounds and the factor bits;
+- step 6 verifies both header MACs;
+- step 7 runs AES-GCM, then Serpent-CTR, then XChaCha20 per chunk;
+- after the file tag, the Padmé checks of §15.3 run;
+- step 9 requires all three signatures.
+
+### 16.2 CLI
+
+- `pqmax keygen --profile max [--sign] --keyfile <file>` writes the `.pub` and `.key` files.
+- `pqmax encrypt` takes the profile from the recipients' keys, from `--profile`, or Standard if neither applies. `--keyfile` with `--password` makes a passphrase + key-file stanza. `--sign-keyfile` opens a Max signing key.
+- `pqmax decrypt` takes the profile from the file. `--keyfile` is the key-file factor of `-i <key>` or of `--password`.
+- `inspect` and `fingerprint` read both profiles.
+
+Refusals: profile mixing in any form (exit 4), a Max passphrase without `--keyfile` (exit 4, choice 12), `--yubikey` (exit 4, choice 13), and a passphrase under 20 characters (exit 10).
+
+### 16.3 Work bounds
+
+One Max password-stanza derivation at the floor took 6.91 s with a peak working set of 2,054 MiB (measured, this PC). A hostile file can demand at most 4 stanzas × (Argon2id at m = 4 GiB, t = 16, plus PBKDF2 at 2^26). That is estimated at about 6 min: 4 × (6.9 s × 2 for the memory × 4 for the passes ≈ 55 s, plus about 39 s of PBKDF2 at 2^26 scaled from M2's measured 0.35 s at 600,000), at up to 4 GiB of memory per derivation, one derivation at a time. Every refusal happens before any allocation; measured times are in `evidence/m3`.
+
+### 16.4 Randomness
+
+Every Max random value comes from this generator: FK, salts, file nonce, stanza nonces and the signing seed. Output block `j` (64 bytes) is:
+
+```
+block_j = SHA-512("pqmax v1 rng" ‖ u32be(j) ‖ 64 bytes from AWS-LC's DRBG ‖ 64 bytes from the OS generator)
+```
+
+The OS generator is `getrandom::fill`, which calls `ProcessPrng` on Windows (choice 14). The output is unpredictable as long as either source is. A test checks that the output depends on both sources and on the counter, and that it matches the formula.
+
