@@ -1,7 +1,7 @@
 //! `pqmax`: post-quantum file encryption (SPEC §7). Standard and Max profiles.
 //!
-//! Max (M3) status: HQC-256 is in the format and code, but the HQC CVE gate is
-//! open (docs/HQC-CVE-REVIEW.md), so Max is not ready to ship.
+//! Max carries HQC-256 as an uncredited extra layer with CVE-2025-52473
+//! documented (owner decision, msg 274; docs/HQC-CVE-REVIEW.md).
 #![forbid(unsafe_code)]
 
 use std::fs;
@@ -17,15 +17,15 @@ use pqmax_core::max::{
     PasswordFactors, PasswordParams,
 };
 use pqmax_core::payload::{self, Destination, EncryptRequest, Identity, RecipientSpec};
-use pqmax_core::{Error, MIN_PASSPHRASE_CHARS, Profile};
+use pqmax_core::{Error, MIN_PASSPHRASE_CHARS, Profile, wordlist};
 use zeroize::Zeroizing;
 
 #[derive(Parser)]
 #[command(
     name = "pqmax",
     version,
-    about = "Post-quantum file encryption. Standard profile: ML-KEM-1024 + ECDH P-384, AES-256-GCM. Max profile (M3, not ready to ship: HQC gate open): ML-KEM-1024 + FrodoKEM + Classic McEliece + HQC + ECDH P-521, three ciphers.",
-    after_help = "Passphrases are read from the console without echo. --passphrase-file reads one from a file (for automation and tests); never pass a passphrase as an argument."
+    about = "Post-quantum file encryption. Standard profile: ML-KEM-1024 + ECDH P-384, AES-256-GCM. Max profile: ML-KEM-1024 + FrodoKEM + Classic McEliece + HQC + ECDH P-521, three ciphers.",
+    after_help = "Passphrases are read from the console without echo. --passphrase-file reads one from a file (for automation and tests); never pass a passphrase as an argument. Max without --keyfile always uses a generated 10-word passphrase, shown once on the terminal. Generated passphrases use the EFF Large Wordlist (Electronic Frontier Foundation, eff.org/dice, CC BY 3.0 US)."
 )]
 struct Cli {
     /// Disable colour (also honoured: NO_COLOR).
@@ -53,21 +53,27 @@ enum Cmd {
         /// Base name of the two output files.
         #[arg(short = 'o', long, default_value = "pqmax")]
         out: PathBuf,
-        /// Read the new passphrase from this file instead of the console.
+        /// Read the new passphrase from this file instead of the console (Max: only with --keyfile).
         #[arg(long, value_name = "FILE")]
         passphrase_file: Option<PathBuf>,
-        /// Max: key-file factor protecting the secret key (required for Max).
+        /// Generate the passphrase (8 EFF words Standard, 10 Max) and show it once on the terminal.
+        #[arg(long, conflicts_with = "passphrase_file")]
+        generate: bool,
+        /// Max: key-file factor; with it you may type your own passphrase (20+ characters).
         #[arg(long, value_name = "FILE")]
         keyfile: Option<PathBuf>,
         /// Max: YubiKey factor (refused: untested on hardware).
         #[arg(long)]
         yubikey: bool,
     },
-    /// Generate a diceware passphrase from the EFF large wordlist.
+    /// Print a generated passphrase (EFF Large Wordlist, eff.org/dice, CC BY 3.0 US).
     Passphrase {
-        /// Number of words (Standard default 8).
+        /// Profile: sets the default and minimum word count (standard 8, max 10).
+        #[arg(long, value_enum)]
+        profile: Option<ProfileArg>,
+        /// Number of words (at least the profile minimum, at most 64).
         #[arg(long)]
-        words: Option<u32>,
+        words: Option<usize>,
     },
     /// Encrypt a file to public keys and/or a passphrase.
     Encrypt {
@@ -77,10 +83,13 @@ enum Cmd {
         /// Recipient public key (.pub). Repeat for several recipients.
         #[arg(short = 'r', long = "recipient", value_name = "PUB")]
         recipients: Vec<PathBuf>,
-        /// Also encrypt to a passphrase (prompted, at least 20 characters).
+        /// Also encrypt to a passphrase (typed, 20+ characters, or --generate; Max without --keyfile: always generated).
         #[arg(long)]
         password: bool,
-        /// Max: key-file factor of the passphrase recipient (required with Max --password).
+        /// Generate the passphrase and show it once on the terminal.
+        #[arg(long, requires = "password", conflicts_with = "passphrase_file")]
+        generate: bool,
+        /// Max: key-file factor of the passphrase recipient.
         #[arg(long, value_name = "FILE")]
         keyfile: Option<PathBuf>,
         /// Max: YubiKey factor (refused: untested on hardware).
@@ -191,7 +200,8 @@ fn refuse(cause: impl Into<String>, remedy: &'static str) -> CliError {
 
 const YUBIKEY_CAUSE: &str = "--yubikey: the YubiKey factor is implemented behind a trait with a test double only; it is untested on hardware, so this build refuses it";
 const YUBIKEY_REMEDY: &str = "omit --yubikey; use --keyfile as the second factor";
-const KEYFILE_REMEDY: &str = "add --keyfile <FILE> (any file of 1 byte to 64 MiB, kept secret and backed up); password-only Max waits for the generated-passphrase decision";
+const TYPED_MAX_REMEDY: &str = "omit --passphrase-file and let pqmax generate a 10-word passphrase (shown once on the terminal), or add --keyfile <FILE> to use your own passphrase of at least 20 characters";
+const GENERATED_REMEDY: &str = "run the command in a console window without redirecting standard output; or, in Max, add --keyfile <FILE> and use your own passphrase of at least 20 characters";
 
 fn remedy(e: &Error) -> &'static str {
     match e {
@@ -265,6 +275,7 @@ fn real_main() -> ExitCode {
             sign,
             out,
             passphrase_file,
+            generate,
             keyfile,
             yubikey,
         } => (
@@ -275,15 +286,17 @@ fn real_main() -> ExitCode {
                 sign,
                 &out,
                 passphrase_file.as_deref(),
+                generate,
                 keyfile.as_deref(),
                 yubikey,
             ),
         ),
-        Cmd::Passphrase { words } => ("passphrase", passphrase(words)),
+        Cmd::Passphrase { profile, words } => ("passphrase", passphrase(profile, words)),
         Cmd::Encrypt {
             profile,
             recipients,
             password,
+            generate,
             keyfile,
             yubikey,
             sign,
@@ -299,6 +312,7 @@ fn real_main() -> ExitCode {
                 profile,
                 &recipients,
                 password,
+                generate,
                 keyfile.as_deref(),
                 yubikey,
                 sign.as_deref(),
@@ -411,31 +425,102 @@ fn mixing(what: &str) -> CliError {
     )
 }
 
-/// Max secret-key and passphrase-recipient factors: passphrase (≥ 20 characters) + key file.
-fn max_factors(
+/// A passphrase and the key-file bytes, if a key file is used.
+type Factors = (Zeroizing<String>, Option<Zeroizing<Vec<u8>>>);
+
+/// A generated passphrase (SPEC §3), shown once on the interactive terminal
+/// only: never written to a file, a log or redirected output (FORMAT.md §10 choice 9).
+fn show_generated(profile: Profile) -> Result<Zeroizing<String>, CliError> {
+    if !std::io::stdout().is_terminal() {
+        return Err(refuse(
+            "a generated passphrase is shown only once, on an interactive terminal, and standard output is redirected",
+            GENERATED_REMEDY,
+        ));
+    }
+    let p = wordlist::generate(profile, wordlist::min_words(profile))?;
+    let mut out = std::io::stdout().lock();
+    let _ = writeln!(out, "{:<11} {}", "passphrase", p.as_str());
+    let _ = writeln!(
+        out,
+        "{:<11} shown once: write it down now; pqmax stores it nowhere",
+        ""
+    );
+    Ok(p)
+}
+
+/// A new Standard passphrase: typed (20+ characters) or generated (8 words).
+fn new_standard_passphrase(
+    pf: Option<&Path>,
+    generate: bool,
+) -> Result<Zeroizing<String>, CliError> {
+    if generate {
+        show_generated(Profile::Standard)
+    } else {
+        Ok(new_passphrase(pf)?)
+    }
+}
+
+/// Factors of a new Max passphrase (keygen, encrypt --password), SPEC §3:
+/// without a key file the passphrase is always generated (10 words) and never
+/// typed; with a key file it may be typed (20+ characters) or generated.
+fn new_max_factors(
     pf: Option<&Path>,
     keyfile: Option<&Path>,
     yubikey: bool,
+    generate: bool,
     what: &str,
-    new: bool,
-) -> Result<(Zeroizing<String>, Zeroizing<Vec<u8>>), CliError> {
+) -> Result<Factors, CliError> {
     if yubikey {
         return Err(refuse(YUBIKEY_CAUSE, YUBIKEY_REMEDY));
     }
-    let Some(kf) = keyfile else {
-        return Err(refuse(
-            format!(
-                "{what} needs --keyfile: a Max passphrase is always combined with a key file in this build"
-            ),
-            KEYFILE_REMEDY,
-        ));
-    };
-    let pass = if new {
-        new_passphrase(pf)?
-    } else {
-        read_passphrase(pf, "Passphrase: ", false)?
-    };
-    Ok((pass, max::read_keyfile(kf)?))
+    match keyfile {
+        Some(k) => {
+            let kf = max::read_keyfile(k)?;
+            let pass = if generate {
+                show_generated(Profile::Max)?
+            } else {
+                new_passphrase(pf)?
+            };
+            Ok((pass, Some(kf)))
+        }
+        None => {
+            if pf.is_some() {
+                return Err(refuse(
+                    format!(
+                        "{what}: in Max a typed passphrase is accepted only together with --keyfile; without a key file pqmax generates a passphrase of 10 EFF words"
+                    ),
+                    TYPED_MAX_REMEDY,
+                ));
+            }
+            Ok((show_generated(Profile::Max)?, None))
+        }
+    }
+}
+
+/// The factors that open an existing Max key or password stanza: the passphrase
+/// as entered (checked by the key derivation itself) and the key file, if any.
+fn entered_max_factors(
+    pf: Option<&Path>,
+    keyfile: Option<&Path>,
+    yubikey: bool,
+    prompt: &str,
+) -> Result<Factors, CliError> {
+    if yubikey {
+        return Err(refuse(YUBIKEY_CAUSE, YUBIKEY_REMEDY));
+    }
+    let kf = keyfile.map(max::read_keyfile).transpose()?;
+    Ok((read_passphrase(pf, prompt, false)?, kf))
+}
+
+fn factors<'a>(
+    pass: &'a Zeroizing<String>,
+    kf: &'a Option<Zeroizing<Vec<u8>>>,
+) -> PasswordFactors<'a> {
+    PasswordFactors {
+        passphrase: pass.as_bytes(),
+        keyfile: kf.as_ref().map(|k| &k[..]),
+        yubikey: None,
+    }
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -445,11 +530,12 @@ fn keygen(
     sign: bool,
     out: &Path,
     pf: Option<&Path>,
+    generate: bool,
     keyfile: Option<&Path>,
     yubikey: bool,
 ) -> Res {
     if matches!(profile, ProfileArg::Max) {
-        return keygen_max(ui, sign, out, pf, keyfile, yubikey);
+        return keygen_max(ui, sign, out, pf, generate, keyfile, yubikey);
     }
     if keyfile.is_some() {
         return Err(max_only("--keyfile"));
@@ -464,7 +550,7 @@ fn keygen(
             return Err(Error::OutputExists(p.clone()).into());
         }
     }
-    let pass = new_passphrase(pf)?;
+    let pass = new_standard_passphrase(pf, generate)?;
     let iterations = calibrated()?;
     let sb = SecretBundle::generate(Profile::Standard, sign)?;
     payload::write_secret_key_file(&key_path, &sb, pass.as_bytes(), iterations)?;
@@ -503,6 +589,7 @@ fn keygen_max(
     sign: bool,
     out: &Path,
     pf: Option<&Path>,
+    generate: bool,
     keyfile: Option<&Path>,
     yubikey: bool,
 ) -> Res {
@@ -513,15 +600,10 @@ fn keygen_max(
             return Err(Error::OutputExists(p.clone()).into());
         }
     }
-    let (pass, kf) = max_factors(pf, keyfile, yubikey, "keygen --profile max", true)?;
+    let (pass, kf) = new_max_factors(pf, keyfile, yubikey, generate, "keygen --profile max")?;
     let sk = MaxSecret::generate(sign)?;
     let params = PasswordParams::FLOOR;
-    let factors = PasswordFactors {
-        passphrase: pass.as_bytes(),
-        keyfile: Some(&kf),
-        yubikey: None,
-    };
-    max::write_secret_key_file(&key_path, &sk, factors, params)?;
+    max::write_secret_key_file(&key_path, &sk, factors(&pass, &kf), params)?;
     let mut f = fs::OpenOptions::new()
         .write(true)
         .create_new(true)
@@ -534,18 +616,18 @@ fn keygen_max(
     ui.line(
         "secret",
         format!(
-            "{} (Argon2id {} MiB, {} passes, {} lanes -> PBKDF2-HMAC-SHA-512 {} -> key file)",
+            "{} (Argon2id {} MiB, {} passes, {} lanes -> PBKDF2-HMAC-SHA-512 {}{})",
             key_path.display(),
             params.m_kib / 1024,
             params.t,
             params.p,
-            group(params.pbkdf2_iterations as u64)
+            group(params.pbkdf2_iterations as u64),
+            if kf.is_some() { " -> key file" } else { "" }
         ),
     );
     ui.line("profile", if sign { "max, signing" } else { "max" });
     ui.line("fingerprint", fingerprint_hex(&fp));
     ui.line("short", fingerprint_short(&fp));
-    ui.line("status", "Max is not ready to ship (HQC CVE gate open)");
     Ok(())
 }
 
@@ -556,10 +638,18 @@ fn with_ext(base: &Path, ext: &str) -> PathBuf {
     PathBuf::from(s)
 }
 
-fn passphrase(_words: Option<u32>) -> Res {
-    Err(CliError::from(Error::Unsupported(
-        "passphrase generation needs the EFF large wordlist, whose source is awaiting a decision (the crates.io package is AGPL-3.0); type a passphrase of at least 20 characters instead".into(),
-    )))
+fn passphrase(profile: Option<ProfileArg>, words: Option<usize>) -> Res {
+    let p = match profile {
+        Some(ProfileArg::Max) => Profile::Max,
+        _ => Profile::Standard,
+    };
+    let n = words.unwrap_or(wordlist::min_words(p));
+    let pass = wordlist::generate(p, n).map_err(|e| CliError {
+        err: e,
+        remedy: Some("use --words with at least 8 (standard) or 10 (max) and at most 64"),
+    })?;
+    println!("{}", pass.as_str());
+    Ok(())
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -568,6 +658,7 @@ fn encrypt(
     profile: Option<ProfileArg>,
     recipients: &[PathBuf],
     password: bool,
+    generate: bool,
     keyfile: Option<&Path>,
     yubikey: bool,
     sign: Option<&Path>,
@@ -604,7 +695,7 @@ fn encrypt(
             })
             .collect();
         return encrypt_max(
-            ui, &pubs, password, keyfile, yubikey, sign, input, output, pf, spf, skf,
+            ui, &pubs, password, generate, keyfile, yubikey, sign, input, output, pf, spf, skf,
         );
     }
     if skf.is_some() {
@@ -641,7 +732,7 @@ fn encrypt(
         None => None,
     };
     let pass = if password {
-        Some(new_passphrase(pf)?)
+        Some(new_standard_passphrase(pf, generate)?)
     } else {
         None
     };
@@ -694,6 +785,7 @@ fn encrypt_max(
     ui: &Ui,
     pubs: &[MaxPublic],
     password: bool,
+    generate: bool,
     keyfile: Option<&Path>,
     yubikey: bool,
     sign: Option<&Path>,
@@ -724,38 +816,32 @@ fn encrypt_max(
                     "the --sign key is a Standard key and the file is Max",
                 ));
             }
-            let (pass, kf) = max_factors(spf, skf, false, "--sign with a Max key", false)?;
-            Some(max::read_secret_key_file(
-                k,
-                PasswordFactors {
-                    passphrase: pass.as_bytes(),
-                    keyfile: Some(&kf),
-                    yubikey: None,
-                },
-            )?)
+            let (pass, kf) = entered_max_factors(
+                spf,
+                skf,
+                false,
+                &format!("Passphrase for {}: ", k.display()),
+            )?;
+            Some(max::read_secret_key_file(k, factors(&pass, &kf))?)
         }
         None => None,
     };
-    let factors = if password {
-        Some(max_factors(
+    let new_factors = if password {
+        Some(new_max_factors(
             pf,
             keyfile,
             false,
+            generate,
             "a Max --password recipient",
-            true,
         )?)
     } else {
         None
     };
     let params = PasswordParams::FLOOR;
     let mut recips: Vec<MaxRecipient<'_>> = pubs.iter().map(MaxRecipient::Public).collect();
-    if let Some((pass, kf)) = &factors {
+    if let Some((pass, kf)) = &new_factors {
         recips.push(MaxRecipient::Password {
-            factors: PasswordFactors {
-                passphrase: pass.as_bytes(),
-                keyfile: Some(kf),
-                yubikey: None,
-            },
+            factors: factors(pass, kf),
             params,
         });
     }
@@ -778,9 +864,10 @@ fn encrypt_max(
             if pubs.len() == 1 { "" } else { "s" }
         ));
     }
-    if password {
+    if let Some((_, kf)) = &new_factors {
         who.push(format!(
-            "1 passphrase + key file (Argon2id {} MiB, {} passes -> PBKDF2-HMAC-SHA-512 {})",
+            "1 passphrase{} (Argon2id {} MiB, {} passes -> PBKDF2-HMAC-SHA-512 {})",
+            if kf.is_some() { " + key file" } else { "" },
             params.m_kib / 1024,
             params.t,
             group(params.pbkdf2_iterations as u64)
@@ -794,7 +881,6 @@ fn encrypt_max(
             None => "no".into(),
         },
     );
-    ui.line("status", "Max is not ready to ship (HQC CVE gate open)");
     Ok(())
 }
 
@@ -905,25 +991,18 @@ fn decrypt_max(
             if max::peek_profile(k)? != Profile::Max.code() {
                 return Err(mixing("the -i key is a Standard key and the file is Max"));
             }
-            let (pass, kf) = max_factors(pf, keyfile, yubikey, "a Max secret key", false)?;
-            let sk = max::read_secret_key_file(
-                k,
-                PasswordFactors {
-                    passphrase: pass.as_bytes(),
-                    keyfile: Some(&kf),
-                    yubikey: None,
-                },
+            let (pass, kf) = entered_max_factors(
+                pf,
+                keyfile,
+                yubikey,
+                &format!("Passphrase for {}: ", k.display()),
             )?;
+            let sk = max::read_secret_key_file(k, factors(&pass, &kf))?;
             max::decrypt_file(input, dest, &MaxIdentity::Secret(&sk), signer.as_ref())?
         }
         (None, true) => {
-            let (pass, kf) =
-                max_factors(pf, keyfile, yubikey, "a Max --password recipient", false)?;
-            let id = MaxIdentity::Password(PasswordFactors {
-                passphrase: pass.as_bytes(),
-                keyfile: Some(&kf),
-                yubikey: None,
-            });
+            let (pass, kf) = entered_max_factors(pf, keyfile, yubikey, "Passphrase: ")?;
+            let id = MaxIdentity::Password(factors(&pass, &kf));
             max::decrypt_file(input, dest, &id, signer.as_ref())?
         }
         _ => {

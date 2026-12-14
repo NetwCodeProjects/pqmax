@@ -420,3 +420,95 @@ fn decoy_aws_lc_dll_on_path_or_in_current_folder_is_not_loaded() {
         );
     }
 }
+
+/// pqmax.exe <-> AWS-LC FIPS DLL boundary (M3-close). pqmax.exe and the DLL each
+/// link their own static C runtime, so each has its own heap. aws-lc-rs keeps
+/// every DLL allocation in a `ManagedPointer` whose `Drop` calls the matching
+/// AWS-LC `*_free` (`OPENSSL_free`, `EVP_PKEY_free`, `EVP_AEAD_CTX_free`, ...)
+/// inside the DLL (aws-lc-rs 1.20.0 src/ptr.rs), and copies outputs into
+/// Rust-owned buffers (src/cbb.rs). This test drives seal/open, KEM
+/// encapsulate/decapsulate and sign/verify with Rust buffers of varied capacity,
+/// interleaved with Rust allocations and with DLL objects created and dropped,
+/// many times; a free on the wrong heap would corrupt one of them.
+#[test]
+fn fips_dll_buffers_are_allocated_and_freed_on_the_same_side() {
+    use aws_lc_rs::signature::KeyPair;
+    use aws_lc_rs::{aead, kem, rand, signature};
+    let sr = rand::SystemRandom::new();
+    let mut churn: Vec<Vec<u8>> = Vec::new();
+    let rounds = 200usize;
+    for r in 0..rounds {
+        // AEAD: the DLL writes ciphertext and tag into a Rust Vec; Rust grows and frees it.
+        let mut k = [0u8; 32];
+        rand::fill(&mut k).unwrap();
+        let key = aead::LessSafeKey::new(aead::UnboundKey::new(&aead::AES_256_GCM, &k).unwrap());
+        let len = 1 + (r * 977) % 70_000;
+        let mut v = Vec::with_capacity(len + (r % 3) * 16);
+        v.extend((0..len).map(|i| (i ^ r) as u8));
+        let plain = v.clone();
+        key.seal_in_place_append_tag(
+            aead::Nonce::assume_unique_for_key([r as u8; 12]),
+            aead::Aad::from(&[r as u8]),
+            &mut v,
+        )
+        .unwrap();
+        let opened = key
+            .open_in_place(
+                aead::Nonce::assume_unique_for_key([r as u8; 12]),
+                aead::Aad::from(&[r as u8]),
+                &mut v,
+            )
+            .unwrap();
+        assert_eq!(opened, &plain[..], "round {r}: AES-256-GCM");
+        drop(key); // EVP_AEAD_CTX freed by the DLL
+        // KEM: EVP_PKEY objects live in the DLL; ciphertext and secret come back as Rust bytes.
+        let dk = kem::DecapsulationKey::generate(&kem::ML_KEM_1024).unwrap();
+        let ek_bytes = dk
+            .encapsulation_key()
+            .unwrap()
+            .key_bytes()
+            .unwrap()
+            .as_ref()
+            .to_vec();
+        let ek = kem::EncapsulationKey::new(&kem::ML_KEM_1024, &ek_bytes).unwrap();
+        let (ct, ss) = ek.encapsulate().unwrap();
+        let ct_copy = ct.as_ref().to_vec();
+        drop((ek, ct));
+        let ss2 = dk.decapsulate(kem::Ciphertext::from(&ct_copy[..])).unwrap();
+        assert_eq!(ss.as_ref(), ss2.as_ref(), "round {r}: ML-KEM-1024");
+        churn.push(vec![r as u8; 4096 + 31 * r]);
+        // Signatures: ML-DSA-87 into a Rust buffer; ECDSA P-521 returns an owned Signature.
+        if r % 10 == 0 {
+            let mut seed = [0u8; 32];
+            rand::fill(&mut seed).unwrap();
+            let ml =
+                signature::PqdsaKeyPair::from_seed(&signature::ML_DSA_87_SIGNING, &seed).unwrap();
+            let mut sig = vec![0u8; 4627];
+            let n = ml.sign(&plain, &mut sig).unwrap();
+            assert!(
+                signature::UnparsedPublicKey::new(&signature::ML_DSA_87, ml.public_key().as_ref())
+                    .verify(&plain, &sig[..n])
+                    .is_ok()
+            );
+            let ec = signature::EcdsaKeyPair::generate(&signature::ECDSA_P521_SHA512_FIXED_SIGNING)
+                .unwrap();
+            let es = ec.sign(&sr, &plain).unwrap();
+            let es_copy = es.as_ref().to_vec();
+            drop((ec.public_key().as_ref().to_vec(), es));
+            assert!(
+                signature::UnparsedPublicKey::new(
+                    &signature::ECDSA_P521_SHA512_FIXED,
+                    ec.public_key().as_ref()
+                )
+                .verify(&plain, &es_copy)
+                .is_ok()
+            );
+        }
+        if churn.len() > 16 {
+            churn.remove(0);
+        }
+    }
+    println!(
+        "BOUNDARY | pqmax <-> AWS-LC FIPS DLL | {rounds} rounds of AES-256-GCM seal/open (1..70,000 bytes, Rust buffers of varied capacity), ML-KEM-1024 keygen/encapsulate/decapsulate, and every 10th round ML-DSA-87 and ECDSA P-521 sign/verify; DLL objects freed by the DLL on drop, outputs owned by Rust | ok"
+    );
+}

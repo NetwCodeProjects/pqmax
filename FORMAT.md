@@ -2,9 +2,9 @@
 
 Byte-exact layout of pqmax files and keys (SPEC §5–§6). §1–§11 cover the **Standard** profile (milestone M2). §12–§16 cover the **Max** profile (milestone M3).
 
-**Max status (M3):** implemented and tested, but **not ready to ship**. The HQC CVE gate is open (`docs/HQC-CVE-REVIEW.md`; CVE-2025-52473 is not confirmed fixed in the pinned liboqs). The owner's decision is pending. HQC-256 keeps its slot in the layout below. No Max golden file has been written (`tests/golden/max/MANIFEST.md`), so the Max layout is not yet frozen by golden files.
+**HQC-256 in Max (owner decision, msg 274):** HQC-256 is an extra key-exchange layer that claims no security credit. CVE-2025-52473 is not fixed in the pinned liboqs (secret-dependent branches; `docs/HQC-CVE-REVIEW.md`), and no `-O0` patch is applied. The Max layout below is frozen by the golden files in `tests/golden/max/` (M3-close).
 
-Implementation: `crates/pqmax-core` (`format.rs` §2–§4, `keys.rs` §5, `payload.rs` §6–§8, `max.rs` and `pqc.rs` §12–§16). Golden files that must keep decrypting byte-exactly: `tests/golden/standard/` (§11).
+Implementation: `crates/pqmax-core` (`format.rs` §2–§4, `keys.rs` §5, `payload.rs` §6–§8, `max.rs` and `pqc.rs` §12–§16). Golden files that must keep decrypting byte-exactly: `tests/golden/standard/` (§11) and `tests/golden/max/` (§13–§15).
 
 Cryptographic module: AWS-LC FIPS-branch 4.3.0 in FIPS mode; not a CMVP-validated configuration on this PC; ML-DSA-87 is not an approved service. (aws-lc-rs 1.20.0 with feature `fips`; see `docs/DECISIONS.md` OI-2.)
 
@@ -97,7 +97,7 @@ In a file with one password stanza as the first stanza, the iteration count is a
 - **Calibration** (`pqmax keygen`, `pqmax encrypt --password`): time 200,000 iterations on this PC, scale to 1 s, add 10 %, round up to a multiple of 1,000, then clamp to `[floor, ceiling]`. Measured on this PC (M2): 2,049,000 iterations. The ceiling is therefore about 33× the calibrated count (calibration margin; measured count, ratio computed).
 - **At most 4 password stanzas per file.** The parser counts them while reading the stanza types and refuses the 5th before any key derivation: `password stanza refused: header: 5 password stanzas (max 4)` (exit 5; measured 7.7 ms including file I/O). The encoder refuses more than 4 passphrase recipients. A hostile file can therefore make the passphrase holder wait at most 4 × the ceiling, about 2.4–2.6 min (estimated: 4 × 36–39 s, from 0.32–0.35 s measured at 600,000 iterations on this PC, Windows 11 x86-64, 16 logical CPUs). See §10, choice 7.
 
-Passphrases for new stanzas and new secret-key files: at least 20 characters (Unicode scalar values) in Standard, refused otherwise (exit 10). The SPEC's other option, a generated 8-word passphrase, waits for the wordlist decision (§10, choice 9).
+Passphrases for new stanzas and new secret-key files (Standard): typed, at least 20 characters (Unicode scalar values), refused otherwise (exit 10); or generated with `--generate`, 8 words from the EFF Large Wordlist (§10, choice 9).
 
 ### 3.4 Max stanzas
 
@@ -277,7 +277,7 @@ The decrypter checks these in order and stops at the first failure:
 | 0 | success | |
 | 2 | usage | clap usage error |
 | 3 | I/O | `opening …: The system cannot find the file specified.` |
-| 4 | malformed / unsupported / truncated / refused usage | `malformed input: magic: not a pqmax file`; `unsupported: profile mixing: …`; `unsupported: keygen --profile max needs --keyfile …` |
+| 4 | malformed / unsupported / truncated / refused usage | `malformed input: magic: not a pqmax file`; `unsupported: profile mixing: …`; `unsupported: a Max --password recipient: in Max a typed passphrase is accepted only together with --keyfile …` |
 | 5 | KDF parameters | `password stanza refused: stanza 0: iterations 1 below the floor 600000` |
 | 6 | key | `key: no recipient stanza opens with the supplied key or passphrase` |
 | 7 | integrity | `header: …`, `chunk 1: authentication failed …`, `file tag: …`, `metadata: …` |
@@ -314,10 +314,18 @@ Max uses format version 1 with profile code `2`; §12–§16 give its byte layou
 6. **Metadata fields fixed and ordered.** Unknown fields are refused (SPEC §6.5), so a future field needs a new format version, not a silent skip.
 7. **At most 4 password stanzas per file** (Director, 2026-12-14). Decrypting with a passphrase tries every password stanza. Without a limit, a hostile file with 64 stanzas at the ceiling could demand about 40 min (estimated). With the limit the worst case is 4 × the ceiling, about 2.6 min (estimated). Rejected alternatives: a cap on total iterations across stanzas (couples stanzas calibrated on different machines and is harder to explain), and documentation only (leaves the 40-min case). Four passphrases per file is ample for one user. The 64-stanza total, the 600,000 floor and the 2^26 per-stanza ceiling are unchanged.
 8. **Temporary-file name.** The name starts with a dot and the file is deleted on close. The Windows HIDDEN attribute is not used, because attributes belong to the file and the committed hard link would inherit it.
-9. **Generated passphrases.** The EFF large wordlist is needed for `pqmax passphrase` and for 8-word passphrases. The crates.io package `eff-wordlist` is AGPL-3.0 and pulls in `rand`, so it was not adopted. Fetching the list from eff.org is outside the mission's allowed download sources and awaits the owner's decision (via the Director, 2026-12-14). Until then the command reports "unsupported" and users type at least 20 characters.
+9. **Generated passphrases (M3-close).**
+   - **Wordlist.** The EFF Large Wordlist is downloaded once from eff.org (owner approval, msg 275) and embedded with `include_str!` in `pqmax-core/src/wordlist.rs`. Its SHA-256 (`addd3553…903e`) is pinned in `tests/vectors/MANIFEST.md` and checked by a test. The crates.io package `eff-wordlist` was not adopted (AGPL-3.0, pulls in `rand`). Attribution: Electronic Frontier Foundation, https://www.eff.org/dice, CC BY 3.0 US.
+   - **Sampling.** Each word is uniform over the 7,776 entries. A 16-bit draw `v < 62,208` gives index `v mod 7,776`, with no modulo bias; larger draws are discarded. Standard draws from the AWS-LC generator, Max from the two-source mix (§16.4).
+   - **Lengths.** Standard uses 8 words (≈ 103 bits) and Max 10 words (≈ 129 bits), each the default and the minimum; the maximum is 64. `pqmax passphrase [--profile standard|max] [--words N]` prints one.
+   - **Shown once.** In `keygen` and `encrypt --password`, a generated passphrase is shown once on the interactive terminal and never written to a file, a log or redirected output. If standard output is not a terminal, pqmax refuses (exit 4) instead of generating one.
 10. **FIPS module as a DLL.** On Windows, aws-lc-fips-sys builds the FIPS module as `aws_lc_fips_0_14_5_crypto.dll`. `scripts/package.ps1` ships it next to `pqmax.exe` with SHA-256 sums.
 11. **Max: Argon2id ceilings (M3).** m ≤ 4,194,304 KiB (4 GiB), t ≤ 16, p = 4 exactly. The SPEC sets floors only. On this 16 GB PC one derivation at the floor peaks at 2,054 MiB working set (measured). A 4 GiB ceiling leaves room for a stronger setting while keeping a hostile file within RAM. t ≤ 16 bounds the time to about 4× the floor. Fixed p = 4 matches the SPEC's lane count and removes a parameter an attacker could vary. The parser checks all of these before any allocation (§14.2).
-12. **Max: a key file is required with every Max passphrase in this build (M3, A14).** A passphrase-only Max stanza needs the SPEC's generated 8-word passphrase option, which waits for the wordlist decision (choice 9). Until then `pqmax` refuses a Max password recipient or Max keygen without `--keyfile` (exit 4, with operation, cause and remedy). The format itself allows a factors byte of 0. The library does not refuse it; the CLI does.
+12. **Max passphrases (SPEC §3; M3-close, A17).** SPEC §3 asks for a generated passphrase of 10 or more words in Max, unless a key file is also used. pqmax applies it this way:
+   - **No key file:** a Max password recipient or Max keygen always gets a generated 10-word passphrase, shown once on the terminal (choice 9). pqmax never prompts for one and refuses a typed one, even one made of 10 EFF words (exit 4, with operation, cause and remedy).
+   - **With `--keyfile`:** a typed passphrase of at least 20 characters is accepted, or `--generate` gives 10 words.
+   - **Decryption** accepts any entered passphrase, because checking it is the key derivation itself.
+   - **Format:** the factors byte records whether a key file was used (`0x00` or `0x01`). This replaces M3's blanket key-file requirement (A14), which waited for the wordlist.
 13. **Max: YubiKey factor.** The YubiKey is behind a challenge-response trait. The only implementation is a test double (HMAC-SHA-1 with a fixed secret, the response format of a YubiKey HMAC-SHA1 slot), marked "untested on hardware". `pqmax` refuses `--yubikey` (exit 4). The factors byte records bit 1, and the tests cover it through the double.
 14. **Max: RNG.** The SPEC names BCryptGenRandom. pqmax reaches the OS generator through `getrandom` 0.4.4, which calls `ProcessPrng` (bcryptprimitives.dll), the primitive behind BCryptGenRandom on Windows 10 and 11. A direct BCryptGenRandom call needs unsafe code, which the pqmax crates forbid. This is a documented departure from the SPEC's wording, not from its intent (§16.4).
 15. **Max: chunk nonces.** XChaCha20 takes `file_nonce (16) ‖ u64be(i)`; Serpent-CTR takes the IV `u64be(i) ‖ 0^8`, so each chunk counts its 4,096 blocks from that IV; AES-256-GCM takes the Standard chunk nonce (§6.2). Each of the three keys is used for one file only, so a nonce depends only on the chunk index. The XChaCha20 file nonce is random anyway, as the SPEC asks.
@@ -400,7 +408,7 @@ That is 1,459,098 bytes with signing keys. On load, every secret is checked agai
 
 A mismatch is malformed (exit 4).
 
-The secret-key file is a Max file (§13–§15) with flag `0x02` and exactly one password stanza (§14.2) at the Argon2id floor, with the key-file factor (choice 12). Its content is the secret bundle under the name `pqmax-secret-key`. It is never decrypted to disk.
+The secret-key file is a Max file (§13–§15) with flag `0x02` and exactly one password stanza (§14.2) at the Argon2id floor: a typed passphrase with the key-file factor, or a generated passphrase with or without it (choice 12). Its content is the secret bundle under the name `pqmax-secret-key`. It is never decrypted to disk.
 
 ## 13. Max header
 
@@ -581,12 +589,18 @@ The order is as in §7, with these differences:
 
 ### 16.2 CLI
 
-- `pqmax keygen --profile max [--sign] --keyfile <file>` writes the `.pub` and `.key` files.
-- `pqmax encrypt` takes the profile from the recipients' keys, from `--profile`, or Standard if neither applies. `--keyfile` with `--password` makes a passphrase + key-file stanza. `--sign-keyfile` opens a Max signing key.
-- `pqmax decrypt` takes the profile from the file. `--keyfile` is the key-file factor of `-i <key>` or of `--password`.
+- `pqmax keygen --profile max [--sign] [--keyfile <file>] [--generate]` writes the `.pub` and `.key` files. Without `--keyfile` the passphrase is generated (choice 12).
+- `pqmax encrypt` takes the profile from the recipients' keys, from `--profile`, or Standard if neither applies. `--password` adds a passphrase recipient; `--keyfile` makes it a passphrase + key-file stanza; `--generate` asks for a generated passphrase (Standard 8 words, Max 10). `--sign-keyfile` opens a Max signing key that has one.
+- `pqmax decrypt` takes the profile from the file. `--keyfile` is the key-file factor of `-i <key>` or of `--password`, when the key or stanza has one.
+- `pqmax passphrase [--profile standard|max] [--words N]` prints a generated passphrase (choice 9).
 - `inspect` and `fingerprint` read both profiles.
 
-Refusals: profile mixing in any form (exit 4), a Max passphrase without `--keyfile` (exit 4, choice 12), `--yubikey` (exit 4, choice 13), and a passphrase under 20 characters (exit 10).
+Refusals:
+- profile mixing in any form (exit 4);
+- a typed Max passphrase without `--keyfile` (exit 4, choice 12);
+- a generated passphrase when standard output is not a terminal (exit 4, choice 9);
+- `--yubikey` (exit 4, choice 13);
+- a typed passphrase under 20 characters, or `--words` outside the profile's range (exit 10).
 
 ### 16.3 Work bounds
 

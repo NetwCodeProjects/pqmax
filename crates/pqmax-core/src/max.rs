@@ -15,9 +15,9 @@
 //! | Passwords | Argon2id → PBKDF2-HMAC-SHA-512 → [key file] [YubiKey] → HKDF-SHA-512 XOR KMAC256 |
 //! | Randomness | OS generator and AWS-LC generator mixed through SHA-512 |
 //!
-//! HQC: the HQC CVE gate is open (docs/HQC-CVE-REVIEW.md). HQC keeps its slot in
-//! the format and code; no Max golden file is written and nothing ships with it
-//! until the owner decides.
+//! HQC: an extra key-exchange layer that claims no security credit, with
+//! CVE-2025-52473 documented and no -O0 patch (owner decision, msg 274;
+//! docs/HQC-CVE-REVIEW.md). The Max golden files are in tests/golden/max.
 
 use std::fs::{self, File};
 use std::io::{BufReader, Cursor, Read, Seek, SeekFrom, Write};

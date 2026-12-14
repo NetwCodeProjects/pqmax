@@ -64,3 +64,11 @@ Regenerate: `python -I scripts/gen_manifest.py`
 | `wycheproof/mlkem_1024_test.json` | 1269556 | `17c5b764d78c05522f1980fcb41d82add573f11de5d13004ae0b83bf46d9c43a` | https://raw.githubusercontent.com/C2SP/wycheproof/c0cfeee0654850a5f407628a00381e6e685227cd/testvectors_v1/mlkem_1024_test.json | Wycheproof commit c0cfeee0 (2026-11-29), retrieved 2026-12-13 | C2SP Wycheproof |
 | `wycheproof/pbkdf2_hmacsha384_test.json` | 26845 | `892613e78d38f1b81df77f1321a59a9fbf6d5c5d1c702126b9f709d7fd242483` | https://raw.githubusercontent.com/C2SP/wycheproof/c0cfeee0654850a5f407628a00381e6e685227cd/testvectors_v1/pbkdf2_hmacsha384_test.json | Wycheproof commit c0cfeee0 (2026-11-29), retrieved 2026-12-13 | C2SP Wycheproof |
 | `wycheproof/pbkdf2_hmacsha512_test.json` | 26845 | `6a764a448b7a283478340d58f5dc20455524e8589a935fb0d66fb851e997b1c8` | https://raw.githubusercontent.com/C2SP/wycheproof/c0cfeee0654850a5f407628a00381e6e685227cd/testvectors_v1/pbkdf2_hmacsha512_test.json | Wycheproof commit c0cfeee0 (2026-11-29), retrieved 2026-12-13 | C2SP Wycheproof |
+
+## Embedded data (M3-close)
+
+| File | Bytes | SHA-256 | Source | Revision / date | Origin |
+|---|---:|---|---|---|---|
+| `crates/pqmax-core/data/eff_large_wordlist.txt` | 108800 | `addd35536511597a02fa0a9ff1e5284677b8883b83e986e43f15a3db996b903e` | https://www.eff.org/files/2016/07/18/eff_large_wordlist.txt (linked from https://www.eff.org/dice) | retrieved 2026-12-14 (owner approval msg 275); 7,776 lines, 11111–66666 | Electronic Frontier Foundation, CC BY 3.0 US |
+
+Not a test vector: the EFF Large Wordlist that `pqmax passphrase` and the generated passphrases draw from (SPEC §3, §7). Embedded with `include_str!`; `crates/pqmax-core/tests/passphrase.rs` checks this digest and the 7,776-line structure. Source note: `research-inbox/cryptography/eff-wordlist/source.md`.

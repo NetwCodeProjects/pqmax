@@ -402,8 +402,10 @@ fn max_only_factors_and_profiles_refused() {
     let o = run(&["inspect", mf.to_str().unwrap()], &[]);
     expect_fail(&o, 4, "inspect", "Max file inspected");
     assert!(!out.exists());
+    // The wordlist arrived (owner, msg 275): passphrase now succeeds with 8 words.
     let o = run(&["passphrase"], &[]);
-    expect_fail(&o, 4, "passphrase", "passphrase (wordlist source pending)");
+    assert_eq!(code(&o), 0, "passphrase: {}", text(&o.stderr));
+    assert_eq!(text(&o.stdout).split_whitespace().count(), 8);
 }
 
 #[test]

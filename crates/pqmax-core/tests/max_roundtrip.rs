@@ -4,12 +4,12 @@
 //! lanes) and runs one at a time: the evidence run uses `--test-threads=1` at
 //! below-normal priority, and no test here derives in more than one thread.
 //!
-//! HQC: the HQC CVE gate is open (docs/HQC-CVE-REVIEW.md). These tests exercise
-//! HQC's slot; they write no golden file and make no ship claim.
+//! HQC is an uncredited extra layer (owner decision, msg 274). The Max golden
+//! files (tests/golden/max) are decrypted byte-exactly at the end of this file.
 //!
-//! Password-only Max (a passphrase with no key file) is **not** round-tripped:
-//! it is blocked until the owner's decision on generated passphrases (R11/R22).
-//! The CLI refuses it (test `cli_max_refusals`).
+//! Password-only Max (a generated passphrase, no key file) is round-tripped in
+//! `passphrase.rs`; typed passphrases without a key file are refused there and
+//! in `cli_max_refusals` (SPEC §3, A17).
 //!
 //! Output lines start with `MAX`.
 #![forbid(unsafe_code)]
@@ -568,10 +568,7 @@ fn cli_max_round_trip() {
         ],
     );
     assert_eq!(c, 0, "keygen: {out}{err}");
-    assert!(
-        out.contains("max, signing") && out.contains("HQC CVE gate open"),
-        "{out}"
-    );
+    assert!(out.contains("max, signing"), "{out}");
     let (c, fp_out, _) = run(&dir, &["fingerprint", "me.pub"]);
     assert_eq!(c, 0);
     assert!(fp_out.contains("max, signing"));
@@ -657,7 +654,7 @@ fn cli_max_refusals() {
 
     let cases: Vec<(&str, Vec<&str>, i32, &str)> = vec![
         (
-            "Max keygen without --keyfile (A14)",
+            "Max keygen, typed passphrase without --keyfile (A17)",
             vec![
                 "keygen",
                 "--profile",
@@ -668,10 +665,10 @@ fn cli_max_refusals() {
                 "pass.txt",
             ],
             4,
-            "needs --keyfile",
+            "only together with --keyfile",
         ),
         (
-            "Max encrypt --password without --keyfile (A14)",
+            "Max encrypt --password, typed passphrase without --keyfile (A17)",
             vec![
                 "encrypt",
                 "--profile",
@@ -684,7 +681,7 @@ fn cli_max_refusals() {
                 "x.pqx",
             ],
             4,
-            "needs --keyfile",
+            "only together with --keyfile",
         ),
         (
             "Max keygen --yubikey",
@@ -764,12 +761,6 @@ fn cli_max_refusals() {
             4,
             "profile mixing",
         ),
-        (
-            "passphrase generation (wordlist decision pending)",
-            vec!["passphrase"],
-            4,
-            "wordlist",
-        ),
     ];
     for (what, args, want, text) in &cases {
         let before = {
@@ -803,4 +794,171 @@ fn cli_max_refusals() {
             .trim();
         println!("MAX | CLI refusal | {what} | exit {c}, nothing written | {cause}");
     }
+}
+
+// ---------------------------------------------------------------------------
+// Golden files (SPEC §9.5; tests/golden/max/MANIFEST.md)
+
+fn golden() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../tests/golden/max")
+}
+
+fn golden_bytes(name: &str) -> Vec<u8> {
+    fs::read(golden().join(name)).unwrap()
+}
+
+/// Every committed Max golden file decrypts byte-exactly to plaintext.bin.
+/// Three Argon2id floor derivations, one at a time.
+#[test]
+fn golden_max_files_decrypt_byte_exactly() {
+    let plain = golden_bytes("plaintext.bin");
+    let key = max::read_secret_key_file(
+        &golden().join("recipient.key"),
+        pw(
+            &golden_bytes("recipient.passphrase"),
+            Some(&golden_bytes("recipient.keyfile")),
+            None,
+        ),
+    )
+    .unwrap();
+    let pubkey = MaxPublic::from_bytes(&golden_bytes("recipient.pub")).unwrap();
+    assert_eq!(key.public, pubkey, "recipient.key matches recipient.pub");
+    let cases: Vec<(&str, Vec<u8>)> = vec![
+        (
+            "public-key.pqx",
+            dec(
+                &golden_bytes("public-key.pqx"),
+                &MaxIdentity::Secret(&key),
+                None,
+            )
+            .unwrap()
+            .1,
+        ),
+        ("signed.pqx", {
+            let (_, out, fp) = dec(
+                &golden_bytes("signed.pqx"),
+                &MaxIdentity::Secret(&key),
+                Some(&pubkey),
+            )
+            .unwrap();
+            assert_eq!(fp, Some(pubkey.fingerprint()));
+            out
+        }),
+        (
+            "password-keyfile.pqx",
+            dec(
+                &golden_bytes("password-keyfile.pqx"),
+                &MaxIdentity::Password(pw(
+                    &golden_bytes("password-keyfile.passphrase"),
+                    Some(&golden_bytes("password-keyfile.keyfile")),
+                    None,
+                )),
+                None,
+            )
+            .unwrap()
+            .1,
+        ),
+        (
+            "password-generated.pqx",
+            dec(
+                &golden_bytes("password-generated.pqx"),
+                &MaxIdentity::Password(pw(
+                    &golden_bytes("password-generated.passphrase"),
+                    None,
+                    None,
+                )),
+                None,
+            )
+            .unwrap()
+            .1,
+        ),
+    ];
+    for (name, out) in &cases {
+        assert!(
+            out == &plain,
+            "{name}: decrypted bytes differ from plaintext.bin"
+        );
+        println!(
+            "MAX | golden {name} | decrypts byte-exactly to plaintext.bin (70,000 bytes) | ok"
+        );
+    }
+}
+
+/// The golden public-key file matches FORMAT.md §13–§15 field by field.
+#[test]
+fn golden_max_layout_matches_format_md() {
+    let f = golden_bytes("public-key.pqx");
+    assert_eq!(&f[0..8], b"PQMAX\x1a\n\0", "magic");
+    assert_eq!(u16::from_be_bytes([f[8], f[9]]), 1, "version");
+    assert_eq!(f[10], 2, "profile Max");
+    assert_eq!(f[11], 0, "flags");
+    assert_eq!(
+        u32::from_be_bytes(f[92..96].try_into().unwrap()),
+        65_536,
+        "chunk size at 92"
+    );
+    assert_eq!(u16::from_be_bytes([f[96], f[97]]), 1, "stanza count at 96");
+    assert_eq!(f[98], 0x11, "stanza type at 98");
+    assert_eq!(
+        u32::from_be_bytes(f[99..103].try_into().unwrap()),
+        38_146,
+        "stanza length at 99"
+    );
+    assert_eq!(
+        f[103 + 37_893],
+        0x04,
+        "ECDH P-521 ephemeral point at body offset 37,893 is uncompressed"
+    );
+    let h = max::parse_header(&mut &f[..]).unwrap();
+    assert_eq!(h.raw.len(), 38_377, "header = 98 + 5 + 38,146 + 128");
+    // chunk 0 full (65,552), chunk 1 = rest of the Padmé stream + tag, then the 64-byte file tag.
+    let meta_len = Metadata {
+        name: "plaintext.bin".into(),
+        size: 70_000,
+        mtime_secs: 1_765_670_400,
+        mtime_nanos: 0,
+    }
+    .encode()
+    .len() as u64;
+    let stream = padme(meta_len + 70_000);
+    assert_eq!(
+        f.len() as u64,
+        38_377 + stream + 2 * 16 + 64,
+        "header + Padmé stream + 2 GCM tags + file tag"
+    );
+    let (n, last) = max::layout(38_377, f.len() as u64, false).unwrap();
+    assert_eq!((n, last as u64), (2, stream - 65_536 + 16));
+    let s = golden_bytes("signed.pqx");
+    assert_eq!(s[11], 0x01, "signed flag");
+    assert_eq!(
+        s.len(),
+        f.len() + max::SIG_BLOCK_LEN,
+        "signature block 34,631 bytes"
+    );
+    let p = golden_bytes("password-generated.pqx");
+    assert_eq!(p[98], 0x12, "password stanza type");
+    assert_eq!(u32::from_be_bytes(p[99..103].try_into().unwrap()), 169);
+    assert_eq!(
+        p[103 + 48],
+        0x00,
+        "factors: none (generated passphrase alone)"
+    );
+    let k = golden_bytes("password-keyfile.pqx");
+    assert_eq!(k[103 + 48], 0x01, "factors: key file");
+    for (off, want, what) in [
+        (103 + 32, 2_097_152u32, "m KiB"),
+        (103 + 36, 4, "t"),
+        (103 + 40, 4, "p"),
+        (103 + 44, 600_000, "PBKDF2 iterations"),
+    ] {
+        assert_eq!(
+            u32::from_be_bytes(k[off..off + 4].try_into().unwrap()),
+            want,
+            "{what}"
+        );
+    }
+    println!(
+        "MAX | golden layout | public-key.pqx {} bytes = header 38,377 + Padmé stream {stream} + 2 tags + file tag 64; signed.pqx adds 34,631; password stanzas 169 bytes with factors 0x00 / 0x01 and floor parameters | matches FORMAT.md §13-§15",
+        f.len()
+    );
 }

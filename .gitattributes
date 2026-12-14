@@ -6,3 +6,5 @@ patches/** -text
 *.sh text eol=lf
 # Golden files are hashed in their MANIFEST.md and must decrypt byte-exactly.
 tests/golden/** -text
+# The embedded EFF wordlist is pinned by SHA-256 (tests/vectors/MANIFEST.md); keep its bytes (LF) exactly.
+crates/pqmax-core/data/** -text

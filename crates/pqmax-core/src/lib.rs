@@ -10,8 +10,8 @@
 //! The **Max** profile (M3, `max` and `pqc`) adds FrodoKEM-1344-SHAKE, Classic
 //! McEliece-8192128, HQC-256 and SLH-DSA-SHAKE-256s from liboqs and XChaCha20,
 //! Serpent-256, Argon2id and KMAC256 from RustCrypto/tiny-keccak; these extra
-//! algorithms claim no FIPS credit. Max is not ready to ship: the HQC CVE gate
-//! is open (docs/HQC-CVE-REVIEW.md).
+//! algorithms claim no FIPS credit. HQC-256 is an uncredited extra layer with
+//! CVE-2025-52473 documented (owner decision, msg 274; docs/HQC-CVE-REVIEW.md).
 #![forbid(unsafe_code)]
 
 pub mod format;
@@ -19,6 +19,7 @@ pub mod keys;
 pub mod max;
 pub mod payload;
 pub mod pqc;
+pub mod wordlist;
 
 use std::fmt;
 use std::path::PathBuf;

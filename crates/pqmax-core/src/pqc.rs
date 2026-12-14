@@ -7,8 +7,8 @@
 //! Secrets are moved straight into `Zeroizing`. Lengths are fixed here
 //! (FORMAT.md §12) and checked against liboqs at run time.
 //!
-//! HQC: see docs/HQC-CVE-REVIEW.md. The HQC gate is open (owner decision
-//! pending); HQC keeps its slot in the format and code, nothing ships with it.
+//! HQC: see docs/HQC-CVE-REVIEW.md. Accepted by the owner (msg 274) as an
+//! uncredited extra layer with CVE-2025-52473 documented.
 
 use std::sync::Once;
 

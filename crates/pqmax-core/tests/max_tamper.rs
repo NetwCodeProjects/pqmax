@@ -6,12 +6,16 @@
 //! no output file and no `.pqmax-tmp-*` file, checked on disk after each case
 //! and stated on every output line (owner constraint, M3).
 //!
-//! Argon2id runs one derivation at a time: the password-stanza cases run in one
+//! Argon2id runs one derivation at a time: the password-file cases run in one
 //! thread, and the evidence run uses `--test-threads=1` at below-normal priority.
-//! The public-key and signature cases use 4 threads (no Argon2id; ≤ 4 workers).
+//! The public-key and signed-file flips use 8 threads (owner, msg 277) with
+//! in-memory test keys, so no Argon2id runs inside the parallel section.
 //!
-//! HQC: the HQC CVE gate is open (docs/HQC-CVE-REVIEW.md); HQC's ciphertext
-//! slot is flipped like every other byte. No golden file is written.
+//! Single-bit flips follow the owner's per-field rule (2026-12-14, via the
+//! Conductor; it replaces the msg 280 regions): every bit of each structural
+//! field, 4 flips (first byte, last byte, 2 seeded) in every other field. The
+//! Max flip run is per-field, not exhaustive. HQC's ciphertext is a field like
+//! the others (HQC accepted as an uncredited extra layer, owner msg 274).
 //!
 //! Output lines start with `TAMPER-MAX`.
 #![forbid(unsafe_code)]
@@ -37,7 +41,8 @@ const KEYFILE_B: &[u8] = b"pqmax max test key file B: a different file";
 const YUBI_A: &[u8] = b"pqmax test double HMAC secret 20";
 const YUBI_B: &[u8] = b"pqmax test double HMAC secret 21";
 
-const THREADS: usize = 4;
+/// flip_bits_pub threads (owner direction, msg 277: 8 for the P and S parts).
+const THREADS: usize = 8;
 const DISK: &str = "no output file, no temp file (checked on disk after each case)";
 
 /// Byte offsets of a one-stanza Max header (FORMAT.md §13).
@@ -295,68 +300,6 @@ fn flip_bits_pub(
     Flips::merge(parts)
 }
 
-fn print_tally(label: &str, f: &Flips, regions: &[Region]) {
-    for (i, r) in regions.iter().enumerate() {
-        let classes: Vec<String> = f
-            .tally
-            .iter()
-            .filter(|((ri, _), _)| *ri == i)
-            .map(|((_, c), n)| format!("{c} {n}"))
-            .collect();
-        if !classes.is_empty() {
-            println!(
-                "TAMPER-MAX | {label} | bytes {}..{} {} | {}",
-                r.0,
-                r.1,
-                r.2,
-                classes.join(", ")
-            );
-        }
-    }
-}
-
-fn pub_regions(header_len: usize, total: usize) -> Vec<Region> {
-    use pqmax_core::format::MLKEM1024_CT_LEN as K;
-    use pqmax_core::pqc::{FRODO_CT_LEN as F, HQC_CT_LEN as H, MCE_CT_LEN as M};
-    let a = PUB_BODY + K;
-    let b = a + F;
-    let c = b + M;
-    let d = c + H;
-    let e = d + 133;
-    let x = e + 24;
-    let w = x + 96;
-    assert_eq!(
-        w + 128,
-        header_len,
-        "one Max public-key stanza: header is {} bytes (FORMAT.md §13)",
-        w + 128
-    );
-    vec![
-        (0, 8, "magic"),
-        (8, 10, "version"),
-        (10, 11, "profile"),
-        (11, 12, "flags"),
-        (12, 44, "file salt"),
-        (44, 76, "payload salt"),
-        (76, 92, "file nonce"),
-        (92, 96, "chunk size"),
-        (96, 98, "stanza count"),
-        (98, 99, "stanza type"),
-        (99, 103, "stanza length"),
-        (PUB_BODY, a, "ML-KEM-1024 ciphertext"),
-        (a, b, "FrodoKEM-1344 ciphertext"),
-        (b, c, "Classic McEliece ciphertext"),
-        (c, d, "HQC-256 ciphertext"),
-        (d, e, "ECDH P-521 ephemeral"),
-        (e, x, "XChaCha nonce"),
-        (x, w, "wrapped file key"),
-        (w, w + 64, "header HMAC-SHA-512"),
-        (w + 64, w + 128, "header KMAC256"),
-        (w + 128, total - 64, "chunk 0"),
-        (total - 64, total, "file tag (KMAC256)"),
-    ]
-}
-
 /// Splits a file into (header, chunk ciphertexts, rest after the chunks).
 fn split(file: &[u8], signed: bool) -> (&[u8], Vec<&[u8]>, &[u8]) {
     let h = header_len(file);
@@ -375,128 +318,426 @@ fn join(parts: &[&[u8]]) -> Vec<u8> {
     parts.concat()
 }
 
-/// Length of the small Max public-key file (100-byte content): 38,377-byte header
-/// + one chunk + 64-byte file tag, fixed by the layout and asserted below.
-const PUB_FILE_LEN: usize = 38_501;
-/// The exhaustive public-key run is split into 12 parts by byte range (each under
-/// 2 h of wall time: a case costs about 0.3 s of CPU, mostly liboqs
-/// decapsulation; the union is every bit of the file). Each part flips a freshly
-/// generated file of the identical layout.
-const PUB_PARTS: usize = 12;
+// ---------------------------------------------------------------------------
+// Per-field flip plan (owner via the Conductor, 2026-12-14; replaces the
+// msg 280 regions). Every bit of each numeric, length, count, type, version,
+// flag and factor field ("structural"); in every other field ("bulk": salt,
+// nonce, KEM ciphertext, EC point, wrapped key, signature, tag, MAC, chunk)
+// 1 bit in its first byte, 1 in its last byte and 2 at positions drawn from
+// the fixed seed below. Not exhaustive.
 
-fn exhaustive_pub_part(part: usize) {
-    let k = MaxSecret::generate(false).unwrap();
-    let data = content(100, 1);
-    let file = enc(&pub_req(&k.public, None), &meta("small.bin", 100), &data);
+/// Fixed seed of the bulk-field positions (SplitMix64), recorded in the evidence.
+const FLIP_SEED: u64 = 0x5051_4D41_5833_4346; // "PQMAX3CF"
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Kind {
+    Structural,
+    Bulk,
+}
+
+#[derive(Clone, Copy, Debug)]
+struct Field {
+    start: usize,
+    end: usize,
+    name: &'static str,
+    kind: Kind,
+}
+
+fn splitmix(state: &mut u64) -> u64 {
+    *state = state.wrapping_add(0x9E37_79B9_7F4A_7C15);
+    let mut z = *state;
+    z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+    z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+    z ^ (z >> 31)
+}
+
+/// Bits to flip for each field, in field order, from FLIP_SEED.
+fn plan(fields: &[Field]) -> Vec<Vec<usize>> {
+    let mut rng = FLIP_SEED;
+    fields
+        .iter()
+        .map(|f| match f.kind {
+            Kind::Structural => (f.start * 8..f.end * 8).collect(),
+            Kind::Bulk => {
+                let first = f.start * 8 + (splitmix(&mut rng) % 8) as usize;
+                let last = (f.end - 1) * 8 + (splitmix(&mut rng) % 8) as usize;
+                let mut v = vec![first, last];
+                while v.len() < 4 {
+                    let b = f.start * 8
+                        + (splitmix(&mut rng) % ((f.end - f.start) * 8) as u64) as usize;
+                    if !v.contains(&b) {
+                        v.push(b);
+                    }
+                }
+                v
+            }
+        })
+        .collect()
+}
+
+fn structural(start: usize, end: usize, name: &'static str) -> Field {
+    Field {
+        start,
+        end,
+        name,
+        kind: Kind::Structural,
+    }
+}
+fn bulk(start: usize, end: usize, name: &'static str) -> Field {
+    Field {
+        start,
+        end,
+        name,
+        kind: Kind::Bulk,
+    }
+}
+
+/// Header prefix shared by every Max file (FORMAT.md §13).
+fn prefix_fields() -> Vec<Field> {
+    vec![
+        structural(0, 8, "magic"),
+        structural(8, 10, "version"),
+        structural(10, 11, "profile"),
+        structural(11, 12, "flags"),
+        bulk(12, 44, "file salt"),
+        bulk(44, 76, "payload salt"),
+        bulk(76, 92, "file nonce"),
+        structural(92, 96, "chunk size"),
+        structural(96, 98, "stanza count"),
+        structural(98, 99, "stanza type"),
+        structural(99, 103, "stanza length"),
+    ]
+}
+
+/// Header MACs, chunks, file tag and (signed) the signature block's fields.
+fn tail_fields(file: &[u8], signed: bool) -> Vec<Field> {
+    let h = header_len(file);
+    let (n, last) = max::layout(h as u64, file.len() as u64, signed).unwrap();
+    const CHUNK_NAMES: [&str; 4] = ["chunk 0", "chunk 1", "chunk 2", "chunk 3"];
+    let mut v = vec![
+        bulk(h - 128, h - 64, "header HMAC-SHA-512"),
+        bulk(h - 64, h, "header KMAC256"),
+    ];
+    let mut at = h;
+    for (i, name) in CHUNK_NAMES.iter().enumerate().take(n as usize) {
+        let len = if i == n as usize - 1 {
+            last
+        } else {
+            CHUNK_CT_SIZE
+        };
+        v.push(bulk(at, at + len, name));
+        at += len;
+    }
+    v.push(bulk(at, at + 64, "file tag (KMAC256)"));
+    at += 64;
+    if signed {
+        let a = at + 64;
+        let b = a + pqmax_core::keys::MLDSA87_SIG_LEN;
+        let c = b + pqmax_core::pqc::SLH_SIG_LEN;
+        let d = c + 132;
+        v.extend([
+            bulk(at, a, "signature block: sealed signer fingerprint"),
+            bulk(a, b, "signature block: sealed ML-DSA-87 signature"),
+            bulk(b, c, "signature block: sealed SLH-DSA-SHAKE-256s signature"),
+            bulk(c, d, "signature block: sealed ECDSA P-521 signature"),
+            bulk(d, d + 16, "signature block: AES-256-GCM tag"),
+        ]);
+    }
+    v
+}
+
+/// Field map of a one-stanza Max public-key file (signed or not).
+fn pub_fields(file: &[u8], signed: bool) -> Vec<Field> {
+    use pqmax_core::format::MLKEM1024_CT_LEN as K;
+    use pqmax_core::pqc::{FRODO_CT_LEN as F, HQC_CT_LEN as H, MCE_CT_LEN as M};
+    let a = PUB_BODY + K;
+    let b = a + F;
+    let c = b + M;
+    let d = c + H;
+    let e = d + 133;
+    let x = e + 24;
+    let w = x + 96;
     assert_eq!(
-        file.len(),
-        PUB_FILE_LEN,
-        "layout of the small Max public-key file"
+        w + 128,
+        header_len(file),
+        "one Max public-key stanza: header is 38,377 bytes (FORMAT.md §13)"
     );
-    let regions = pub_regions(header_len(&file), file.len());
-    let (a, b) = (
-        PUB_FILE_LEN * (part - 1) / PUB_PARTS,
-        PUB_FILE_LEN * part / PUB_PARTS,
-    );
-    let bits: Vec<usize> = (a * 8..b * 8).collect();
-    let t0 = Instant::now();
-    let f = flip_bits_pub(&format!("flip-pub{part}"), &file, &bits, &regions, &k, None);
-    assert_eq!(f.cases, (b - a) as u64 * 8);
-    print_tally(
-        &format!(
-            "Max public-key file, part {part} of {PUB_PARTS} (bytes {a}..{b}), every single-bit flip"
-        ),
-        &f,
-        &regions,
-    );
+    let mut v = prefix_fields();
+    v.extend([
+        bulk(PUB_BODY, a, "ML-KEM-1024 ciphertext"),
+        bulk(a, b, "FrodoKEM-1344 ciphertext"),
+        bulk(b, c, "Classic McEliece ciphertext"),
+        bulk(c, d, "HQC-256 ciphertext"),
+        bulk(d, e, "ECDH P-521 ephemeral point"),
+        bulk(e, x, "XChaCha20-Poly1305 nonce"),
+        bulk(x, w, "wrapped file key"),
+    ]);
+    v.extend(tail_fields(file, signed));
+    v
+}
+
+/// Field map of a one-stanza Max password file (FORMAT.md §14.2).
+fn pw_fields(file: &[u8]) -> Vec<Field> {
+    assert_eq!(header_len(file), PW_END + 128);
+    let mut v = prefix_fields();
+    v.extend([
+        bulk(PW_SALT, PW_M, "stanza salt"),
+        structural(PW_M, PW_T, "Argon2id memory"),
+        structural(PW_T, PW_P, "Argon2id passes"),
+        structural(PW_P, PW_ITER, "Argon2id lanes"),
+        structural(PW_ITER, PW_FACTORS, "PBKDF2 iterations"),
+        structural(PW_FACTORS, PW_XNONCE, "factors"),
+        bulk(PW_XNONCE, PW_WRAPPED, "XChaCha20-Poly1305 nonce"),
+        bulk(PW_WRAPPED, PW_END, "wrapped file key"),
+    ]);
+    v.extend(tail_fields(file, false));
+    v
+}
+
+/// Fields tile the file: contiguous from 0 to its end, no gap, no overlap,
+/// and each field gets exactly the flips the rule requires.
+fn check_tiling(fields: &[Field], len: usize, what: &str) -> Vec<Vec<usize>> {
+    let mut at = 0;
+    for f in fields {
+        assert_eq!(f.start, at, "{what}: gap or overlap before {}", f.name);
+        assert!(f.end > f.start, "{what}: empty field {}", f.name);
+        at = f.end;
+    }
+    assert_eq!(at, len, "{what}: fields end at {at}, file is {len} bytes");
+    let p = plan(fields);
+    for (f, bits) in fields.iter().zip(&p) {
+        assert!(
+            bits.iter().all(|&b| b / 8 >= f.start && b / 8 < f.end),
+            "{what}: {} flips outside the field",
+            f.name
+        );
+        let mut u = bits.clone();
+        u.sort();
+        u.dedup();
+        assert_eq!(u.len(), bits.len(), "{what}: {} repeats a flip", f.name);
+        match f.kind {
+            Kind::Structural => assert_eq!(
+                bits.len(),
+                (f.end - f.start) * 8,
+                "{what}: {} every bit",
+                f.name
+            ),
+            Kind::Bulk => {
+                assert_eq!(bits.len(), 4, "{what}: {} 4 flips", f.name);
+                assert_eq!(bits[0] / 8, f.start, "{what}: {} first byte", f.name);
+                assert_eq!(bits[1] / 8, f.end - 1, "{what}: {} last byte", f.name);
+            }
+        }
+    }
+    p
+}
+
+fn print_plan(what: &str, fields: &[Field], p: &[Vec<usize>]) -> usize {
+    let mut total = 0;
+    for (f, bits) in fields.iter().zip(p) {
+        let k = match f.kind {
+            Kind::Structural => "every bit",
+            Kind::Bulk => "first byte + last byte + 2 seeded",
+        };
+        println!(
+            "FLIP-PLAN | {what} | bytes {}..{} {} | {k} | {} flips | bits {:?}",
+            f.start,
+            f.end,
+            f.name,
+            bits.len(),
+            if bits.len() <= 4 {
+                bits.clone()
+            } else {
+                vec![]
+            }
+        );
+        total += bits.len();
+    }
     println!(
-        "TAMPER-MAX | Max public-key file ({} bytes, 100-byte content), part {part} of {PUB_PARTS}: bytes {a}..{b} | {} single-bit flips (every bit of the range) | {} refused, 0 accepted | {DISK} | {:.1} s on {THREADS} threads (measured) | slowest case {:.1} ms",
+        "FLIP-PLAN | {what} | {} fields | {total} flips in total | seed {FLIP_SEED:#018x}",
+        fields.len()
+    );
+    total
+}
+
+/// The field maps tile each Max file and give every field its required flips.
+#[test]
+fn field_map_tiles_every_file() {
+    let k = MaxSecret::generate(false).unwrap();
+    let s = MaxSecret::generate(true).unwrap();
+    let pubf = enc(
+        &pub_req(&k.public, None),
+        &meta("small.bin", 100),
+        &content(100, 1),
+    );
+    let sigf = enc(
+        &pub_req(&k.public, Some(&s)),
+        &meta("signed.bin", 100),
+        &content(100, 2),
+    );
+    let pwf = enc(
+        &pw_req(pw(PASS_A, Some(KEYFILE_A), None)),
+        &meta("pw.bin", 100),
+        &content(100, 3),
+    );
+    let mut n = 0;
+    for (what, file, fields) in [
+        ("public-key file", &pubf, pub_fields(&pubf, false)),
+        ("signed file", &sigf, pub_fields(&sigf, true)),
+        ("password file", &pwf, pw_fields(&pwf)),
+    ] {
+        let p = check_tiling(&fields, file.len(), what);
+        n += print_plan(&format!("{what} ({} bytes)", file.len()), &fields, &p);
+    }
+    println!(
+        "TAMPER-MAX | per-field flip plan | 3 files tiled with no gap or overlap; every field has its required flips; {n} flips in total | ok"
+    );
+}
+
+/// Peak working set of this test process (Windows), for the part header.
+fn peak_working_set_mib() -> String {
+    let pid = std::process::id();
+    std::process::Command::new("powershell")
+        .args([
+            "-NoProfile",
+            "-Command",
+            &format!("(Get-Process -Id {pid}).PeakWorkingSet64"),
+        ])
+        .output()
+        .ok()
+        .and_then(|o| {
+            String::from_utf8_lossy(&o.stdout)
+                .trim()
+                .parse::<f64>()
+                .ok()
+        })
+        .map(|b| format!("{:.0} MiB", b / 1_048_576.0))
+        .unwrap_or_else(|| "not available".into())
+}
+
+fn print_field_results(what: &str, fields: &[Field], f: &Flips) {
+    for (i, fd) in fields.iter().enumerate() {
+        let classes: Vec<String> = f
+            .tally
+            .iter()
+            .filter(|((ri, _), _)| *ri == i)
+            .map(|((_, c), n)| format!("{c} {n}"))
+            .collect();
+        let n: u64 = f
+            .tally
+            .iter()
+            .filter(|((ri, _), _)| *ri == i)
+            .map(|(_, n)| *n)
+            .sum();
+        println!(
+            "TAMPER-MAX | {what} | bytes {}..{} {} | {n} flips refused | {}",
+            fd.start,
+            fd.end,
+            fd.name,
+            classes.join(", ")
+        );
+    }
+}
+
+fn regions_of(fields: &[Field]) -> Vec<Region> {
+    fields.iter().map(|f| (f.start, f.end, f.name)).collect()
+}
+
+/// Per-field flips of a small Max public-key file (part P), 8 threads.
+#[test]
+fn per_field_flips_max_public_key_file() {
+    // In-memory test key: no Argon2id runs here, inside or outside the threads.
+    let k = MaxSecret::generate(false).unwrap();
+    let file = enc(
+        &pub_req(&k.public, None),
+        &meta("small.bin", 100),
+        &content(100, 1),
+    );
+    let fields = pub_fields(&file, false);
+    let bits: Vec<usize> = check_tiling(&fields, file.len(), "public-key file").concat();
+    println!(
+        "TAMPER-MAX | part P | test process PID {} | {THREADS} threads | key: in-memory test key generated before the threads start, no Argon2id derivation in this part",
+        std::process::id()
+    );
+    let t0 = Instant::now();
+    let f = flip_bits_pub("pf-pub", &file, &bits, &regions_of(&fields), &k, None);
+    assert_eq!(f.cases, bits.len() as u64);
+    print_field_results("Max public-key file, per-field flips", &fields, &f);
+    println!(
+        "TAMPER-MAX | Max public-key file ({} bytes, 100-byte content) | {} per-field single-bit flips (not exhaustive; seed {FLIP_SEED:#018x}) | {} refused, 0 accepted | {DISK} | {:.1} s on {THREADS} threads (measured) | slowest case {:.0} ms | peak working set {}",
         file.len(),
         f.cases,
         f.cases,
         t0.elapsed().as_secs_f64(),
-        f.max.as_secs_f64() * 1e3
+        f.max.as_secs_f64() * 1e3,
+        peak_working_set_mib()
     );
 }
 
-macro_rules! pub_parts {
-    ($($name:ident = $n:expr;)*) => {
-        $(
-            #[test]
-            fn $name() {
-                exhaustive_pub_part($n);
-            }
-        )*
-    };
+/// Per-field flips of a small signed Max file (part S), 8 threads.
+#[test]
+fn per_field_flips_max_signed_file() {
+    let k = MaxSecret::generate(false).unwrap();
+    let s = MaxSecret::generate(true).unwrap();
+    let file = enc(
+        &pub_req(&k.public, Some(&s)),
+        &meta("signed.bin", 100),
+        &content(100, 2),
+    );
+    let fields = pub_fields(&file, true);
+    let bits: Vec<usize> = check_tiling(&fields, file.len(), "signed file").concat();
+    println!(
+        "TAMPER-MAX | part S | test process PID {} | {THREADS} threads | keys: in-memory test keys generated before the threads start, no Argon2id derivation in this part",
+        std::process::id()
+    );
+    let t0 = Instant::now();
+    let f = flip_bits_pub(
+        "pf-sig",
+        &file,
+        &bits,
+        &regions_of(&fields),
+        &k,
+        Some(&s.public),
+    );
+    assert_eq!(f.cases, bits.len() as u64);
+    print_field_results("signed Max file, per-field flips", &fields, &f);
+    println!(
+        "TAMPER-MAX | signed Max file ({} bytes) | {} per-field single-bit flips, signature-block fields included (not exhaustive; seed {FLIP_SEED:#018x}) | {} refused, 0 accepted | {DISK} | {:.1} s on {THREADS} threads (measured) | slowest case {:.0} ms | peak working set {}",
+        file.len(),
+        f.cases,
+        f.cases,
+        t0.elapsed().as_secs_f64(),
+        f.max.as_secs_f64() * 1e3,
+        peak_working_set_mib()
+    );
 }
 
-pub_parts! {
-    exhaustive_bit_flips_max_public_key_file_part_01_of_12 = 1;
-    exhaustive_bit_flips_max_public_key_file_part_02_of_12 = 2;
-    exhaustive_bit_flips_max_public_key_file_part_03_of_12 = 3;
-    exhaustive_bit_flips_max_public_key_file_part_04_of_12 = 4;
-    exhaustive_bit_flips_max_public_key_file_part_05_of_12 = 5;
-    exhaustive_bit_flips_max_public_key_file_part_06_of_12 = 6;
-    exhaustive_bit_flips_max_public_key_file_part_07_of_12 = 7;
-    exhaustive_bit_flips_max_public_key_file_part_08_of_12 = 8;
-    exhaustive_bit_flips_max_public_key_file_part_09_of_12 = 9;
-    exhaustive_bit_flips_max_public_key_file_part_10_of_12 = 10;
-    exhaustive_bit_flips_max_public_key_file_part_11_of_12 = 11;
-    exhaustive_bit_flips_max_public_key_file_part_12_of_12 = 12;
-}
-
-/// The exhaustive password-stanza run in 3 parts by byte range (each under 2 h;
-/// the union is every bit of the stanza, type and length included).
-const PW_PARTS: [(usize, usize); 3] = [
-    (ST, PW_XNONCE),
-    (PW_XNONCE, PW_WRAPPED + 32),
-    (PW_WRAPPED + 32, PW_END),
-];
-
-/// Every bit of a Max password stanza, one case at a time (each case that passes
-/// the parser runs Argon2id at ≥ 2 GiB). Serialized: one thread.
-fn exhaustive_pw_part(part: usize) {
-    let (a, b) = PW_PARTS[part - 1];
-    let data = content(100, 3);
+/// Per-field flips of a small Max password file (part W). One thread: a case
+/// that passes the parser runs one Argon2id derivation (≥ 2 GiB) at a time.
+#[test]
+fn per_field_flips_max_password_file() {
     let file = enc(
         &pw_req(pw(PASS_A, Some(KEYFILE_A), None)),
         &meta("pw.bin", 100),
-        &data,
+        &content(100, 3),
     );
-    assert_eq!(header_len(&file), PW_END + 128);
-    let regions: Vec<Region> = vec![
-        (ST, ST + 1, "stanza type"),
-        (ST + 1, ST + 5, "stanza length"),
-        (PW_SALT, PW_M, "salt"),
-        (PW_M, PW_T, "Argon2id memory"),
-        (PW_T, PW_P, "Argon2id passes"),
-        (PW_P, PW_ITER, "Argon2id lanes"),
-        (PW_ITER, PW_FACTORS, "PBKDF2 iterations"),
-        (PW_FACTORS, PW_XNONCE, "factors"),
-        (PW_XNONCE, PW_WRAPPED, "XChaCha nonce"),
-        (PW_WRAPPED, PW_END, "wrapped file key"),
-    ];
-    let bench = Bench::new(&format!("flip-pw{part}"));
+    let fields = pw_fields(&file);
+    let regions = regions_of(&fields);
+    let bits: Vec<usize> = check_tiling(&fields, file.len(), "password file").concat();
+    println!(
+        "TAMPER-MAX | part W | test process PID {} | 1 thread, one Argon2id 2 GiB derivation at a time",
+        std::process::id()
+    );
+    let bench = Bench::new("pf-pw");
     let id = MaxIdentity::Password(pw(PASS_A, Some(KEYFILE_A), None));
     let mut f = Flips::default();
     let mut derivations = 0u64;
     let mut buf = file.clone();
     let t0 = Instant::now();
-    println!(
-        "TAMPER-MAX | password stanza part {part} of {} | test process PID {} | bytes {a}..{b}",
-        PW_PARTS.len(),
-        std::process::id()
-    );
-    for bit in a * 8..b * 8 {
+    for &bit in &bits {
         buf[bit / 8] ^= 1 << (bit % 8);
         let c0 = Instant::now();
-        let e = bench.refuse(
-            &buf,
-            &id,
-            None,
-            false,
-            &format!("password stanza bit {bit}"),
-        );
+        let e = bench.refuse(&buf, &id, None, false, &format!("password file bit {bit}"));
         let el = c0.elapsed();
         buf[bit / 8] ^= 1 << (bit % 8);
         // A case that took more than 1 s ran the KDF (parser refusals take milliseconds).
@@ -504,31 +745,15 @@ fn exhaustive_pw_part(part: usize) {
             derivations += 1;
         }
         f.add(&regions, bit, &e, el);
-        if f.cases % 100 == 0 {
-            println!(
-                "TAMPER-MAX | password stanza part {part} progress | {} of {} cases, {:.0} s elapsed (measured)",
-                f.cases,
-                (b - a) * 8,
-                t0.elapsed().as_secs_f64()
-            );
-        }
     }
-    assert_eq!(f.cases, (b - a) as u64 * 8);
-    print_tally(
-        &format!(
-            "Max password stanza (passphrase + key file) at the Argon2id floor, part {part} of {} (bytes {a}..{b}), every single-bit flip",
-            PW_PARTS.len()
-        ),
-        &f,
-        &regions,
-    );
+    assert_eq!(f.cases, bits.len() as u64);
+    print_field_results("Max password file, per-field flips", &fields, &f);
     let mut worst = file.clone();
     worst[f.max_bit / 8] ^= 1 << (f.max_bit % 8);
     let wh = max::parse_header(&mut &worst[..]);
     println!(
-        "TAMPER-MAX | Max password stanza ({} bytes incl. type and length), part {part} of {}: bytes {a}..{b} | {} single-bit flips (every bit of the range), one thread | {} refused, 0 accepted | {DISK} | {:.0} s (measured); {derivations} cases ran the KDF | slowest case {:.1} s at bit {} ({})",
-        PW_END - ST,
-        PW_PARTS.len(),
+        "TAMPER-MAX | Max password file ({} bytes; passphrase + key file at the Argon2id floor) | {} per-field single-bit flips (not exhaustive; seed {FLIP_SEED:#018x}), one thread | {} refused, 0 accepted | {DISK} | {:.0} s (measured); {derivations} cases ran the KDF | slowest case {:.1} s at bit {} ({}) | peak working set {}",
+        file.len(),
         f.cases,
         f.cases,
         t0.elapsed().as_secs_f64(),
@@ -540,113 +765,9 @@ fn exhaustive_pw_part(part: usize) {
                 params.m_kib, params.t, params.p, params.pbkdf2_iterations
             ),
             _ => "header refused at parse".into(),
-        }
+        },
+        peak_working_set_mib()
     );
-}
-
-#[test]
-fn exhaustive_bit_flips_max_password_stanza_part_1_of_3() {
-    exhaustive_pw_part(1);
-}
-#[test]
-fn exhaustive_bit_flips_max_password_stanza_part_2_of_3() {
-    exhaustive_pw_part(2);
-}
-#[test]
-fn exhaustive_bit_flips_max_password_stanza_part_3_of_3() {
-    exhaustive_pw_part(3);
-}
-
-#[test]
-fn exhaustive_parts_cover_every_bit() {
-    assert_eq!(PW_PARTS[0].0, ST);
-    assert_eq!(PW_PARTS[PW_PARTS.len() - 1].1, PW_END);
-    for w in PW_PARTS.windows(2) {
-        assert_eq!(w[0].1, w[1].0);
-    }
-    let mut at = 0;
-    for part in 1..=PUB_PARTS {
-        let (a, b) = (
-            PUB_FILE_LEN * (part - 1) / PUB_PARTS,
-            PUB_FILE_LEN * part / PUB_PARTS,
-        );
-        assert_eq!(a, at);
-        at = b;
-    }
-    assert_eq!(at, PUB_FILE_LEN);
-    println!(
-        "TAMPER-MAX | exhaustive runs split into parts | public-key file: {PUB_PARTS} contiguous byte ranges covering 0..{PUB_FILE_LEN}; password stanza: {} ranges covering {ST}..{PW_END} | ok",
-        PW_PARTS.len()
-    );
-}
-
-/// File tag: every bit. Signature block: every bit of the first 64 bytes
-/// (fingerprint) and the last 16 (AEAD tag), and every 7th bit in between.
-/// The bounded set in 2 halves (by position in the bit list), each under 2 h.
-fn bounded_sig_part(half: usize) {
-    let k = MaxSecret::generate(false).unwrap();
-    let s = MaxSecret::generate(true).unwrap();
-    let data = content(100, 2);
-    let file = enc(
-        &pub_req(&k.public, Some(&s)),
-        &meta("signed.bin", 100),
-        &data,
-    );
-    let total = file.len();
-    let sig_at = total - max::SIG_BLOCK_LEN;
-    let tag_at = sig_at - max::FILE_TAG_LEN;
-    let regions: Vec<Region> = vec![
-        (tag_at, sig_at, "file tag"),
-        (sig_at, sig_at + 64, "signature block: sealed fingerprint"),
-        (
-            sig_at + 64,
-            total - 16,
-            "signature block: sealed signatures",
-        ),
-        (total - 16, total, "signature block: AEAD tag"),
-    ];
-    let mut bits: Vec<usize> = (tag_at * 8..(sig_at + 64) * 8).collect();
-    bits.extend(((sig_at + 64) * 8..(total - 16) * 8).step_by(7));
-    bits.extend((total - 16) * 8..total * 8);
-    let all = bits.len();
-    let mid = all / 2;
-    let bits: Vec<usize> = if half == 1 {
-        bits[..mid].to_vec()
-    } else {
-        bits[mid..].to_vec()
-    };
-    let t0 = Instant::now();
-    let f = flip_bits_pub(
-        &format!("flip-sig{half}"),
-        &file,
-        &bits,
-        &regions,
-        &k,
-        Some(&s.public),
-    );
-    assert_eq!(f.cases, bits.len() as u64);
-    print_tally(
-        &format!("signed Max file, file tag and signature block, half {half} of 2"),
-        &f,
-        &regions,
-    );
-    println!(
-        "TAMPER-MAX | signed Max file ({total} bytes), half {half} of 2 | {} of the {all} bounded single-bit flips (every bit of the file tag, the sealed fingerprint and the AEAD tag; every 7th bit of the {} sealed signature bytes) | {} refused, 0 accepted | {DISK} | {:.1} s on {THREADS} threads (measured)",
-        f.cases,
-        max::SIG_PLAIN_LEN - 64,
-        f.cases,
-        t0.elapsed().as_secs_f64()
-    );
-}
-
-#[test]
-fn bounded_bit_flips_signature_block_and_file_tag_half_1_of_2() {
-    bounded_sig_part(1);
-}
-
-#[test]
-fn bounded_bit_flips_signature_block_and_file_tag_half_2_of_2() {
-    bounded_sig_part(2);
 }
 
 /// Re-seals the signature block with one signature replaced, so only the
