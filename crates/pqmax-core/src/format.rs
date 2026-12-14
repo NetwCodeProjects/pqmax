@@ -375,6 +375,8 @@ pub fn password_key(
     iterations: u32,
 ) -> Result<Zeroizing<[u8; 32]>> {
     check_iterations(iterations)?;
+    #[cfg(feature = "fuzzing")]
+    crate::fuzz::note_password_kdf();
     let mut pk = Zeroizing::new([0u8; 32]);
     let n = std::num::NonZeroU32::new(iterations).ok_or(Error::Crypto("iterations"))?;
     pbkdf2::derive(pbkdf2::PBKDF2_HMAC_SHA384, n, salt, passphrase, &mut pk[..]);

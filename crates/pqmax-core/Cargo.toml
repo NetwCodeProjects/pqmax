@@ -28,6 +28,15 @@ tiny-keccak = { version = "=2.0.2", features = ["kmac"] }
 # primitive behind BCryptGenRandom, reached without unsafe code.
 getrandom = "=0.4.4"
 
+[features]
+# Fuzz entry points (src/fuzz.rs) for pqmax/fuzz only. The shipped binary never
+# enables it; it embeds the test identities from tests/fuzz.
+fuzzing = []
+
 [build-dependencies]
 # build.rs checks the PR #52 patched liboqs by SHA-256 (same pinned crate as pqmax-kat).
 sha2 = "=0.11.3"
+
+[[example]]
+name = "fuzz_replay"
+required-features = ["fuzzing"]

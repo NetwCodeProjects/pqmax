@@ -15,6 +15,8 @@
 #![forbid(unsafe_code)]
 
 pub mod format;
+#[cfg(feature = "fuzzing")]
+pub mod fuzz;
 pub mod keys;
 pub mod max;
 pub mod payload;

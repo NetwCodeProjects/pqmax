@@ -684,6 +684,8 @@ pub fn password_key(
     if factors != f.bits() {
         return Err(Error::NoKey);
     }
+    #[cfg(feature = "fuzzing")]
+    crate::fuzz::note_password_kdf();
     let argon = argon2::Params::new(params.m_kib, params.t, params.p, Some(64))
         .map_err(|_| Error::KdfParams("Argon2id parameters".into()))?;
     let mut a = Zeroizing::new([0u8; 64]);
