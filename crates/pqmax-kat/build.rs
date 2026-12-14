@@ -23,11 +23,13 @@ fn main() {
     let lock = PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").unwrap()).join("../../Cargo.lock");
     println!("cargo:rerun-if-changed={}", lock.display());
     let text = std::fs::read_to_string(&lock).unwrap_or_else(|e| panic!("pqmax-kat: reading {}: {e}", lock.display()));
-    let oqs = text
+    // Line-based, so LF and CRLF checkouts (core.autocrlf) both parse.
+    let oqs: Vec<&str> = text
         .split("[[package]]")
-        .find(|p| p.contains("\nname = \"oqs\"\n"))
+        .map(|p| p.lines().map(str::trim_end).collect::<Vec<_>>())
+        .find(|lines| lines.contains(&"name = \"oqs\""))
         .unwrap_or_else(|| panic!("pqmax-kat: Cargo.lock has no `oqs` package.\n  {REMEDY}"));
-    if oqs.contains("\nsource = ") {
+    if oqs.iter().any(|l| l.starts_with("source = ")) {
         panic!("pqmax-kat: Cargo.lock resolves `oqs` from its git source, not the PR #52 patched tree (the [patch] in .cargo/config.toml is missing).\n  {REMEDY}");
     }
 
