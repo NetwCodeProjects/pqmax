@@ -1,0 +1,13 @@
+# pqmax M2: rustfmt and clippy for the shipped crates
+# code commit: da09347d8bb491752e33aeb23fb60c2be8328ba1
+# date: 2026-12-13T23:29:55-08:00
+# machine: Windows 11 Pro 10.0.26300, x86-64, 16 logical CPUs; rustc 1.100.1 (20ddd0171 2026-11-25); MSVC cl 19.52.37032; CMake 4.4.4
+# caps: cargo -j 4; process priority BelowNormal (inherited by cargo, rustc and the test binaries)
+# command: cargo fmt --check -p pqmax-core -p pqmax-cli; cargo clippy --release -j 4 -p pqmax-core -p pqmax-cli --all-targets -- -D warnings
+
+## cargo fmt --check -p pqmax-core -p pqmax-cli
+exit status: 0
+
+## cargo clippy --release -j 4 -p pqmax-core -p pqmax-cli --all-targets -- -D warnings
+    Finished `release` profile [optimized] target(s) in 0.81s
+exit status: 0

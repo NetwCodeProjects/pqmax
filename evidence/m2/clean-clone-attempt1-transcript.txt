@@ -1,0 +1,154 @@
+# M2 clean-clone proof, attempt 1 (failed, kept as found). The new pqmax-kat build check matched Cargo.lock with LF-only patterns;
+# git's core.autocrlf=true checkout gives the clone CRLF line endings, so the check reported no oqs package and the build stopped.
+# Fixed in da09347 (line-based parsing); attempt 2 passed (clean-clone-transcript.txt). Root E:\pqcc-m2 was left in place.
+
+
+## environment before bootstrap (fresh pwsh -NoProfile session)  [2026-12-13T23:00:15-08:00]
+PROCESSOR_ARCHITECTURE=  CARGO_TARGET_DIR=  LIBCLANG_PATH=
+nasm on PATH: False
+vendor dir E:\pqcc-m2\v exists and is empty: True
+target dir E:\pqcc-m2\t exists: False
+
+## git clone E:\CAD-FILES\orchestra\runtime\workspaces\08ba808e-d466-420c-8af4-c725f9cbf063\engineer\b6db5e71-7871-5677-9fbd-568d561ab44e\pqmax E:\pqcc-m2\repo  [2026-12-13T23:00:18-08:00]
+HEAD b3f622db1b11d54ea801fe10a2b736de1b1239a8 M2: FORMAT.md (Standard byte layout, Max marked M3, open choices); DECISIONS M2 section; rustfmt and clippy clean
+untracked .cargo in clone: False
+
+## . ./scripts/bootstrap.ps1 -VendorPath E:\pqcc-m2\v -TargetDir E:\pqcc-m2\t  [2026-12-13T23:00:21-08:00]
+pqmax       E:\pqcc-m2\repo
+liboqs      E:\pqcc-m2\v  [fresh clone, PR #52 applied and verified]
+target      E:\pqcc-m2\t
+config      E:\pqcc-m2\repo\.cargo\config.toml
+
+Test        cargo test --release -j 4 -- --test-threads=4
+bootstrap took 67 s
+PROCESSOR_ARCHITECTURE=AMD64  CARGO_TARGET_DIR=E:\pqcc-m2\t  LIBCLANG_PATH=E:\tools\llvm\clang+llvm-23.1.7-x86_64-pc-windows-msvc\bin  CMAKE_BUILD_PARALLEL_LEVEL=4
+plat_local.h SHA-256: affe337c8e750a208081ba14d518e63a4ba5c595b5c73d781c0a1261c0eefa8a
+
+## bootstrap again (idempotent reuse)  [2026-12-13T23:01:28-08:00]
+pqmax       E:\pqcc-m2\repo
+liboqs      E:\pqcc-m2\v  [reused (commit IDs and patched hash verified)]
+target      E:\pqcc-m2\t
+config      E:\pqcc-m2\repo\.cargo\config.toml
+
+Test        cargo test --release -j 4 -- --test-threads=4
+
+## cargo test --release -j 4 -- --test-threads=1  [2026-12-13T23:01:41-08:00]
+   Compiling proc-macro2 v1.0.107
+   Compiling quote v1.0.47
+   Compiling unicode-ident v1.0.27
+   Compiling glob v0.3.4
+   Compiling memchr v2.8.4
+   Compiling cmov v0.5.4
+   Compiling clang-sys v1.9.1
+   Compiling libc v0.2.191
+   Compiling ctutils v0.4.9
+   Compiling aho-corasick v1.1.5
+   Compiling minimal-lexical v0.2.1
+   Compiling windows-link v0.2.1
+   Compiling regex-syntax v0.8.12
+   Compiling libloading v0.8.9
+   Compiling nom v7.1.3
+   Compiling shlex v2.0.1
+   Compiling log v0.4.35
+   Compiling rustc-hash v2.1.4
+   Compiling cexpr v0.6.0
+   Compiling regex-automata v0.4.19
+   Compiling typenum v1.20.1
+   Compiling find-msvc-tools v0.1.18
+   Compiling bitflags v2.13.2
+   Compiling hybrid-array v0.4.16
+   Compiling cc v1.14.0
+   Compiling regex v1.13.2
+   Compiling cmake v0.1.58
+   Compiling syn v3.0.10
+   Compiling prettyplease v0.3.0
+   Compiling bindgen v0.73.2
+   Compiling rand_core v0.10.1
+   Compiling dunce v1.0.5
+   Compiling cpufeatures v0.3.2
+   Compiling crypto-common v0.2.2
+   Compiling block-buffer v0.12.2
+   Compiling aws-lc-rs v1.20.0
+   Compiling cfg-if v1.0.5
+   Compiling zeroize v1.9.2
+   Compiling prettyplease v0.2.37
+   Compiling const-oid v0.10.3
+   Compiling digest v0.11.3
+   Compiling syn v2.0.119
+   Compiling bindgen v0.72.1
+   Compiling either v1.19.0
+   Compiling itertools v0.13.0
+   Compiling inout v0.2.6
+   Compiling shlex v1.3.0
+   Compiling build-deps v0.1.4
+   Compiling autocfg v1.5.2
+   Compiling getrandom v0.4.4
+   Compiling pkg-config v0.3.34
+   Compiling num-traits v0.2.19
+   Compiling cipher v0.5.2
+   Compiling zmij v1.0.23
+   Compiling serde_core v1.0.230
+   Compiling sha2 v0.11.3
+   Compiling keccak v0.2.3
+   Compiling base64ct v1.8.3
+   Compiling aws-lc-fips-sys v0.14.5
+   Compiling sponge-cursor v0.1.0
+   Compiling serde_json v1.0.157
+   Compiling crunchy v0.2.4
+   Compiling phc v0.6.1
+   Compiling pqmax-kat v0.1.0 (E:\pqcc-m2\repo\crates\pqmax-kat)
+   Compiling oqs-sys v0.11.0+liboqs-0.16.0-rc1 (E:\pqcc-m2\v\oqs-sys)
+   Compiling universal-hash v0.6.1
+   Compiling itoa v1.0.19
+   Compiling cty v0.2.2
+   Compiling oqs v0.11.0 (E:\pqcc-m2\v\oqs)
+   Compiling tiny-keccak v2.0.2
+   Compiling cstr_core v0.2.6
+   Compiling poly1305 v0.9.1
+   Compiling module-lattice v0.2.7
+   Compiling password-hash v0.6.1
+   Compiling shake v0.1.0
+   Compiling sha3 v0.12.0
+   Compiling chacha20 v0.10.2
+   Compiling aead v0.6.1
+   Compiling hmac v0.13.0
+   Compiling blake2 v0.11.0
+   Compiling kem v0.3.0
+   Compiling pqmax-core v0.2.0 (E:\pqcc-m2\repo\crates\pqmax-core)
+   Compiling ml-kem v0.3.8
+   Compiling argon2 v0.6.0
+   Compiling pbkdf2 v0.13.0
+   Compiling chacha20poly1305 v0.11.0
+   Compiling serpent v0.6.0
+   Compiling ctr v0.10.1
+   Compiling subtle v2.6.1
+   Compiling windows-sys v0.61.2
+   Compiling terminal_size v0.4.4
+   Compiling anstyle v1.0.15
+   Compiling heck v0.5.0
+   Compiling clap_lex v1.1.2
+   Compiling clap_derive v4.6.9
+   Compiling clap_builder v4.6.10
+   Compiling rtoolbox v0.0.6
+   Compiling rpassword v7.5.5
+   Compiling clap v4.6.10
+error: failed to run custom build command for `pqmax-kat v0.1.0 (E:\pqcc-m2\repo\crates\pqmax-kat)`
+
+Caused by:
+  process didn't exit successfully: `E:\pqcc-m2\t\release\build\pqmax-kat/aecc6120c36ffe5f\out\build_script_build` (exit code: 101)
+  --- stdout
+  cargo:rerun-if-env-changed=PROCESSOR_ARCHITECTURE
+  cargo:rerun-if-env-changed=PQMAX_VENDOR_PATH
+  cargo:rerun-if-changed=E:\pqcc-m2\repo\crates\pqmax-kat\../../Cargo.lock
+
+  --- stderr
+
+  thread 'main' (18136) panicked at crates\pqmax-kat\build.rs:29:28:
+  pqmax-kat: Cargo.lock has no `oqs` package.
+    Remedy: run `. ./scripts/bootstrap.ps1` from the repository root (it vendors liboqs-rust with PR #52 and writes .cargo/config.toml), then rebuild.
+  note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+warning: build failed, waiting for other jobs to finish...
+cargo test exit 101 after 112 s
+
+## git status in the clone after the run  [2026-12-13T23:03:33-08:00]
+git status lines: 0

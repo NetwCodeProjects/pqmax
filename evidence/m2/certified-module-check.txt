@@ -1,0 +1,42 @@
+# M2 certified-module check (OI-2): AWS-LC FIPS 3.1.0 (CMVP #5298/#5314) on this PC, once, 2026-12-13
+# Scratch project scratch/m2/certmod (not shipped): aws-lc-rs =1.15.4, aws-lc-fips-sys =0.13.11, features fips+alloc;
+# target E:/tools/certmod-target; built after '. ./scripts/bootstrap.ps1' (cargo -j 4, CMAKE_BUILD_PARALLEL_LEVEL=4).
+
+## Which aws-lc-fips-sys release bundles which AWS-LC version (AWSLC_VERSION_NUMBER_STRING in aws-lc/include/openssl/base.h of each crates.io package)
+0.13.0   #define AWSLC_VERSION_NUMBER_STRING "3.0.0"
+0.13.4   #define AWSLC_VERSION_NUMBER_STRING "3.0.0"
+0.13.7   #define AWSLC_VERSION_NUMBER_STRING "3.0.0"
+0.13.9   #define AWSLC_VERSION_NUMBER_STRING "3.0.0"
+0.13.10  #define AWSLC_VERSION_NUMBER_STRING "3.0.0"
+0.13.11  #define AWSLC_VERSION_NUMBER_STRING "3.1.0"
+0.13.12  #define AWSLC_VERSION_NUMBER_STRING "3.2.0"
+0.13.13  #define AWSLC_VERSION_NUMBER_STRING "3.3.0"
+0.13.15  #define AWSLC_VERSION_NUMBER_STRING "3.4.0"
+0.13.17  #define AWSLC_VERSION_NUMBER_STRING "3.6.0"
+0.14.5   #define AWSLC_VERSION_NUMBER_STRING "4.3.0"  (shipped)
+
+## Package hashes
+df6ea8e07e2df15b9f09f2ac5ee2977369b06d116f0c4eb5fa4ad443b73c7f53 *aws-lc-fips-sys-0.13.11.crate
+00ccb9bd2963c4dbcded8052b5666f329a7ccc75d04dea723eece6077ad5e6dc *aws-lc-fips-sys-0.13.17.crate
+
+## Build and run transcript
+    Finished `release` profile [optimized] target(s) in 1m 11s
+     Running `E:/tools/certmod-target\release\certmod-probe.exe`
+aws-lc-rs 1.15.4, aws-lc-fips-sys 0.13.11
+try_fips_mode: Ok("FIPS mode on")
+ML-KEM-1024 keygen/encapsulate/decapsulate: ok, shared secrets equal
+exit 0 after 72 s
+
+## ML-DSA-87 exposure
+aws-lc-fips-sys 0.13.11 include/openssl/nid.h, lines defining NID_MLDSA87: 0
+aws-lc-fips-sys 0.13.11 include/openssl/nid.h, ML-KEM-1024: #define NID_MLKEM1024 990
+aws-lc-fips-sys 0.13.11 crypto/fipsmodule/ entries: CMakeLists.txt aes bcm.c bn cipher cmac cpucap curve25519 delocate.h dh digest ec ecdh ecdsa evp fips_empty_main.c fips_shared.lds fips_shared_library_marker.c fips_shared_support.c gcc_fips_shared.lds hkdf hmac kdf kem md4 md5 ml_kem modes pbkdf rand rsa self_check service_indicator sha sshkdf tls 
+aws-lc-rs 1.15.4 src/lib.rs, the pqdsa (ML-DSA) module declaration:
+198-#[cfg(all(feature = "unstable", not(feature = "fips")))]
+199:mod pqdsa;
+
+## Verdict
+Builds on Windows MSVC with fips: yes (exit 0, 72 s, measured). FIPS mode: on. ML-KEM-1024: exposed, round trip ok.
+ML-DSA-87: not exposed (no ML-DSA in the 3.1.0 module; aws-lc-rs compiles ML-DSA only without fips). The M1 ML-DSA-87 vectors
+cannot run, so the adoption rule ('every M1 vector passes again') fails. Kept: aws-lc-rs 1.20.0 / aws-lc-fips-sys 0.14.5
+(AWS-LC FIPS-branch 4.3.0 in FIPS mode; not a CMVP-validated configuration on this PC; ML-DSA-87 is not an approved service).

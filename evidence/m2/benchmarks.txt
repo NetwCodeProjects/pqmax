@@ -1,0 +1,22 @@
+# pqmax M2 benchmarks (Standard), measured on this PC
+# code commit: da09347d8bb491752e33aeb23fb60c2be8328ba1 (packaged exe SHA-256 ac6ba658dac3ac6a67d002daf6ba02abbc867b5b7a810c02b08f3816428c22b1)
+# machine: Windows 11 Pro 10.0.26300, x86-64, 16 logical CPUs; data on E:
+# date: 2026-12-13; normal priority, idle machine except where noted; wall-clock times from PowerShell Measure-Command
+
+## pqmax keygen --profile standard (passphrase from file; includes PBKDF2 calibration and writing the encrypted key file)
+keygen run 1: 1.39 s   calibrated 2,049,000 iterations
+keygen run 2: 1.36 s   calibrated 2,057,000 iterations
+keygen run 3: 1.28 s   calibrated 2,017,000 iterations
+keygen --sign: 1.30 s
+
+## Unlock time (Standard password profile)
+decrypt with -i (unlock a key file at the calibrated count, then decrypt a 2-byte file): 1.30 s   (target: >= 1 s, SPEC §3)
+password stanza at the floor (600,000 iterations), from test-results.txt: decrypt 0.32 s
+encrypt a 2-byte file to one public key: 0.10 s
+
+## 1 GiB streamed, from test-results.txt (RT | 1 GiB streamed), includes disk I/O on E:, below-normal priority
+encrypt 5.5 s (187 MiB/s); decrypt 3.2 s (319 MiB/s); SHA-256 of the output matches
+
+## Derived (estimated from the measured numbers above)
+PBKDF2-HMAC-SHA-384 rate ~1.9 million iterations/s (600,000 in 0.32 s); a stanza at the 2^26 ceiling ~36-39 s.
+Calibration margin: ceiling 67,108,864 / calibrated ~2,050,000 = ~33x.
