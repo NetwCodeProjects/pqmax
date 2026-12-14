@@ -6,11 +6,19 @@
 //! password stanzas. Every primitive comes from aws-lc-rs (`fips` feature): AWS-LC
 //! FIPS-branch 4.3.0 in FIPS mode; not a CMVP-validated configuration on this PC;
 //! ML-DSA-87 is not an approved service. The byte layout is in FORMAT.md.
+//!
+//! The **Max** profile (M3, `max` and `pqc`) adds FrodoKEM-1344-SHAKE, Classic
+//! McEliece-8192128, HQC-256 and SLH-DSA-SHAKE-256s from liboqs and XChaCha20,
+//! Serpent-256, Argon2id and KMAC256 from RustCrypto/tiny-keccak; these extra
+//! algorithms claim no FIPS credit. Max is not ready to ship: the HQC CVE gate
+//! is open (docs/HQC-CVE-REVIEW.md).
 #![forbid(unsafe_code)]
 
 pub mod format;
 pub mod keys;
+pub mod max;
 pub mod payload;
+pub mod pqc;
 
 use std::fmt;
 use std::path::PathBuf;
@@ -49,7 +57,7 @@ impl Profile {
         match c {
             1 => Ok(Profile::Standard),
             2 => Err(Error::Unsupported(
-                "profile Max is implemented in milestone M3; this build reads Standard only".into(),
+                "profile Max: this is the Standard reader; Max files and keys go to pqmax_core::max (pqmax does this by itself)".into(),
             )),
             other => Err(Error::Malformed(format!(
                 "profile byte {other:#04x} is not defined"

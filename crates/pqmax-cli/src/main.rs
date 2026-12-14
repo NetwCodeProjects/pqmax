@@ -1,4 +1,7 @@
-//! `pqmax`: post-quantum file encryption (SPEC §7). Standard profile in this build.
+//! `pqmax`: post-quantum file encryption (SPEC §7). Standard and Max profiles.
+//!
+//! Max (M3) status: HQC-256 is in the format and code, but the HQC CVE gate is
+//! open (docs/HQC-CVE-REVIEW.md), so Max is not ready to ship.
 #![forbid(unsafe_code)]
 
 use std::fs;
@@ -9,6 +12,10 @@ use std::time::Duration;
 
 use clap::{CommandFactory, FromArgMatches, Parser, Subcommand, ValueEnum};
 use pqmax_core::keys::{SecretBundle, fingerprint_hex, fingerprint_short};
+use pqmax_core::max::{
+    self, AnyPublic, MaxEncryptRequest, MaxIdentity, MaxPublic, MaxRecipient, MaxSecret,
+    PasswordFactors, PasswordParams,
+};
 use pqmax_core::payload::{self, Destination, EncryptRequest, Identity, RecipientSpec};
 use pqmax_core::{Error, MIN_PASSPHRASE_CHARS, Profile};
 use zeroize::Zeroizing;
@@ -17,7 +24,7 @@ use zeroize::Zeroizing;
 #[command(
     name = "pqmax",
     version,
-    about = "Post-quantum file encryption. This build implements the Standard profile (ML-KEM-1024 + ECDH P-384, AES-256-GCM).",
+    about = "Post-quantum file encryption. Standard profile: ML-KEM-1024 + ECDH P-384, AES-256-GCM. Max profile (M3, not ready to ship: HQC gate open): ML-KEM-1024 + FrodoKEM + Classic McEliece + HQC + ECDH P-521, three ciphers.",
     after_help = "Passphrases are read from the console without echo. --passphrase-file reads one from a file (for automation and tests); never pass a passphrase as an argument."
 )]
 struct Cli {
@@ -40,7 +47,7 @@ enum Cmd {
     Keygen {
         #[arg(long, value_enum)]
         profile: ProfileArg,
-        /// Also make signing keys (ML-DSA-87 + ECDSA P-384).
+        /// Also make signing keys (Standard: ML-DSA-87 + ECDSA P-384; Max: + SLH-DSA-SHAKE-256s, ECDSA P-521).
         #[arg(long)]
         sign: bool,
         /// Base name of the two output files.
@@ -49,6 +56,12 @@ enum Cmd {
         /// Read the new passphrase from this file instead of the console.
         #[arg(long, value_name = "FILE")]
         passphrase_file: Option<PathBuf>,
+        /// Max: key-file factor protecting the secret key (required for Max).
+        #[arg(long, value_name = "FILE")]
+        keyfile: Option<PathBuf>,
+        /// Max: YubiKey factor (refused: untested on hardware).
+        #[arg(long)]
+        yubikey: bool,
     },
     /// Generate a diceware passphrase from the EFF large wordlist.
     Passphrase {
@@ -58,16 +71,19 @@ enum Cmd {
     },
     /// Encrypt a file to public keys and/or a passphrase.
     Encrypt {
+        /// Profile; by default taken from the recipients' keys (Standard if only --password).
+        #[arg(long, value_enum)]
+        profile: Option<ProfileArg>,
         /// Recipient public key (.pub). Repeat for several recipients.
         #[arg(short = 'r', long = "recipient", value_name = "PUB")]
         recipients: Vec<PathBuf>,
         /// Also encrypt to a passphrase (prompted, at least 20 characters).
         #[arg(long)]
         password: bool,
-        /// Max-profile key-file factor (milestone M3).
+        /// Max: key-file factor of the passphrase recipient (required with Max --password).
         #[arg(long, value_name = "FILE")]
         keyfile: Option<PathBuf>,
-        /// Max-profile YubiKey factor (milestone M3).
+        /// Max: YubiKey factor (refused: untested on hardware).
         #[arg(long)]
         yubikey: bool,
         /// Sign with this secret key (.key from `keygen --sign`).
@@ -81,6 +97,9 @@ enum Cmd {
         /// Passphrase of the --sign key, from a file.
         #[arg(long, value_name = "FILE")]
         sign_passphrase_file: Option<PathBuf>,
+        /// Max: key file of the --sign key.
+        #[arg(long, value_name = "FILE")]
+        sign_keyfile: Option<PathBuf>,
     },
     /// Decrypt a file. Restores the original name unless -o names a file.
     Decrypt {
@@ -104,6 +123,12 @@ enum Cmd {
         signer: Option<PathBuf>,
         #[arg(long, value_name = "FILE")]
         passphrase_file: Option<PathBuf>,
+        /// Max: key file of the -i key or of the --password stanza.
+        #[arg(long, value_name = "FILE")]
+        keyfile: Option<PathBuf>,
+        /// Max: YubiKey factor (refused: untested on hardware).
+        #[arg(long)]
+        yubikey: bool,
     },
     /// Show a file's header (version, profile, stanzas, sizes). Never decrypts.
     Inspect {
@@ -127,7 +152,7 @@ impl Ui {
     fn line(&self, label: &str, value: impl std::fmt::Display) {
         println!("{label:<11} {value}");
     }
-    fn error(&self, op: &str, e: &Error) {
+    fn error(&self, op: &str, e: &CliError) {
         let (red, reset) = if self.color {
             ("\x1b[31m", "\x1b[0m")
         } else {
@@ -135,10 +160,38 @@ impl Ui {
         };
         let mut err = std::io::stderr().lock();
         let _ = writeln!(err, "{red}pqmax: {op} failed{reset}");
-        let _ = writeln!(err, "  cause   {e}");
-        let _ = writeln!(err, "  remedy  {}", remedy(e));
+        let _ = writeln!(err, "  cause   {}", e.err);
+        let _ = writeln!(
+            err,
+            "  remedy  {}",
+            e.remedy.unwrap_or_else(|| remedy(&e.err))
+        );
     }
 }
+
+/// An error plus, for CLI refusals, a remedy more specific than the class default.
+struct CliError {
+    err: Error,
+    remedy: Option<&'static str>,
+}
+
+impl From<Error> for CliError {
+    fn from(err: Error) -> Self {
+        CliError { err, remedy: None }
+    }
+}
+
+/// A refusal with exit code 4 (input/usage), its cause and its remedy.
+fn refuse(cause: impl Into<String>, remedy: &'static str) -> CliError {
+    CliError {
+        err: Error::Unsupported(cause.into()),
+        remedy: Some(remedy),
+    }
+}
+
+const YUBIKEY_CAUSE: &str = "--yubikey: the YubiKey factor is implemented behind a trait with a test double only; it is untested on hardware, so this build refuses it";
+const YUBIKEY_REMEDY: &str = "omit --yubikey; use --keyfile as the second factor";
+const KEYFILE_REMEDY: &str = "add --keyfile <FILE> (any file of 1 byte to 64 MiB, kept secret and backed up); password-only Max waits for the generated-passphrase decision";
 
 fn remedy(e: &Error) -> &'static str {
     match e {
@@ -162,7 +215,30 @@ fn remedy(e: &Error) -> &'static str {
     }
 }
 
+/// Stack for the worker thread. liboqs Classic McEliece-8192128 key generation
+/// keeps large arrays on the stack and overflows the 1 MiB Windows main-thread
+/// stack (measured: STATUS_STACK_OVERFLOW in M3). Safe std API; no linker flag.
+const WORKER_STACK: usize = 64 * 1024 * 1024;
+
 fn main() -> ExitCode {
+    match std::thread::Builder::new()
+        .name("pqmax".into())
+        .stack_size(WORKER_STACK)
+        .spawn(real_main)
+    {
+        Ok(h) => h.join().unwrap_or(ExitCode::from(11)),
+        Err(e) => {
+            eprintln!(
+                "pqmax: start failed
+  cause   cannot start the worker thread: {e}
+  remedy  free memory and retry"
+            );
+            ExitCode::from(3)
+        }
+    }
+}
+
+fn real_main() -> ExitCode {
     let mut cmd = Cli::command();
     if let Some(w) = std::env::var("COLUMNS")
         .ok()
@@ -189,12 +265,23 @@ fn main() -> ExitCode {
             sign,
             out,
             passphrase_file,
+            keyfile,
+            yubikey,
         } => (
             "keygen",
-            keygen(&ui, profile, sign, &out, passphrase_file.as_deref()),
+            keygen(
+                &ui,
+                profile,
+                sign,
+                &out,
+                passphrase_file.as_deref(),
+                keyfile.as_deref(),
+                yubikey,
+            ),
         ),
         Cmd::Passphrase { words } => ("passphrase", passphrase(words)),
         Cmd::Encrypt {
+            profile,
             recipients,
             password,
             keyfile,
@@ -204,10 +291,12 @@ fn main() -> ExitCode {
             output,
             passphrase_file,
             sign_passphrase_file,
+            sign_keyfile,
         } => (
             "encrypt",
             encrypt(
                 &ui,
+                profile,
                 &recipients,
                 password,
                 keyfile.as_deref(),
@@ -217,6 +306,7 @@ fn main() -> ExitCode {
                 &output,
                 passphrase_file.as_deref(),
                 sign_passphrase_file.as_deref(),
+                sign_keyfile.as_deref(),
             ),
         ),
         Cmd::Decrypt {
@@ -226,6 +316,8 @@ fn main() -> ExitCode {
             output,
             signer,
             passphrase_file,
+            keyfile,
+            yubikey,
         } => (
             "decrypt",
             decrypt(
@@ -236,6 +328,8 @@ fn main() -> ExitCode {
                 output.as_deref(),
                 signer.as_deref(),
                 passphrase_file.as_deref(),
+                keyfile.as_deref(),
+                yubikey,
             ),
         ),
         Cmd::Inspect { file, json } => ("inspect", inspect(&ui, &file, json)),
@@ -245,12 +339,12 @@ fn main() -> ExitCode {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {
             ui.error(op, &e);
-            ExitCode::from(e.exit_code() as u8)
+            ExitCode::from(e.err.exit_code() as u8)
         }
     }
 }
 
-type Res = Result<(), Error>;
+type Res = Result<(), CliError>;
 
 /// Reads a passphrase from a file (one trailing newline removed) or the console.
 fn read_passphrase(
@@ -289,7 +383,7 @@ fn new_passphrase(file: Option<&Path>) -> Result<Zeroizing<String>, Error> {
     let p = read_passphrase(file, "New passphrase: ", true)?;
     if p.chars().count() < MIN_PASSPHRASE_CHARS {
         return Err(Error::Passphrase(format!(
-            "at least {MIN_PASSPHRASE_CHARS} characters are required (Standard profile)"
+            "at least {MIN_PASSPHRASE_CHARS} characters are required"
         )));
     }
     Ok(p)
@@ -302,23 +396,72 @@ fn calibrated() -> Result<u32, Error> {
     Ok(n)
 }
 
-fn max_only(what: &str) -> Error {
-    Error::Unsupported(format!(
-        "{what} is a Max-profile factor (milestone M3); Standard files do not use it"
-    ))
+fn max_only(what: &str) -> CliError {
+    refuse(
+        format!("{what} is a Max-profile factor; Standard files do not use it"),
+        "omit it, or use --profile max",
+    )
 }
 
-fn keygen(ui: &Ui, profile: ProfileArg, sign: bool, out: &Path, pf: Option<&Path>) -> Res {
-    if matches!(profile, ProfileArg::Max) {
-        return Err(Error::Unsupported(
-            "--profile max is implemented in milestone M3".into(),
+/// Profiles are never mixed in one operation (SPEC §5).
+fn mixing(what: &str) -> CliError {
+    refuse(
+        format!("profile mixing: {what}"),
+        "use keys and files of one profile in each command",
+    )
+}
+
+/// Max secret-key and passphrase-recipient factors: passphrase (≥ 20 characters) + key file.
+fn max_factors(
+    pf: Option<&Path>,
+    keyfile: Option<&Path>,
+    yubikey: bool,
+    what: &str,
+    new: bool,
+) -> Result<(Zeroizing<String>, Zeroizing<Vec<u8>>), CliError> {
+    if yubikey {
+        return Err(refuse(YUBIKEY_CAUSE, YUBIKEY_REMEDY));
+    }
+    let Some(kf) = keyfile else {
+        return Err(refuse(
+            format!(
+                "{what} needs --keyfile: a Max passphrase is always combined with a key file in this build"
+            ),
+            KEYFILE_REMEDY,
         ));
+    };
+    let pass = if new {
+        new_passphrase(pf)?
+    } else {
+        read_passphrase(pf, "Passphrase: ", false)?
+    };
+    Ok((pass, max::read_keyfile(kf)?))
+}
+
+#[allow(clippy::too_many_arguments)]
+fn keygen(
+    ui: &Ui,
+    profile: ProfileArg,
+    sign: bool,
+    out: &Path,
+    pf: Option<&Path>,
+    keyfile: Option<&Path>,
+    yubikey: bool,
+) -> Res {
+    if matches!(profile, ProfileArg::Max) {
+        return keygen_max(ui, sign, out, pf, keyfile, yubikey);
+    }
+    if keyfile.is_some() {
+        return Err(max_only("--keyfile"));
+    }
+    if yubikey {
+        return Err(max_only("--yubikey"));
     }
     let pub_path = with_ext(out, "pub");
     let key_path = with_ext(out, "key");
     for p in [&pub_path, &key_path] {
         if p.exists() {
-            return Err(Error::OutputExists(p.clone()));
+            return Err(Error::OutputExists(p.clone()).into());
         }
     }
     let pass = new_passphrase(pf)?;
@@ -355,6 +498,57 @@ fn keygen(ui: &Ui, profile: ProfileArg, sign: bool, out: &Path, pf: Option<&Path
     Ok(())
 }
 
+fn keygen_max(
+    ui: &Ui,
+    sign: bool,
+    out: &Path,
+    pf: Option<&Path>,
+    keyfile: Option<&Path>,
+    yubikey: bool,
+) -> Res {
+    let pub_path = with_ext(out, "pub");
+    let key_path = with_ext(out, "key");
+    for p in [&pub_path, &key_path] {
+        if p.exists() {
+            return Err(Error::OutputExists(p.clone()).into());
+        }
+    }
+    let (pass, kf) = max_factors(pf, keyfile, yubikey, "keygen --profile max", true)?;
+    let sk = MaxSecret::generate(sign)?;
+    let params = PasswordParams::FLOOR;
+    let factors = PasswordFactors {
+        passphrase: pass.as_bytes(),
+        keyfile: Some(&kf),
+        yubikey: None,
+    };
+    max::write_secret_key_file(&key_path, &sk, factors, params)?;
+    let mut f = fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&pub_path)
+        .map_err(|e| Error::Io(format!("creating {}", pub_path.display()), e))?;
+    f.write_all(&sk.public.to_bytes())
+        .map_err(|e| Error::Io(format!("writing {}", pub_path.display()), e))?;
+    let fp = sk.public.fingerprint();
+    ui.line("public", pub_path.display());
+    ui.line(
+        "secret",
+        format!(
+            "{} (Argon2id {} MiB, {} passes, {} lanes -> PBKDF2-HMAC-SHA-512 {} -> key file)",
+            key_path.display(),
+            params.m_kib / 1024,
+            params.t,
+            params.p,
+            group(params.pbkdf2_iterations as u64)
+        ),
+    );
+    ui.line("profile", if sign { "max, signing" } else { "max" });
+    ui.line("fingerprint", fingerprint_hex(&fp));
+    ui.line("short", fingerprint_short(&fp));
+    ui.line("status", "Max is not ready to ship (HQC CVE gate open)");
+    Ok(())
+}
+
 fn with_ext(base: &Path, ext: &str) -> PathBuf {
     let mut s = base.as_os_str().to_owned();
     s.push(".");
@@ -363,14 +557,15 @@ fn with_ext(base: &Path, ext: &str) -> PathBuf {
 }
 
 fn passphrase(_words: Option<u32>) -> Res {
-    Err(Error::Unsupported(
+    Err(CliError::from(Error::Unsupported(
         "passphrase generation needs the EFF large wordlist, whose source is awaiting a decision (the crates.io package is AGPL-3.0); type a passphrase of at least 20 characters instead".into(),
-    ))
+    )))
 }
 
 #[allow(clippy::too_many_arguments)]
 fn encrypt(
     ui: &Ui,
+    profile: Option<ProfileArg>,
     recipients: &[PathBuf],
     password: bool,
     keyfile: Option<&Path>,
@@ -380,7 +575,41 @@ fn encrypt(
     output: &Path,
     pf: Option<&Path>,
     spf: Option<&Path>,
+    skf: Option<&Path>,
 ) -> Res {
+    let pubs = recipients
+        .iter()
+        .map(|p| AnyPublic::read(p))
+        .collect::<Result<Vec<_>, _>>()?;
+    let from_keys = pubs.first().map(AnyPublic::profile);
+    if pubs.iter().any(|p| Some(p.profile()) != from_keys) {
+        return Err(mixing(
+            "the recipients' public keys are of different profiles",
+        ));
+    }
+    let chosen = match (profile, from_keys) {
+        (Some(ProfileArg::Max), Some(Profile::Standard))
+        | (Some(ProfileArg::Standard), Some(Profile::Max)) => {
+            return Err(mixing("--profile differs from the recipients' public keys"));
+        }
+        (Some(ProfileArg::Max), _) | (None, Some(Profile::Max)) => Profile::Max,
+        _ => Profile::Standard,
+    };
+    if chosen == Profile::Max {
+        let pubs: Vec<MaxPublic> = pubs
+            .into_iter()
+            .filter_map(|p| match p {
+                AnyPublic::Max(m) => Some(m),
+                AnyPublic::Standard(_) => None,
+            })
+            .collect();
+        return encrypt_max(
+            ui, &pubs, password, keyfile, yubikey, sign, input, output, pf, spf, skf,
+        );
+    }
+    if skf.is_some() {
+        return Err(max_only("--sign-keyfile"));
+    }
     if keyfile.is_some() {
         return Err(max_only("--keyfile"));
     }
@@ -388,16 +617,24 @@ fn encrypt(
         return Err(max_only("--yubikey"));
     }
     if recipients.is_empty() && !password {
-        return Err(Error::Malformed(
-            "no recipients: give -r <pub> and/or --password".into(),
-        ));
+        return Err(
+            Error::Malformed("no recipients: give -r <pub> and/or --password".into()).into(),
+        );
     }
-    let pubs = recipients
-        .iter()
-        .map(|p| payload::read_public_key_file(p))
-        .collect::<Result<Vec<_>, _>>()?;
+    let pubs: Vec<_> = pubs
+        .into_iter()
+        .filter_map(|p| match p {
+            AnyPublic::Standard(s) => Some(s),
+            AnyPublic::Max(_) => None,
+        })
+        .collect();
     let signer = match sign {
         Some(k) => {
+            if max::peek_profile(k)? == Profile::Max.code() {
+                return Err(mixing(
+                    "the --sign key is a Max key and the file is Standard",
+                ));
+            }
             let pass = read_passphrase(spf, &format!("Passphrase for {}: ", k.display()), false)?;
             Some(payload::read_secret_key_file(k, pass.as_bytes())?)
         }
@@ -452,6 +689,116 @@ fn encrypt(
     Ok(())
 }
 
+#[allow(clippy::too_many_arguments)]
+fn encrypt_max(
+    ui: &Ui,
+    pubs: &[MaxPublic],
+    password: bool,
+    keyfile: Option<&Path>,
+    yubikey: bool,
+    sign: Option<&Path>,
+    input: &Path,
+    output: &Path,
+    pf: Option<&Path>,
+    spf: Option<&Path>,
+    skf: Option<&Path>,
+) -> Res {
+    if yubikey {
+        return Err(refuse(YUBIKEY_CAUSE, YUBIKEY_REMEDY));
+    }
+    if keyfile.is_some() && !password {
+        return Err(refuse(
+            "--keyfile without --password: the key file is a factor of a passphrase recipient",
+            "add --password, or omit --keyfile",
+        ));
+    }
+    if pubs.is_empty() && !password {
+        return Err(
+            Error::Malformed("no recipients: give -r <pub> and/or --password".into()).into(),
+        );
+    }
+    let signer = match sign {
+        Some(k) => {
+            if max::peek_profile(k)? != Profile::Max.code() {
+                return Err(mixing(
+                    "the --sign key is a Standard key and the file is Max",
+                ));
+            }
+            let (pass, kf) = max_factors(spf, skf, false, "--sign with a Max key", false)?;
+            Some(max::read_secret_key_file(
+                k,
+                PasswordFactors {
+                    passphrase: pass.as_bytes(),
+                    keyfile: Some(&kf),
+                    yubikey: None,
+                },
+            )?)
+        }
+        None => None,
+    };
+    let factors = if password {
+        Some(max_factors(
+            pf,
+            keyfile,
+            false,
+            "a Max --password recipient",
+            true,
+        )?)
+    } else {
+        None
+    };
+    let params = PasswordParams::FLOOR;
+    let mut recips: Vec<MaxRecipient<'_>> = pubs.iter().map(MaxRecipient::Public).collect();
+    if let Some((pass, kf)) = &factors {
+        recips.push(MaxRecipient::Password {
+            factors: PasswordFactors {
+                passphrase: pass.as_bytes(),
+                keyfile: Some(kf),
+                yubikey: None,
+            },
+            params,
+        });
+    }
+    let req = MaxEncryptRequest {
+        recipients: recips,
+        signer: signer.as_ref(),
+        secret_key_file: false,
+    };
+    max::encrypt_file(input, output, &req)?;
+    ui.line(
+        "encrypted",
+        format!("{} -> {}", input.display(), output.display()),
+    );
+    ui.line("profile", "max");
+    let mut who = Vec::new();
+    if !pubs.is_empty() {
+        who.push(format!(
+            "{} public key{}",
+            pubs.len(),
+            if pubs.len() == 1 { "" } else { "s" }
+        ));
+    }
+    if password {
+        who.push(format!(
+            "1 passphrase + key file (Argon2id {} MiB, {} passes -> PBKDF2-HMAC-SHA-512 {})",
+            params.m_kib / 1024,
+            params.t,
+            group(params.pbkdf2_iterations as u64)
+        ));
+    }
+    ui.line("recipients", who.join(", "));
+    ui.line(
+        "signed",
+        match &signer {
+            Some(s) => format!("yes, {}", fingerprint_short(&s.public.fingerprint())),
+            None => "no".into(),
+        },
+    );
+    ui.line("status", "Max is not ready to ship (HQC CVE gate open)");
+    Ok(())
+}
+
+#[allow(clippy::too_many_arguments)]
 fn decrypt(
     ui: &Ui,
     identity: Option<&Path>,
@@ -460,12 +807,39 @@ fn decrypt(
     output: Option<&Path>,
     signer: Option<&Path>,
     pf: Option<&Path>,
+    keyfile: Option<&Path>,
+    yubikey: bool,
 ) -> Res {
-    let signer = signer.map(payload::read_public_key_file).transpose()?;
+    let file_profile = max::peek_profile(input)?;
     let dest = match output {
         None => Destination::Dir(PathBuf::from(".")),
         Some(p) if p.is_dir() => Destination::Dir(p.to_path_buf()),
         Some(p) => Destination::File(p.to_path_buf()),
+    };
+    if file_profile == Profile::Max.code() {
+        return decrypt_max(
+            ui, identity, password, input, &dest, signer, pf, keyfile, yubikey,
+        );
+    }
+    if keyfile.is_some() {
+        return Err(max_only("--keyfile"));
+    }
+    if yubikey {
+        return Err(max_only("--yubikey"));
+    }
+    if let Some(k) = identity {
+        if max::peek_profile(k)? == Profile::Max.code() {
+            return Err(mixing("the -i key is a Max key and the file is Standard"));
+        }
+    }
+    let signer = match signer.map(AnyPublic::read).transpose()? {
+        Some(AnyPublic::Max(_)) => {
+            return Err(mixing(
+                "the --signer key is a Max key and the file is Standard",
+            ));
+        }
+        Some(AnyPublic::Standard(s)) => Some(s),
+        None => None,
     };
     let (path, d) = match (identity, password) {
         (Some(k), false) => {
@@ -483,9 +857,9 @@ fn decrypt(
             )?
         }
         _ => {
-            return Err(Error::Malformed(
-                "give exactly one of -i <key> or --password".into(),
-            ));
+            return Err(
+                Error::Malformed("give exactly one of -i <key> or --password".into()).into(),
+            );
         }
     };
     ui.line(
@@ -505,7 +879,167 @@ fn decrypt(
     Ok(())
 }
 
+#[allow(clippy::too_many_arguments)]
+fn decrypt_max(
+    ui: &Ui,
+    identity: Option<&Path>,
+    password: bool,
+    input: &Path,
+    dest: &Destination,
+    signer: Option<&Path>,
+    pf: Option<&Path>,
+    keyfile: Option<&Path>,
+    yubikey: bool,
+) -> Res {
+    let signer = match signer.map(AnyPublic::read).transpose()? {
+        Some(AnyPublic::Standard(_)) => {
+            return Err(mixing(
+                "the --signer key is a Standard key and the file is Max",
+            ));
+        }
+        Some(AnyPublic::Max(m)) => Some(m),
+        None => None,
+    };
+    let (path, d) = match (identity, password) {
+        (Some(k), false) => {
+            if max::peek_profile(k)? != Profile::Max.code() {
+                return Err(mixing("the -i key is a Standard key and the file is Max"));
+            }
+            let (pass, kf) = max_factors(pf, keyfile, yubikey, "a Max secret key", false)?;
+            let sk = max::read_secret_key_file(
+                k,
+                PasswordFactors {
+                    passphrase: pass.as_bytes(),
+                    keyfile: Some(&kf),
+                    yubikey: None,
+                },
+            )?;
+            max::decrypt_file(input, dest, &MaxIdentity::Secret(&sk), signer.as_ref())?
+        }
+        (None, true) => {
+            let (pass, kf) =
+                max_factors(pf, keyfile, yubikey, "a Max --password recipient", false)?;
+            let id = MaxIdentity::Password(PasswordFactors {
+                passphrase: pass.as_bytes(),
+                keyfile: Some(&kf),
+                yubikey: None,
+            });
+            max::decrypt_file(input, dest, &id, signer.as_ref())?
+        }
+        _ => {
+            return Err(
+                Error::Malformed("give exactly one of -i <key> or --password".into()).into(),
+            );
+        }
+    };
+    ui.line(
+        "decrypted",
+        format!("{} -> {}", input.display(), path.display()),
+    );
+    ui.line("size", format!("{} bytes", group(d.meta.size)));
+    if let Some(fp) = d.signer_fingerprint {
+        ui.line(
+            "signature",
+            format!(
+                "verified (ML-DSA-87 + SLH-DSA-SHAKE-256s + ECDSA P-521), {}",
+                fingerprint_short(&fp)
+            ),
+        );
+    }
+    Ok(())
+}
+
+fn inspect_max(ui: &Ui, file: &Path, json: bool) -> Res {
+    let i = max::inspect(file)?;
+    let h = &i.header;
+    let stanzas: Vec<String> = h
+        .stanzas
+        .iter()
+        .map(|s| match s {
+            max::MaxStanza::Password {
+                params, factors, ..
+            } => format!(
+                "{} [Argon2id m={} KiB t={} p={}, PBKDF2 {}, factors: passphrase{}{}]",
+                s.type_name(),
+                params.m_kib,
+                params.t,
+                params.p,
+                params.pbkdf2_iterations,
+                if factors & max::FACTOR_KEYFILE != 0 {
+                    " + key file"
+                } else {
+                    ""
+                },
+                if factors & max::FACTOR_YUBIKEY != 0 {
+                    " + YubiKey"
+                } else {
+                    ""
+                }
+            ),
+            _ => s.type_name().to_string(),
+        })
+        .collect();
+    if json {
+        let list = stanzas
+            .iter()
+            .map(|s| format!("\"{s}\""))
+            .collect::<Vec<_>>()
+            .join(", ");
+        println!(
+            "{{\"format_version\": 1, \"profile\": \"max\", \"signed\": {}, \"secret_key_file\": {}, \"stanzas\": [{list}], \"chunk_size\": {}, \"chunks\": {}, \"stream_bytes\": {}, \"file_bytes\": {}}}",
+            h.signed(),
+            h.is_secret_key(),
+            pqmax_core::CHUNK_SIZE,
+            i.chunks,
+            i.stream_len,
+            i.total_len
+        );
+        return Ok(());
+    }
+    ui.line("format", "pqmax version 1");
+    ui.line("profile", "max");
+    ui.line(
+        "algorithms",
+        "ML-KEM-1024 + FrodoKEM-1344-SHAKE + Classic McEliece-8192128 + HQC-256 + ECDH P-521; HKDF-SHA-512 XOR KMAC256; XChaCha20 -> Serpent-256-CTR -> AES-256-GCM; HMAC-SHA-512 + KMAC256",
+    );
+    ui.line(
+        "signed",
+        if h.signed() {
+            "yes (ML-DSA-87 + SLH-DSA-SHAKE-256s + ECDSA P-521; signer hidden until decryption)"
+        } else {
+            "no"
+        },
+    );
+    if h.is_secret_key() {
+        ui.line("kind", "secret-key file");
+    }
+    ui.line(
+        "stanzas",
+        format!("{}: {}", stanzas.len(), stanzas.join("; ")),
+    );
+    ui.line(
+        "chunks",
+        format!(
+            "{} x {} bytes",
+            i.chunks,
+            group(pqmax_core::CHUNK_SIZE as u64)
+        ),
+    );
+    ui.line(
+        "stream",
+        format!(
+            "{} bytes (metadata + contents + Padmé padding)",
+            group(i.stream_len)
+        ),
+    );
+    ui.line("file", format!("{} bytes", group(i.total_len)));
+    Ok(())
+}
+
 fn inspect(ui: &Ui, file: &Path, json: bool) -> Res {
+    if max::peek_profile(file)? == Profile::Max.code() {
+        return inspect_max(ui, file, json);
+    }
     let i = payload::inspect(file)?;
     let h = &i.header;
     let stanzas: Vec<&str> = h.stanzas.iter().map(|s| s.type_name()).collect();
@@ -565,7 +1099,23 @@ fn inspect(ui: &Ui, file: &Path, json: bool) -> Res {
 }
 
 fn fingerprint(ui: &Ui, p: &Path) -> Res {
-    let b = payload::read_public_key_file(p)?;
+    let b = match AnyPublic::read(p)? {
+        AnyPublic::Standard(b) => b,
+        AnyPublic::Max(m) => {
+            let fp = m.fingerprint();
+            ui.line("fingerprint", fingerprint_hex(&fp));
+            ui.line("short", fingerprint_short(&fp));
+            ui.line(
+                "profile",
+                if m.signing.is_some() {
+                    "max, signing"
+                } else {
+                    "max"
+                },
+            );
+            return Ok(());
+        }
+    };
     let fp = b.fingerprint();
     ui.line("fingerprint", fingerprint_hex(&fp));
     ui.line("short", fingerprint_short(&fp));

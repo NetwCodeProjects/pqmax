@@ -157,7 +157,8 @@ impl SecretBundle {
     pub fn generate(profile: Profile, signing: bool) -> Result<Self> {
         if profile != Profile::Standard {
             return Err(Error::Unsupported(
-                "Max key pairs are implemented in milestone M3".into(),
+                "SecretBundle holds Standard keys; Max key pairs are pqmax_core::max::MaxSecret"
+                    .into(),
             ));
         }
         crate::require_fips()?;

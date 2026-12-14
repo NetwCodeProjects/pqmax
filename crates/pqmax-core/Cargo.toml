@@ -1,7 +1,7 @@
 [package]
 name = "pqmax-core"
 version = "0.2.0"
-description = "pqmax file format, key bundles, key derivation and payload (Standard profile)"
+description = "pqmax file format, key bundles, key derivation and payload (Standard and Max profiles)"
 edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true
@@ -13,3 +13,21 @@ build = "build.rs"
 aws-lc-rs = { version = "=1.20.0", default-features = false, features = ["fips", "alloc"] }
 zeroize = "=1.9.2"
 subtle = "=2.6.1"
+# Max profile (M3). Versions pinned identically to pqmax-kat, whose tests are the
+# KAT gate for these exact builds (SPEC §4 list). liboqs-rust is pinned by commit
+# and resolved through the PR #52 [patch] that scripts/bootstrap.ps1 writes;
+# build.rs refuses any other liboqs tree.
+oqs = { git = "https://github.com/open-quantum-safe/liboqs-rust", rev = "7f4f8a7217b8c038a4236e106cfbe5268fd82816", default-features = false, features = ["std", "vendored", "frodokem", "classic_mceliece", "hqc", "slh_dsa"] }
+serpent = "=0.6.0"
+ctr = "=0.10.1"
+chacha20 = { version = "=0.10.2", features = ["xchacha"] }
+chacha20poly1305 = { version = "=0.11.0", default-features = false, features = ["alloc"] }
+argon2 = "=0.6.0"
+tiny-keccak = { version = "=2.0.2", features = ["kmac"] }
+# OS generator for the two-source RNG (FORMAT.md §16.4): ProcessPrng, the
+# primitive behind BCryptGenRandom, reached without unsafe code.
+getrandom = "=0.4.4"
+
+[build-dependencies]
+# build.rs checks the PR #52 patched liboqs by SHA-256 (same pinned crate as pqmax-kat).
+sha2 = "=0.11.3"

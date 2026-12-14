@@ -676,8 +676,17 @@ dependencies = [
 name = "pqmax-core"
 version = "0.2.0"
 dependencies = [
+ "argon2",
  "aws-lc-rs",
+ "chacha20",
+ "chacha20poly1305",
+ "ctr",
+ "getrandom",
+ "oqs",
+ "serpent",
+ "sha2",
  "subtle",
+ "tiny-keccak",
  "zeroize",
 ]
 

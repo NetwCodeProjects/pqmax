@@ -8,7 +8,11 @@
 //! Ctrl+C and a hard kill during a large decrypt need a separate process; they
 //! are in `crates/pqmax-cli/tests/cli.rs` (`ctrl_c_during_large_decrypt_*`).
 //!
-//! Output lines start with `TAMPER` and are copied into evidence/m2.
+//! Output lines start with `TAMPER` and are copied into the milestone evidence.
+//! Every line that reports refused cases also states the on-disk result (M3:
+//! the owner asked for it on every password-stanza and signed-file line, not
+//! only the public-key lines). `Bench::refuse` asserts it for each case and
+//! counts the checks in `DISK_CHECKS`.
 #![forbid(unsafe_code)]
 
 mod common;
@@ -16,6 +20,7 @@ mod common;
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
 use common::*;
@@ -27,6 +32,8 @@ use pqmax_core::payload::{
 use pqmax_core::{CHUNK_CT_SIZE, Error, PBKDF2_MAX_ITERATIONS, PBKDF2_MIN_ITERATIONS};
 
 const THREADS: usize = 4;
+/// Cases whose on-disk state (no output, no temp file) was checked.
+static DISK_CHECKS: AtomicU64 = AtomicU64::new(0);
 /// Byte offset of the iterations field of the first password stanza (FORMAT.md §3.2).
 const ITER_OFFSET: usize = 82 + 1 + 4 + 32;
 
@@ -104,6 +111,7 @@ impl Bench {
             ["in.pqx", "out"],
             "{what}: stray files in the input folder"
         );
+        DISK_CHECKS.fetch_add(1, Ordering::Relaxed);
         if let Identity::Passphrase(p) = id {
             let msg = format!("{e} {e:?}");
             assert!(
@@ -308,7 +316,7 @@ fn exhaustive_bit_flips_signature_block_and_file_tag() {
         &regions,
     );
     println!(
-        "TAMPER | signed file ({total} bytes) | {} single-bit flips in the last {} bytes | {} refused, 0 accepted | {:.1} s (measured)",
+        "TAMPER | signed file ({total} bytes) | {} single-bit flips in the last {} bytes | {} refused, 0 accepted | {:.1} s (measured) | no output file, no temp file (checked on disk after each case)",
         f.cases,
         total - tag_at,
         f.cases,
@@ -355,7 +363,7 @@ fn exhaustive_bit_flips_password_stanza_at_floor() {
         u32::from_be_bytes(b[ITER_OFFSET..ITER_OFFSET + 4].try_into().unwrap())
     };
     println!(
-        "TAMPER | password stanza ({} bytes incl. type and length) | {} single-bit flips | {} refused, 0 accepted | {:.1} s on {THREADS} threads (measured)",
+        "TAMPER | password stanza ({} bytes incl. type and length) | {} single-bit flips | {} refused, 0 accepted | {:.1} s on {THREADS} threads (measured) | no output file, no temp file (checked on disk after each case)",
         end - start,
         f.cases,
         f.cases,
@@ -433,7 +441,7 @@ fn truncation_at_every_chunk_boundary_and_mid_chunk() {
             *tally.entry(class(&e)).or_default() += 1;
         }
         println!(
-            "TAMPER | truncation ({}, {} chunks, {total} bytes) | {} cut points (every chunk boundary, mid-chunk, header, tag{}) | all refused: {:?}",
+            "TAMPER | truncation ({}, {} chunks, {total} bytes) | {} cut points (every chunk boundary, mid-chunk, header, tag{}) | all refused: {:?} | no output file, no temp file (checked on disk after each case)",
             if signed { "signed" } else { "unsigned" },
             chunks.len(),
             cuts.len(),
@@ -502,7 +510,7 @@ fn chunks_dropped_duplicated_reordered_spliced() {
         *tally.entry(class(&e)).or_default() += 1;
     }
     println!(
-        "TAMPER | chunks dropped, duplicated, swapped, reordered, spliced from another file | {} cases | all refused: {:?}",
+        "TAMPER | chunks dropped, duplicated, swapped, reordered, spliced from another file | {} cases | all refused: {:?} | no output file, no temp file (checked on disk after each case)",
         cases.len(),
         tally
     );
@@ -631,7 +639,7 @@ fn headers_stanzas_tags_and_signature_blocks_swapped() {
     );
     *tally.entry(class(&e)).or_default() += 1;
     println!(
-        "TAMPER | headers, stanzas, file tags and signature blocks swapped between files | {} cases | all refused: {:?}",
+        "TAMPER | headers, stanzas, file tags and signature blocks swapped between files | {} cases | all refused: {:?} | no output file, no temp file (checked on disk after each case)",
         cases.len() + 2,
         tally
     );
@@ -684,7 +692,7 @@ fn appended_bytes() {
         }
     }
     println!(
-        "TAMPER | bytes appended (1, 16, 47, 48, tag, last chunk, full chunk; signed and unsigned) | {n} cases | all refused: {tally:?}"
+        "TAMPER | bytes appended (1, 16, 47, 48, tag, last chunk, full chunk; signed and unsigned) | {n} cases | all refused: {tally:?} | no output file, no temp file (checked on disk after each case)"
     );
 }
 
@@ -727,7 +735,7 @@ fn stored_iterations_below_floor_and_above_ceiling() {
             "iterations {v}: refused after {el:?}; must be before any derivation"
         );
         println!(
-            "TAMPER | stored iterations {v} | refused before any derivation in {:.1} ms (measured, incl. file I/O) | \"{msg}\"",
+            "TAMPER | stored iterations {v} | refused before any derivation in {:.1} ms (measured, incl. file I/O) | \"{msg}\" | no output file, no temp file (checked on disk after each case)",
             el.as_secs_f64() * 1e3
         );
     }
@@ -813,7 +821,10 @@ fn wrong_key_and_wrong_password() {
     for (what, bytes, id, signer, want) in &cases {
         let e = bench.refuse(bytes, id, *signer, false, what);
         assert_eq!(class(&e), *want, "{what}: {e}");
-        println!("TAMPER | {what} | refused: {} | \"{e}\"", class(&e));
+        println!(
+            "TAMPER | {what} | refused: {} | \"{e}\" | no output file, no temp file (checked on disk after each case)",
+            class(&e)
+        );
     }
 }
 
@@ -889,7 +900,7 @@ fn password_stanza_limit() {
         "refused after {el5:?}; must be before any derivation"
     );
     println!(
-        "TAMPER | 5 password stanzas | refused before any derivation in {:.1} ms (measured, incl. file I/O) | \"{e}\"",
+        "TAMPER | 5 password stanzas | refused before any derivation in {:.1} ms (measured, incl. file I/O) | \"{e}\" | no output file, no temp file (checked on disk after each case)",
         el5.as_secs_f64() * 1e3
     );
 

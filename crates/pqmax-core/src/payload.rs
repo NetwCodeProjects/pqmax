@@ -155,7 +155,7 @@ impl Metadata {
         ))
     }
 
-    fn mtime(&self) -> Option<SystemTime> {
+    pub(crate) fn mtime(&self) -> Option<SystemTime> {
         if self.mtime_secs < 0 {
             return None;
         }
@@ -713,7 +713,7 @@ impl Drop for SafeOutput {
     }
 }
 
-fn parent_dir(p: &Path) -> PathBuf {
+pub(crate) fn parent_dir(p: &Path) -> PathBuf {
     match p.parent() {
         Some(d) if !d.as_os_str().is_empty() => d.to_path_buf(),
         _ => PathBuf::from("."),
