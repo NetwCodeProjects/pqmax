@@ -19,6 +19,9 @@ pub const FLAG_SIGNED: u8 = 0x01;
 pub const FLAG_SECRET_KEY: u8 = 0x02;
 const KNOWN_FLAGS: u8 = FLAG_SIGNED | FLAG_SECRET_KEY;
 pub const MAX_STANZAS: u16 = 64;
+/// At most this many password stanzas per file (FORMAT.md §3.3, §10 choice 7):
+/// bounds the PBKDF2 work a hostile file can demand to 4 × the ceiling.
+pub const MAX_PASSWORD_STANZAS: usize = 4;
 
 pub const STANZA_PUBKEY_STANDARD: u8 = 0x01;
 pub const STANZA_PASSWORD_STANDARD: u8 = 0x02;
@@ -226,8 +229,18 @@ pub fn parse_header<R: Read>(input: &mut R) -> Result<Header> {
         )));
     }
     let mut stanzas = Vec::with_capacity(count as usize);
+    let mut password_stanzas = 0usize;
     for i in 0..count {
         let ty = t.u8()?;
+        if ty == STANZA_PASSWORD_STANDARD {
+            password_stanzas += 1;
+            if password_stanzas > MAX_PASSWORD_STANZAS {
+                // Refused while parsing, before any key derivation.
+                return Err(Error::KdfParams(format!(
+                    "header: {password_stanzas} password stanzas (max {MAX_PASSWORD_STANZAS})"
+                )));
+            }
+        }
         let len = t.u32()? as usize;
         let expect = match ty {
             STANZA_PUBKEY_STANDARD => PUBKEY_STANZA_LEN,

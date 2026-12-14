@@ -55,7 +55,7 @@ Each stanza is `type u8 ‖ length u32 ‖ body`. The length must equal the fixe
 | `0x12` | Max | — | password stanza (**M3**); an M2 build refuses it as "unsupported" |
 | other | — | — | malformed |
 
-A secret-key file (flag `0x02`) may contain password stanzas only.
+A file may contain at most **4 password stanzas** (§3.3). A secret-key file (flag `0x02`) may contain password stanzas only.
 
 ### 3.1 Public-key stanza (type 0x01)
 
@@ -93,7 +93,7 @@ In a file with one password stanza as the first stanza, the iteration count is a
 - The **parser** rejects a count outside `[floor, ceiling]` before any key derivation, with an error naming the stanza and the field: `password stanza refused: stanza 0: iterations 599999 below the floor 600000` (exit 5). Measured refusal time: under 15 ms including file I/O (`evidence/m2/test-results.txt`, `TAMPER | stored iterations …`).
 - The **encoder** refuses to write a count outside the bounds.
 - **Calibration** (`pqmax keygen`, `pqmax encrypt --password`): time 200,000 iterations on this PC, scale to 1 s, add 10 %, round up to a multiple of 1,000, then clamp to `[floor, ceiling]`. Measured on this PC (M2): 2,049,000 iterations. The ceiling is therefore about 33× the calibrated count (calibration margin; measured count, ratio computed).
-- A hostile file can make the passphrase holder wait up to the ceiling per password stanza that is tried, and there can be 64 stanzas. See §10, choice 7.
+- **At most 4 password stanzas per file.** The parser counts them while reading the stanza types and refuses the 5th before any key derivation: `password stanza refused: header: 5 password stanzas (max 4)` (exit 5; measured 7.7 ms including file I/O). The encoder refuses more than 4 passphrase recipients. A hostile file can therefore make the passphrase holder wait at most 4 × the ceiling, about 2.4–2.6 min (estimated: 4 × 36–39 s, from 0.32–0.35 s measured at 600,000 iterations on this PC, Windows 11 x86-64, 16 logical CPUs). See §10, choice 7.
 
 Passphrases for new stanzas and new secret-key files: at least 20 characters (Unicode scalar values) in Standard, refused otherwise (exit 10). The SPEC's other option, a generated 8-word passphrase, waits for the wordlist decision (§10, choice 9).
 
@@ -324,9 +324,9 @@ Byte layouts follow in M3.
 4. **Exact stanza lengths.** A length field that must equal the type's fixed length gives no room for hidden bytes and no ambiguity in parsing.
 5. **Nonce 0 for key wraps and the signature block.** Each key is single-use (SPEC §6.2 step 5, §6.6).
 6. **Metadata fields fixed and ordered.** Unknown fields are refused (SPEC §6.5), so a future field needs a new format version, not a silent skip.
-7. **Password-stanza work.** Decrypting with a passphrase tries every password stanza. A hostile file with 64 stanzas at the ceiling could demand about 64 × 39 s (estimated). A per-file total cap would change the format, so it is recorded for the Director rather than decided here.
+7. **At most 4 password stanzas per file** (Director, 2026-12-14). Decrypting with a passphrase tries every password stanza. Without a limit, a hostile file with 64 stanzas at the ceiling could demand about 40 min (estimated). With the limit the worst case is 4 × the ceiling, about 2.6 min (estimated). Rejected alternatives: a cap on total iterations across stanzas (couples stanzas calibrated on different machines and is harder to explain), and documentation only (leaves the 40-min case). Four passphrases per file is ample for one user. The 64-stanza total, the 600,000 floor and the 2^26 per-stanza ceiling are unchanged.
 8. **Temporary-file name.** The name starts with a dot and the file is deleted on close. The Windows HIDDEN attribute is not used, because attributes belong to the file and the committed hard link would inherit it.
-9. **Generated passphrases.** The EFF large wordlist is needed for `pqmax passphrase` and for 8-word passphrases. The crates.io package `eff-wordlist` is AGPL-3.0 and pulls in `rand`, so it was not adopted. Fetching the list from eff.org needs the Director's approval. Until then the command reports "unsupported" and users type at least 20 characters.
+9. **Generated passphrases.** The EFF large wordlist is needed for `pqmax passphrase` and for 8-word passphrases. The crates.io package `eff-wordlist` is AGPL-3.0 and pulls in `rand`, so it was not adopted. Fetching the list from eff.org is outside the mission's allowed download sources and awaits the owner's decision (via the Director, 2026-12-14). Until then the command reports "unsupported" and users type at least 20 characters.
 10. **FIPS module as a DLL.** On Windows, aws-lc-fips-sys builds the FIPS module as `aws_lc_fips_0_14_5_crypto.dll`. `scripts/package.ps1` ships it next to `pqmax.exe` with SHA-256 sums.
 
 ## 11. Worked example: `tests/golden/standard/public-key.pqx`

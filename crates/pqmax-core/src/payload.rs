@@ -322,6 +322,17 @@ pub fn encrypt_stream<R: Read, W: Write>(
             format::MAX_STANZAS
         )));
     }
+    let passwords = req
+        .recipients
+        .iter()
+        .filter(|r| matches!(r, RecipientSpec::Passphrase { .. }))
+        .count();
+    if passwords > format::MAX_PASSWORD_STANZAS {
+        return Err(Error::KdfParams(format!(
+            "{passwords} passphrase recipients; a file holds at most {} password stanzas",
+            format::MAX_PASSWORD_STANZAS
+        )));
+    }
     validate_name(&meta.name)?;
     for r in &req.recipients {
         if let RecipientSpec::Public(p) = r {

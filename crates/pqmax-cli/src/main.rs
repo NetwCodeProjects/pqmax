@@ -148,7 +148,7 @@ fn remedy(e: &Error) -> &'static str {
         }
         Error::Unsupported(_) => "use a build that supports this feature; nothing was written",
         Error::KdfParams(_) => {
-            "the password stanza asks for work outside the allowed range; the file may have been tampered with"
+            "the password stanzas ask for more key-derivation work than allowed (iterations or stanza count); the file may have been tampered with"
         }
         Error::NoKey => "use the secret key or passphrase the file was encrypted to",
         Error::BadKey(_) => "obtain a valid public key from the recipient",

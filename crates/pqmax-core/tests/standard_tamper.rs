@@ -816,3 +816,95 @@ fn wrong_key_and_wrong_password() {
         println!("TAMPER | {what} | refused: {} | \"{e}\"", class(&e));
     }
 }
+
+/// Test passphrases for the password-stanza limit (test data only).
+const PASS_C: &[u8] = b"pqmax test passphrase charlie 0003";
+const PASS_D: &[u8] = b"pqmax test passphrase delta 00004";
+
+fn pw(p: &[u8]) -> RecipientSpec<'_> {
+    RecipientSpec::Passphrase {
+        passphrase: p,
+        iterations: PBKDF2_MIN_ITERATIONS,
+    }
+}
+
+/// At most 4 password stanzas per file (FORMAT.md §3.3, §10 choice 7; Director 2026-12-14).
+#[test]
+fn password_stanza_limit() {
+    let data = content(1000, 11);
+    let m = meta("pw4.bin", data.len());
+    let four = EncryptRequest {
+        recipients: vec![pw(PASS_A), pw(PASS_B), pw(PASS_C), pw(PASS_D)],
+        signer: None,
+        secret_key_file: false,
+    };
+    let file = encrypt_mem(&four, &m, &data);
+    let h = header_len(&file);
+    assert_eq!(h, 82 + 4 * (5 + 116) + 48);
+
+    // Exactly 4: the passphrase of the 4th stanza opens the file (every stanza is tried).
+    let bench = Bench::new("pwlimit");
+    fs::write(&bench.input, &file).unwrap();
+    let t0 = Instant::now();
+    let (path, _) = payload::decrypt_file(
+        &bench.input,
+        &Destination::Dir(bench.out.clone()),
+        &Identity::Passphrase(PASS_D),
+        None,
+    )
+    .unwrap();
+    let el4 = t0.elapsed();
+    assert_eq!(fs::read(&path).unwrap(), data);
+    fs::remove_file(&path).unwrap();
+    println!(
+        "TAMPER | 4 password stanzas, passphrase matches the 4th | decrypts in {:.2} s (measured, 4 PBKDF2 runs at 600,000) | ok",
+        el4.as_secs_f64()
+    );
+
+    // 5 password stanzas, crafted by duplicating stanza 0 and raising the count.
+    let mut five = file[..82].to_vec();
+    five[80..82].copy_from_slice(&5u16.to_be_bytes());
+    five.extend_from_slice(&file[82..82 + 121]);
+    five.extend_from_slice(&file[82..]);
+    let t0 = Instant::now();
+    let e = bench.refuse(
+        &five,
+        &Identity::Passphrase(PASS_A),
+        None,
+        false,
+        "5 password stanzas",
+    );
+    let el5 = t0.elapsed();
+    assert!(
+        matches!(e, Error::KdfParams(_)),
+        "expected KdfParams, got {e}"
+    );
+    assert!(
+        e.to_string().contains("header: 5 password stanzas (max 4)"),
+        "{e}"
+    );
+    // One PBKDF2 run at the floor takes ~0.3 s here; refusal far below that proves no derivation ran.
+    assert!(
+        el5 < Duration::from_millis(100),
+        "refused after {el5:?}; must be before any derivation"
+    );
+    println!(
+        "TAMPER | 5 password stanzas | refused before any derivation in {:.1} ms (measured, incl. file I/O) | \"{e}\"",
+        el5.as_secs_f64() * 1e3
+    );
+
+    // Encrypting to 5 passphrases is refused, with nothing written.
+    let req5 = EncryptRequest {
+        recipients: vec![pw(PASS_A), pw(PASS_B), pw(PASS_C), pw(PASS_D), pw(PASS_A)],
+        signer: None,
+        secret_key_file: false,
+    };
+    let mut out = Vec::new();
+    let r = payload::encrypt_stream(&req5, &m, &mut &data[..], &mut out);
+    assert!(
+        matches!(r, Err(Error::KdfParams(_))),
+        "encrypt to 5 passphrases must be refused"
+    );
+    assert!(out.is_empty(), "nothing written");
+    println!("TAMPER | encrypt to 5 passphrases | refused, nothing written | ok");
+}

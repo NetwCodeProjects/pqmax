@@ -121,7 +121,7 @@ There is no serde, no network crate and no `aws-lc-sys` in the shipped tree (`ev
 - The parser refuses a stored count outside [600,000, 2^26] before any derivation, with an error that names the stanza and the field (exit 5). The encoder refuses the same.
 - Calibration measured 2,049,000 iterations for 1 s + 10 % on this PC, so the ceiling is about 33× that count.
 - Worst single tamper case measured: 24.54 s, at a flipped stored count of 34,154,432, with 4 threads busy. A stanza at the ceiling is estimated at about 39 s.
-- Open for the Director: a hostile file can carry 64 password stanzas (FORMAT.md §10, choice 7).
+- **At most 4 password stanzas per file** (Director, 2026-12-14): refused by the parser before any derivation and by the encoder; worst case 4 × the ceiling, about 2.6 min (estimated). See FORMAT.md §3.3 and §10 choice 7. Test: `standard_tamper.rs::password_stanza_limit`.
 
 **Signer key on decrypt (`--signer <pub>`).** This is an addition to SPEC §7, because the signature block holds only the signer's fingerprint (SPEC §6.6). A signed file without `--signer` is refused (exit 8), and so is `--signer` on an unsigned file. Both signatures must verify.
 
@@ -159,7 +159,7 @@ There is no serde, no network crate and no `aws-lc-sys` in the shipped tree (`ev
 
 This is a cross-check, not a KAT.
 
-**Passphrase generation waits for a decision.** `eff-wordlist` 1.0.3 (crates.io) is AGPL-3.0 and depends on `rand` 0.8, so it is not adopted. Fetching the list from eff.org needs the Director's approval. Until then, `pqmax passphrase` reports "unsupported" (exit 4), and new passphrases must have at least 20 characters.
+**Passphrase generation waits for a decision.** `eff-wordlist` 1.0.3 (crates.io) is AGPL-3.0 and depends on `rand` 0.8, so it is not adopted. Fetching the list from eff.org is outside MISSION §3's allowed download sources, so the Director has taken it to the owner (2026-12-14); it is not approved yet, and no copy of the list is used. Until the owner decides, `pqmax passphrase` reports "unsupported" (exit 4), and new passphrases must have at least 20 characters.
 
 ### Inherited rules: where each is tested
 
