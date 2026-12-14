@@ -1,0 +1,12 @@
+[workspace]
+resolver = "3"
+members = ["crates/pqmax-kat"]
+
+[workspace.package]
+edition = "2024"
+rust-version = "1.85"
+publish = false
+license = "UNLICENSED"
+
+[profile.release]
+debug = false
