@@ -378,10 +378,11 @@ fn join(parts: &[&[u8]]) -> Vec<u8> {
 /// Length of the small Max public-key file (100-byte content): 38,377-byte header
 /// + one chunk + 64-byte file tag, fixed by the layout and asserted below.
 const PUB_FILE_LEN: usize = 38_501;
-/// The exhaustive public-key run is split into 4 parts by byte range (each under
-/// 2 h of wall time; the union is every bit of the file). Each part flips a
-/// freshly generated file of the identical layout.
-const PUB_PARTS: usize = 4;
+/// The exhaustive public-key run is split into 12 parts by byte range (each under
+/// 2 h of wall time: a case costs about 0.3 s of CPU, mostly liboqs
+/// decapsulation; the union is every bit of the file). Each part flips a freshly
+/// generated file of the identical layout.
+const PUB_PARTS: usize = 12;
 
 fn exhaustive_pub_part(part: usize) {
     let k = MaxSecret::generate(false).unwrap();
@@ -418,21 +419,30 @@ fn exhaustive_pub_part(part: usize) {
     );
 }
 
-#[test]
-fn exhaustive_bit_flips_max_public_key_file_part_1_of_4() {
-    exhaustive_pub_part(1);
+macro_rules! pub_parts {
+    ($($name:ident = $n:expr;)*) => {
+        $(
+            #[test]
+            fn $name() {
+                exhaustive_pub_part($n);
+            }
+        )*
+    };
 }
-#[test]
-fn exhaustive_bit_flips_max_public_key_file_part_2_of_4() {
-    exhaustive_pub_part(2);
-}
-#[test]
-fn exhaustive_bit_flips_max_public_key_file_part_3_of_4() {
-    exhaustive_pub_part(3);
-}
-#[test]
-fn exhaustive_bit_flips_max_public_key_file_part_4_of_4() {
-    exhaustive_pub_part(4);
+
+pub_parts! {
+    exhaustive_bit_flips_max_public_key_file_part_01_of_12 = 1;
+    exhaustive_bit_flips_max_public_key_file_part_02_of_12 = 2;
+    exhaustive_bit_flips_max_public_key_file_part_03_of_12 = 3;
+    exhaustive_bit_flips_max_public_key_file_part_04_of_12 = 4;
+    exhaustive_bit_flips_max_public_key_file_part_05_of_12 = 5;
+    exhaustive_bit_flips_max_public_key_file_part_06_of_12 = 6;
+    exhaustive_bit_flips_max_public_key_file_part_07_of_12 = 7;
+    exhaustive_bit_flips_max_public_key_file_part_08_of_12 = 8;
+    exhaustive_bit_flips_max_public_key_file_part_09_of_12 = 9;
+    exhaustive_bit_flips_max_public_key_file_part_10_of_12 = 10;
+    exhaustive_bit_flips_max_public_key_file_part_11_of_12 = 11;
+    exhaustive_bit_flips_max_public_key_file_part_12_of_12 = 12;
 }
 
 /// The exhaustive password-stanza run in 3 parts by byte range (each under 2 h;
@@ -572,8 +582,8 @@ fn exhaustive_parts_cover_every_bit() {
 
 /// File tag: every bit. Signature block: every bit of the first 64 bytes
 /// (fingerprint) and the last 16 (AEAD tag), and every 7th bit in between.
-#[test]
-fn bounded_bit_flips_signature_block_and_file_tag() {
+/// The bounded set in 2 halves (by position in the bit list), each under 2 h.
+fn bounded_sig_part(half: usize) {
     let k = MaxSecret::generate(false).unwrap();
     let s = MaxSecret::generate(true).unwrap();
     let data = content(100, 2);
@@ -598,21 +608,45 @@ fn bounded_bit_flips_signature_block_and_file_tag() {
     let mut bits: Vec<usize> = (tag_at * 8..(sig_at + 64) * 8).collect();
     bits.extend(((sig_at + 64) * 8..(total - 16) * 8).step_by(7));
     bits.extend((total - 16) * 8..total * 8);
+    let all = bits.len();
+    let mid = all / 2;
+    let bits: Vec<usize> = if half == 1 {
+        bits[..mid].to_vec()
+    } else {
+        bits[mid..].to_vec()
+    };
     let t0 = Instant::now();
-    let f = flip_bits_pub("flip-sig", &file, &bits, &regions, &k, Some(&s.public));
+    let f = flip_bits_pub(
+        &format!("flip-sig{half}"),
+        &file,
+        &bits,
+        &regions,
+        &k,
+        Some(&s.public),
+    );
     assert_eq!(f.cases, bits.len() as u64);
     print_tally(
-        "signed Max file, file tag and signature block",
+        &format!("signed Max file, file tag and signature block, half {half} of 2"),
         &f,
         &regions,
     );
     println!(
-        "TAMPER-MAX | signed Max file ({total} bytes) | {} single-bit flips: every bit of the file tag, the sealed fingerprint and the AEAD tag, every 7th bit of the {} sealed signature bytes | {} refused, 0 accepted | {DISK} | {:.1} s on {THREADS} threads (measured)",
+        "TAMPER-MAX | signed Max file ({total} bytes), half {half} of 2 | {} of the {all} bounded single-bit flips (every bit of the file tag, the sealed fingerprint and the AEAD tag; every 7th bit of the {} sealed signature bytes) | {} refused, 0 accepted | {DISK} | {:.1} s on {THREADS} threads (measured)",
         f.cases,
         max::SIG_PLAIN_LEN - 64,
         f.cases,
         t0.elapsed().as_secs_f64()
     );
+}
+
+#[test]
+fn bounded_bit_flips_signature_block_and_file_tag_half_1_of_2() {
+    bounded_sig_part(1);
+}
+
+#[test]
+fn bounded_bit_flips_signature_block_and_file_tag_half_2_of_2() {
+    bounded_sig_part(2);
 }
 
 /// Re-seals the signature block with one signature replaced, so only the

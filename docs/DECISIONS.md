@@ -224,6 +224,15 @@ There is still no serde and no network crate.
 
 **Measured work (A15).** One Max password-stanza derivation at the floor (Argon2id 2 GiB, t=4, p=4 → PBKDF2 600,000 → key file → KDF) took 6.91 s, with a peak working set of 2,054 MiB (whole process, PID recorded in `evidence/m3`). The exhaustive password-stanza flip run is estimated at about 2.5 h, under the 12 h threshold, so it ran serialized at below-normal priority (`evidence/m3/summary.md`).
 
+**Evidence run in parts.** One background run on this PC is limited to 2 h, and the full workspace run is estimated at about 4.5 h. The evidence therefore runs as parts from one commit, appended to `evidence/m3/test-results.txt`:
+- A: the whole workspace except the long Max flip tests;
+- S1–S2: the signature-block flips, in 2 halves;
+- P01–P12: the exhaustive public-key flips in 12 byte ranges (a case costs about 0.3 s of CPU, mostly liboqs decapsulation in portable C);
+- W1–W3: the exhaustive password-stanza flips in 3 byte ranges;
+- Z: lint.
+
+The union is the plan's `cargo test --release -j 4 --workspace -- --test-threads=1` test set. The test `exhaustive_parts_cover_every_bit` checks that the ranges cover every byte. Each part flips a freshly generated file of the identical layout. No test or check was weakened.
+
 **Claim wording for Max.** The FIPS claim is the Standard one (above). The Max-only algorithms (FrodoKEM, Classic McEliece, HQC, SLH-DSA, XChaCha20, XChaCha20-Poly1305, Serpent, Argon2id, KMAC256 from tiny-keccak, the XOR combiner and the RNG mix) claim no FIPS credit. Max as a whole is "AWS-LC FIPS-branch 4.3.0 in FIPS mode for its approved components; not a CMVP-validated configuration on this PC; ML-DSA-87 is not an approved service".
 
 ## M3 corrections to earlier records
