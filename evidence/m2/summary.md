@@ -1,6 +1,7 @@
 # M2 evidence summary (Standard profile)
 
-- Code commit: `da09347d8bb491752e33aeb23fb60c2be8328ba1`. Every file below comes from this commit; later commits change documents and evidence only.
+- Code commit: `01d2b6c` (adds the 4-password-stanza limit). The test-results, lint and cargo-tree files were generated at `cd06bee6108c4162c4a62c2179bf33208c627caa`, whose code is identical to `01d2b6c`; later commits change documents and evidence only. The earlier run at `da09347` is kept in `superseded-da09347/`.
+- Benchmarks, CLI captures and the certified-module check were measured at `da09347`. The only code change since is the password-stanza limit, which does not touch those paths.
 - Cryptographic module: AWS-LC FIPS-branch 4.3.0 in FIPS mode; not a CMVP-validated configuration on this PC; ML-DSA-87 is not an approved service.
 - Every number is **measured** on this PC unless it is marked estimated or cited.
 
@@ -9,7 +10,8 @@
 | `test-results.txt` | Every test in the workspace, with result lines (`scripts/m2-evidence.ps1`; header records the commit, machine, caps and command) |
 | `lint.txt` | `cargo fmt --check` and `cargo clippy -D warnings` for pqmax-core and pqmax-cli |
 | `cargo-tree.txt` | Dependency tree of the shipped crates; aws-lc-rs features; forbidden-crate and `unsafe` checks |
-| `clean-clone-transcript.txt` | Clean clone, bootstrap with new vendor and target folders, full `cargo test` (passed) |
+| `clean-clone-transcript.txt` | Clean clone of `da09347`, bootstrap with new vendor and target folders, full `cargo test` (passed) |
+| `clean-clone-transcript-cd06bee.txt` | The same proof repeated at `cd06bee` (§7) |
 | `clean-clone-attempt1-transcript.txt` | First clean-clone attempt (failed on a CRLF bug in the new build check; kept as found) |
 | `certified-module-check.txt` | AWS-LC FIPS 3.1.0 check (OI-2) |
 | `cli-captures.txt` | CLI help, normal runs, failures and redirected output at 120 and 60 columns, with NO_COLOR and --no-color |
@@ -19,16 +21,16 @@
 
 | Crate | Test binary | Tests passed / failed | Time (measured) |
 |---|---|---:|---:|
-| pqmax-cli | `tests/cli.rs` | 7 / 0 | 20.4 s |
-| pqmax-core | `tests/standard_roundtrip.rs` | 15 / 0 | 17.0 s |
-| pqmax-core | `tests/standard_tamper.rs` | 9 / 0 | 244.4 s |
-| pqmax-kat | `tests/api_probe.rs` (M1) | 3 / 0 | 0.0 s |
+| pqmax-cli | `tests/cli.rs` | 7 / 0 | 19.3 s |
+| pqmax-core | `tests/standard_roundtrip.rs` | 15 / 0 | 15.6 s |
+| pqmax-core | `tests/standard_tamper.rs` | 10 / 0 | 252.5 s |
+| pqmax-kat | `tests/api_probe.rs` (M1) | 3 / 0 | 0.1 s |
 | pqmax-kat | `tests/cross_checks.rs` (M1) | 2 / 0 | 1.4 s |
-| pqmax-kat | `tests/kat_awslc.rs` (M1) | 22 / 0 | 168.4 s |
-| pqmax-kat | `tests/kat_oqs.rs` (M1) | 7 / 0 | 137.6 s |
-| pqmax-kat | `tests/kat_rustcrypto.rs` (M1) | 9 / 0 | 0.4 s |
-| pqmax-kat | `tests/m2_wycheproof_mldsa.rs` (M2) | 17 / 0 | 7.2 s |
-| **total** | | **91 / 0** | wall time 719 s, exit status 0 |
+| pqmax-kat | `tests/kat_awslc.rs` (M1) | 22 / 0 | 153.1 s |
+| pqmax-kat | `tests/kat_oqs.rs` (M1) | 7 / 0 | 123.9 s |
+| pqmax-kat | `tests/kat_rustcrypto.rs` (M1) | 9 / 0 | 0.3 s |
+| pqmax-kat | `tests/m2_wycheproof_mldsa.rs` (M2) | 17 / 0 | 6.8 s |
+| **total** | | **92 / 0** | wall time 588 s, exit status 0 |
 
 The M1 known-answer rows reproduce exactly at this commit:
 
@@ -41,7 +43,7 @@ The M1 known-answer rows reproduce exactly at this commit:
 | Case | Result |
 |---|---|
 | Public key, sizes 0, 1, 65,535, 65,536, 65,537, 3×65,536 (196,608), plus 65,493 / 65,494 / 65,495 / 131,030 (stream-boundary sizes: metadata + contents = one chunk exactly, one byte over, two chunks exactly) | all byte-exact; file sizes 1,986 … 198,642 bytes |
-| 1 GiB streamed through the file API, below-normal priority | encrypt 5.5 s (187 MiB/s), decrypt 3.2 s (319 MiB/s), SHA-256 equal (measured, includes disk I/O on E:) |
+| 1 GiB streamed through the file API, below-normal priority | encrypt 4.9 s (207 MiB/s), decrypt 2.9 s (353 MiB/s), SHA-256 equal (measured, includes disk I/O on E:) |
 | 2 public keys + 1 passphrase | each recipient opens it; the other keys are refused |
 | Password (PBKDF2 at the floor, 600,000) | decrypt 0.32 s |
 | Signed (ML-DSA-87 + ECDSA P-384), sizes 0, 65,536, 200,000 | right signer accepted; wrong signer and missing `--signer` refused |
@@ -56,20 +58,21 @@ Each case runs `decrypt_file` into a folder of its own. Afterwards, the test che
 
 | Group | Cases | Refused as (error class: count) |
 |---|---:|---|
-| Every single-bit flip of a 2,086-byte public-key file (100-byte content) | 16,688 | by region: magic Malformed 64; version Unsupported 16; profile Malformed 8; flags Malformed 7 + Signature 1; file salt NoKey 256; payload salt HeaderAuth 256; chunk size Malformed 32; stanza count Malformed 16; stanza type Malformed 7 + Unsupported 1; stanza length Malformed 32; ML-KEM ciphertext NoKey 12,544; ECDH ephemeral NoKey 776; wrapped FK NoKey 640; header MAC HeaderAuth 384; chunk 0 Chunk 1,264; file tag FileTag 384. 36.9 s on 4 threads; slowest case 50.2 ms |
-| Every bit of the file tag and signature block of a 6,890-byte signed file | 38,808 | FileTag 384, Signature 38,424. 88.9 s |
-| Every bit of a password stanza (type, length, salt, iterations, wrapped FK) at the real floor of 600,000 | 968 | type Malformed 7 + Unsupported 1; length Malformed 32; salt NoKey 256; iterations KdfParams 14 + NoKey 18; wrapped FK NoKey 640. 114.5 s on 4 threads |
+| Every single-bit flip of a 2,086-byte public-key file (100-byte content) | 16,688 | by region: magic Malformed 64; version Unsupported 16; profile Malformed 8; flags Malformed 7 + Signature 1; file salt NoKey 256; payload salt HeaderAuth 256; chunk size Malformed 32; stanza count Malformed 16; stanza type Malformed 7 + Unsupported 1; stanza length Malformed 32; ML-KEM ciphertext NoKey 12,544; ECDH ephemeral NoKey 776; wrapped FK NoKey 640; header MAC HeaderAuth 384; chunk 0 Chunk 1,264; file tag FileTag 384. 38.8 s on 4 threads; slowest case 25.9 ms |
+| Every bit of the file tag and signature block of a 6,890-byte signed file | 38,808 | FileTag 384, Signature 38,424. 90.9 s |
+| Every bit of a password stanza (type, length, salt, iterations, wrapped FK) at the real floor of 600,000 | 968 | type Malformed 7 + Unsupported 1; length Malformed 32; salt NoKey 256; iterations KdfParams 14 + NoKey 18; wrapped FK NoKey 640. 115.2 s on 4 threads |
 | Truncation, unsigned 4-chunk file (every chunk boundary, +1, +16, mid-chunk, last byte, header, tag) | 33 | Chunk 19, Truncated 14 |
 | Truncation, signed 4-chunk file (as above, plus signature block) | 38 | Chunk 24, Truncated 14 |
 | Chunks dropped, duplicated, swapped, reversed, rotated, last replaced, spliced from another file to the same key | 18 | Chunk 18 |
 | Headers, stanzas, file tags and signature blocks swapped between files (including a password stanza transplanted between two files with the same passphrase, which only the header MAC can catch) | 11 | Chunk 3, FileTag 1, HeaderAuth 4, NoKey 2, Signature 1 |
 | Bytes appended (1, 16, 47, 48, the tag again, the last chunk again, a full chunk; signed and unsigned) | 14 | Chunk 14 |
-| Stored iterations 0, 1, 100,000, 599,999, 67,108,865, 2^30, 2^32−1 | 7 | KdfParams 7; each refused in 6.2–11.8 ms including file I/O; every message names stanza 0 and the field |
+| Stored iterations 0, 1, 100,000, 599,999, 67,108,865, 2^30, 2^32−1 | 7 | KdfParams 7; each refused in 6.4–17.9 ms including file I/O; every message names stanza 0 and the field |
+| Password-stanza limit (`password_stanza_limit`): a crafted file with 5 password stanzas; encrypting to 5 passphrases | 2 | 5-stanza file: KdfParams, `header: 5 password stanzas (max 4)`, refused in 7.8 ms before any derivation (one PBKDF2 run at the floor takes ~0.3 s), nothing on disk. Encrypt: KdfParams, nothing written. A 4-stanza file opens with the 4th stanza's passphrase in 1.58 s (4 PBKDF2 runs at 600,000) |
 | Wrong key and wrong passphrase (public-key file with another key or a passphrase; password file with a wrong passphrase or a key; signed file with another signer's key or a key without signature keys; wrong recipient) | 7 | NoKey 5, Signature 2 |
 | Ctrl+C during a 1 GiB decrypt (real CTRL_C_EVENT; `cli.rs`) | 1 | pqmax exit 0xC000013A (−1073741510); output folder empty |
 | Hard kill (TerminateProcess) during a 1 GiB decrypt (`cli.rs`) | 1 | output folder empty |
 
-**Maximum duration of one password-stanza tamper case: 22.58 s** (measured, with 4 worker threads busy). The case was bit 953, which flips the stored count to 34,154,432, below the ceiling. An earlier development run measured 24.54 s for the same case. The ceiling bounds the worst case at about 36–39 s per stanza (estimated, `benchmarks.txt`).
+**Maximum duration of one password-stanza tamper case: 22.45 s** (measured, with 4 worker threads busy; 22.58 s at `da09347`, 24.54 s in a development run). The case was bit 953, which flips the stored count to 34,154,432, below the ceiling. The ceiling bounds one stanza at about 36–39 s (estimated, `benchmarks.txt`). With at most 4 password stanzas per file, the worst case for a passphrase holder is 4 × that, about 2.4–2.6 min (estimated: the single-stanza figure scaled ×4).
 
 ## 4. Wycheproof (C2SP/wycheproof @ `c0cfeee0654850a5f407628a00381e6e685227cd`; 22 files in `tests/vectors/MANIFEST.md`)
 
@@ -140,6 +143,8 @@ Messages in each direction include the empty message, 1 MiB and 65,537 bytes; th
 | bootstrap again | "reused (commit IDs and patched hash verified)" (idempotent) |
 | `cargo test --release -j 4 -- --test-threads=1` | **exit 0 after 726 s** (full build from nothing + all 91 tests) |
 | `git status` in the clone afterwards | clean (0 lines) |
+
+**Repeated at `cd06bee`** (code `01d2b6c`; `clean-clone-transcript-cd06bee.txt`): new folders `E:\pqcc-m2c\{repo,v,t}`, fresh vendor clone with PR #52 verified, bootstrap 70 s, second bootstrap reused the tree, `cargo test --release -j 4 -- --test-threads=1` **exit 0 after 879 s** (all 92 tests), `git status` clean.
 
 Attempt 1 (`E:\pqcc-m2`, `clean-clone-attempt1-transcript.txt`) failed. The new pqmax-kat check matched Cargo.lock with LF-only patterns, while the clone's `core.autocrlf` checkout has CRLF line endings. Commit `da09347` fixed it with line-based parsing, and attempt 2 passed.
 

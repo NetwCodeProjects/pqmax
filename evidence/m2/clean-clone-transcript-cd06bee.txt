@@ -1,0 +1,323 @@
+# M2 clean-clone proof repeated at cd06bee (code = 01d2b6c, the 4-password-stanza limit). Passed.
+# pwsh -NoProfile -File scratch/m2/clean-clone.ps1 -Source <workspace pqmax> -Root E:\pqcc-m2c  (new empty folders for clone, vendor tree and target), below-normal priority. stderr of the run was empty.
+
+
+## environment before bootstrap (fresh pwsh -NoProfile session)  [2026-12-14T00:00:33-08:00]
+PROCESSOR_ARCHITECTURE=  CARGO_TARGET_DIR=  LIBCLANG_PATH=
+nasm on PATH: False
+vendor dir E:\pqcc-m2c\v exists and is empty: True
+target dir E:\pqcc-m2c\t exists: False
+
+## git clone E:\CAD-FILES\orchestra\runtime\workspaces\08ba808e-d466-420c-8af4-c725f9cbf063\engineer\b6db5e71-7871-5677-9fbd-568d561ab44e\pqmax E:\pqcc-m2c\repo  [2026-12-14T00:00:33-08:00]
+HEAD cd06bee6108c4162c4a62c2179bf33208c627caa evidence/m2: keep the da09347 run as superseded before regenerating from 01d2b6c
+untracked .cargo in clone: False
+
+## . ./scripts/bootstrap.ps1 -VendorPath E:\pqcc-m2c\v -TargetDir E:\pqcc-m2c\t  [2026-12-14T00:00:38-08:00]
+pqmax       E:\pqcc-m2c\repo
+liboqs      E:\pqcc-m2c\v  [fresh clone, PR #52 applied and verified]
+target      E:\pqcc-m2c\t
+config      E:\pqcc-m2c\repo\.cargo\config.toml
+
+Test        cargo test --release -j 4 -- --test-threads=4
+bootstrap took 70 s
+PROCESSOR_ARCHITECTURE=AMD64  CARGO_TARGET_DIR=E:\pqcc-m2c\t  LIBCLANG_PATH=E:\tools\llvm\clang+llvm-23.1.7-x86_64-pc-windows-msvc\bin  CMAKE_BUILD_PARALLEL_LEVEL=4
+plat_local.h SHA-256: affe337c8e750a208081ba14d518e63a4ba5c595b5c73d781c0a1261c0eefa8a
+
+## bootstrap again (idempotent reuse)  [2026-12-14T00:01:47-08:00]
+pqmax       E:\pqcc-m2c\repo
+liboqs      E:\pqcc-m2c\v  [reused (commit IDs and patched hash verified)]
+target      E:\pqcc-m2c\t
+config      E:\pqcc-m2c\repo\.cargo\config.toml
+
+Test        cargo test --release -j 4 -- --test-threads=4
+
+## cargo test --release -j 4 -- --test-threads=1  [2026-12-14T00:01:57-08:00]
+   Compiling proc-macro2 v1.0.107
+   Compiling quote v1.0.47
+   Compiling unicode-ident v1.0.27
+   Compiling glob v0.3.4
+   Compiling memchr v2.8.4
+   Compiling cmov v0.5.4
+   Compiling clang-sys v1.9.1
+   Compiling libc v0.2.191
+   Compiling ctutils v0.4.9
+   Compiling aho-corasick v1.1.5
+   Compiling minimal-lexical v0.2.1
+   Compiling windows-link v0.2.1
+   Compiling regex-syntax v0.8.12
+   Compiling libloading v0.8.9
+   Compiling nom v7.1.3
+   Compiling shlex v2.0.1
+   Compiling regex-automata v0.4.19
+   Compiling cexpr v0.6.0
+   Compiling rustc-hash v2.1.4
+   Compiling bitflags v2.13.2
+   Compiling log v0.4.35
+   Compiling find-msvc-tools v0.1.18
+   Compiling typenum v1.20.1
+   Compiling cc v1.14.0
+   Compiling hybrid-array v0.4.16
+   Compiling regex v1.13.2
+   Compiling syn v3.0.10
+   Compiling cmake v0.1.58
+   Compiling prettyplease v0.3.0
+   Compiling rand_core v0.10.1
+   Compiling bindgen v0.73.2
+   Compiling crypto-common v0.2.2
+   Compiling dunce v1.0.5
+   Compiling cpufeatures v0.3.2
+   Compiling block-buffer v0.12.2
+   Compiling aws-lc-rs v1.20.0
+   Compiling zeroize v1.9.2
+   Compiling cfg-if v1.0.5
+   Compiling const-oid v0.10.3
+   Compiling prettyplease v0.2.37
+   Compiling digest v0.11.3
+   Compiling syn v2.0.119
+   Compiling either v1.19.0
+   Compiling bindgen v0.72.1
+   Compiling itertools v0.13.0
+   Compiling inout v0.2.6
+   Compiling shlex v1.3.0
+   Compiling build-deps v0.1.4
+   Compiling getrandom v0.4.4
+   Compiling pkg-config v0.3.34
+   Compiling autocfg v1.5.2
+   Compiling cipher v0.5.2
+   Compiling num-traits v0.2.19
+   Compiling zmij v1.0.23
+   Compiling serde_core v1.0.230
+   Compiling sha2 v0.11.3
+   Compiling keccak v0.2.3
+   Compiling base64ct v1.8.3
+   Compiling crunchy v0.2.4
+   Compiling serde_json v1.0.157
+   Compiling sponge-cursor v0.1.0
+   Compiling aws-lc-fips-sys v0.14.5
+   Compiling phc v0.6.1
+   Compiling pqmax-kat v0.1.0 (E:\pqcc-m2c\repo\crates\pqmax-kat)
+   Compiling universal-hash v0.6.1
+   Compiling oqs v0.11.0 (E:\pqcc-m2c\v\oqs)
+   Compiling itoa v1.0.19
+   Compiling oqs-sys v0.11.0+liboqs-0.16.0-rc1 (E:\pqcc-m2c\v\oqs-sys)
+   Compiling tiny-keccak v2.0.2
+   Compiling cty v0.2.2
+   Compiling cstr_core v0.2.6
+   Compiling poly1305 v0.9.1
+   Compiling module-lattice v0.2.7
+   Compiling password-hash v0.6.1
+   Compiling shake v0.1.0
+   Compiling sha3 v0.12.0
+   Compiling chacha20 v0.10.2
+   Compiling aead v0.6.1
+   Compiling hmac v0.13.0
+   Compiling blake2 v0.11.0
+   Compiling kem v0.3.0
+   Compiling pqmax-core v0.2.0 (E:\pqcc-m2c\repo\crates\pqmax-core)
+   Compiling ml-kem v0.3.8
+   Compiling argon2 v0.6.0
+   Compiling pbkdf2 v0.13.0
+   Compiling chacha20poly1305 v0.11.0
+   Compiling ctr v0.10.1
+   Compiling serpent v0.6.0
+   Compiling subtle v2.6.1
+   Compiling windows-sys v0.61.2
+   Compiling terminal_size v0.4.4
+   Compiling heck v0.5.0
+   Compiling clap_lex v1.1.2
+   Compiling anstyle v1.0.15
+   Compiling clap_derive v4.6.9
+   Compiling clap_builder v4.6.10
+   Compiling rtoolbox v0.0.6
+   Compiling rpassword v7.5.5
+   Compiling clap v4.6.10
+   Compiling pqmax-cli v0.2.0 (E:\pqcc-m2c\repo\crates\pqmax-cli)
+warning: linker stdout: LINK : warning LNK4098: defaultlib 'LIBCMT' conflicts with use of other libs; use /NODEFAULTLIB:library
+  |
+  = note: `#[warn(linker_messages)]` on by default
+
+warning: `pqmax-kat` (example "slh_probe") generated 1 warning
+warning: `pqmax-kat` (test "kat_oqs") generated 1 warning (1 duplicate)
+warning: `pqmax-kat` (test "m2_wycheproof_mldsa") generated 1 warning (1 duplicate)
+warning: `pqmax-kat` (test "cross_checks") generated 1 warning (1 duplicate)
+    Finished `release` profile [optimized] target(s) in 2m 17s
+     Running unittests src\main.rs (E:\pqcc-m2c\t\release\build\pqmax-cli/ffd5f92c059c9ba1\out\pqmax-ffd5f92c059c9ba1.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\cli.rs (E:\pqcc-m2c\t\release\build\pqmax-cli/f9a16804c456c69b\out\cli-f9a16804c456c69b.exe)
+
+running 7 tests
+test colour_rules_and_column_width ... ok
+test ctrl_c_and_kill_during_large_decrypt_leave_nothing ... ok
+test exit_codes_by_failure_class ... ok
+test golden_files_decrypt_through_the_cli ... ok
+test help_version_and_usage_errors ... ok
+test keygen_encrypt_decrypt_roundtrip ... ok
+test max_only_factors_and_profiles_refused ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 19.49s
+
+     Running unittests src\lib.rs (E:\pqcc-m2c\t\release\build\pqmax-core/df371bf93bfbc5aa\out\pqmax_core-df371bf93bfbc5aa.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\standard_roundtrip.rs (E:\pqcc-m2c\t\release\build\pqmax-core/a8c7d1b05155ce5f\out\standard_roundtrip-a8c7d1b05155ce5f.exe)
+
+running 15 tests
+test file_api_restores_name_and_mtime ... ok
+test golden_files_decrypt_byte_exactly ... ok
+test golden_header_layout_matches_format_md ... ok
+test golden_keys_have_expected_fingerprints ... ok
+test multiple_recipients ... ok
+test one_gib_streamed ... ok
+test password_recipient ... ok
+test rule_cnsa_secret_first ... ok
+test rule_malformed_mlkem_key_rejected ... ok
+test rule_mldsa_empty_context_signatures ... ok
+test rule_pbkdf2_floor_and_ceiling ... ok
+test rule_unknown_metadata_and_trailing_refused ... ok
+test secret_key_file_roundtrip ... ok
+test signed_files ... ok
+test sizes_public_key ... ok
+
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 15.23s
+
+     Running tests\standard_tamper.rs (E:\pqcc-m2c\t\release\build\pqmax-core/7973137b881146d0\out\standard_tamper-7973137b881146d0.exe)
+
+running 10 tests
+test appended_bytes ... ok
+test chunks_dropped_duplicated_reordered_spliced ... ok
+test exhaustive_bit_flips_password_stanza_at_floor ... ok
+test exhaustive_bit_flips_public_key_file ... ok
+test exhaustive_bit_flips_signature_block_and_file_tag ... ok
+test headers_stanzas_tags_and_signature_blocks_swapped ... ok
+test password_stanza_limit ... ok
+test stored_iterations_below_floor_and_above_ceiling ... ok
+test truncation_at_every_chunk_boundary_and_mid_chunk ... ok
+test wrong_key_and_wrong_password ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 421.42s
+
+     Running unittests src\lib.rs (E:\pqcc-m2c\t\release\build\pqmax-kat/a5d3f831df76b3ec\out\pqmax_kat-a5d3f831df76b3ec.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\api_probe.rs (E:\pqcc-m2c\t\release\build\pqmax-kat/0d3995c9174103a3\out\api_probe-0d3995c9174103a3.exe)
+
+running 3 tests
+test fips_mode_and_versions ... ok
+test ml_dsa_87_reachable ... ok
+test ml_kem_1024_reachable ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+     Running tests\cross_checks.rs (E:\pqcc-m2c\t\release\build\pqmax-kat/27aa1c85577e1afe\out\cross_checks-27aa1c85577e1afe.exe)
+
+running 2 tests
+test ml_kem_1024_three_way ... ok
+test pbkdf2_sha384_sha512_cross_check ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.37s
+
+     Running tests\kat_awslc.rs (E:\pqcc-m2c\t\release\build\pqmax-kat/dd76c058da9dcceb\out\kat_awslc-dd76c058da9dcceb.exe)
+
+running 22 tests
+test aes256_gcm_cavp_decrypt ... ok
+test aes256_gcm_cavp_encrypt ... ok
+test aes_gcm_acvp_sample ... ok
+test ec_public_key_validation ... ok
+test ecdh_cavp ... ok
+test ecdsa_sigver_acvp ... ok
+test ecdsa_sigver_cavp ... ok
+test hkdf_rfc5869 ... ok
+test hkdf_sha384_acvp ... ok
+test hkdf_sha512_acvp ... ok
+test hmac_sha384 ... ok
+test hmac_sha512 ... ok
+test kas_ecc_acvp_sample ... ok
+test ml_dsa_87_keygen_acvp ... ok
+test ml_dsa_87_siggen_acvp ... ok
+test ml_dsa_87_sigver_acvp ... ok
+test ml_kem_1024_acvp ... ok
+test pbkdf2_acvp ... ok
+test pbkdf2_rfc7914 ... ok
+test sha2_384 ... ok
+test sha2_512 ... ok
+test sha3_512 ... ok
+
+test result: ok. 22 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 149.11s
+
+     Running tests\kat_oqs.rs (E:\pqcc-m2c\t\release\build\pqmax-kat/2d0751207cc9e051\out\kat_oqs-2d0751207cc9e051.exe)
+
+running 7 tests
+test classic_mceliece_8192128_rsp ... ok
+test frodokem_1344_shake_rsp ... ok
+test hqc_5_rsp ... ok
+test liboqs_identity ... ok
+test ml_kem_1024_liboqs_acvp ... ok
+test slh_dsa_shake_256s_keygen_siggen_acvp ... ok
+test slh_dsa_shake_256s_sigver_acvp ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 124.31s
+
+     Running tests\kat_rustcrypto.rs (E:\pqcc-m2c\t\release\build\pqmax-kat/627fefc797da5aa9\out\kat_rustcrypto-627fefc797da5aa9.exe)
+
+running 9 tests
+test argon2_rfc9106 ... ok
+test hchacha20_draft ... ok
+test kmac256_acvp ... ok
+test kmac_sp800_185_samples ... ok
+test ml_kem_1024_rustcrypto_acvp ... ok
+test serpent_256_nessie ... ok
+test serpent_ctr_construction ... ok
+test xchacha20_draft ... ok
+test xchacha20_poly1305_draft ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.29s
+
+     Running tests\m2_wycheproof_mldsa.rs (E:\pqcc-m2c\t\release\build\pqmax-kat/2a3e20b49b78d37f\out\m2_wycheproof_mldsa-2a3e20b49b78d37f.exe)
+
+running 17 tests
+test ml_dsa_87_cross_check_aws_lc_rs_signs_liboqs_verifies ... ok
+test ml_dsa_87_cross_check_liboqs_signs_aws_lc_rs_verifies ... ok
+test wycheproof_aes_256_gcm ... ok
+test wycheproof_ecdh_p384 ... ok
+test wycheproof_ecdh_p521 ... ok
+test wycheproof_ecdsa_p384_sha384 ... ok
+test wycheproof_ecdsa_p521_sha512 ... ok
+test wycheproof_hkdf_sha384 ... ok
+test wycheproof_hkdf_sha512 ... ok
+test wycheproof_hmac_sha384 ... ok
+test wycheproof_hmac_sha512 ... ok
+test wycheproof_ml_dsa_87_sign_files ... ok
+test wycheproof_ml_dsa_87_verify ... ok
+test wycheproof_ml_kem_1024_decaps ... ok
+test wycheproof_ml_kem_1024_encaps_key_check_and_semi_expanded_decaps ... ok
+test wycheproof_pbkdf2_hmac_sha384 ... ok
+test wycheproof_pbkdf2_hmac_sha512 ... ok
+
+test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.30s
+
+   Doc-tests pqmax_core
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests pqmax_kat
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+cargo test exit 0 after 879 s
+
+## git status in the clone after the run  [2026-12-14T00:16:37-08:00]
+git status lines: 0
