@@ -26,7 +26,7 @@ Claim wording used throughout (owner, M2 plan): **"AWS-LC FIPS-branch 4.3.0 in F
 | XChaCha20-Poly1305 | Max | chacha20poly1305 0.11.0 | pure Rust | Not FIPS | draft-irtf-cfrg-xchacha-03 A.3.1 |
 | Serpent-256 (CTR) | Max | serpent 0.6.0 + ctr 0.10.1 (`Ctr128BE`) | pure Rust | Not FIPS | NESSIE Serpent-256-128 (1284 vectors); CTR construction check |
 | SHA-384 / SHA-512 / SHA3-512 | both | aws-lc-rs 1.20.0 (`digest`) | AWS-LC FIPS-branch 4.3.0 | In the module; not validated here | ACVP SHA2 1.0, SHA3 2.0 (AFT, MCT, LDT) |
-| PBKDF2-HMAC-SHA-384 / SHA-512 | Standard / Max | aws-lc-rs 1.20.0 | AWS-LC FIPS-branch 4.3.0 | In the module (PBKDF on the certificates); not validated here | **Official vectors missing.** RFC 7914 SHA-256 vectors; cross-check vs RustCrypto pbkdf2 0.13.0 |
+| PBKDF2-HMAC-SHA-384 / SHA-512 | Standard / Max | aws-lc-rs 1.20.0 | AWS-LC FIPS-branch 4.3.0 | In the module (PBKDF on the certificates); not validated here | M1: official vectors missing; RFC 7914 SHA-256 vectors and a cross-check vs RustCrypto pbkdf2 0.13.0. **M2: Wycheproof PbkdfTest 58/58 (SHA-384) and 58/58 (SHA-512), 0 failures; the gap is closed** |
 | Argon2id | Max | argon2 0.6.0 | pure Rust | Not FIPS (not an SP 800-132 KDF; PBKDF2 stays the final approved step, SPEC §6.3) | RFC 9106 §5.3 (and §5.1, §5.2) |
 | Random numbers | both / Max | aws-lc-rs `rand`; OS `BCryptGenRandom` (M3) | AWS-LC FIPS-branch 4.3.0 DRBG | In the module; not validated here | No KAT (DRBG not reachable; not in SPEC §9.1) |
 
