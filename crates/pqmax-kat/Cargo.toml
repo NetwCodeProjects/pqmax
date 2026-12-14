@@ -6,6 +6,7 @@ edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true
 license.workspace = true
+build = "build.rs"
 
 # Test-only crate; never shipped. Versions are pinned exactly; docs/DECISIONS.md
 # records why each crate was chosen. [dependencies] holds what src/lib.rs uses.
@@ -35,4 +36,8 @@ tiny-keccak = { version = "=2.0.2", features = ["kmac"] }
 ml-kem = "=0.3.8"
 # PBKDF2-HMAC-SHA-384/512 cross-implementation check (not a KAT; Director 2026-12-14).
 pbkdf2 = { version = "=0.13.0", default-features = false, features = ["hmac"] }
+sha2 = "=0.11.3"
+
+[build-dependencies]
+# build.rs checks the PR #52 patched liboqs by SHA-256; same pinned crate as above.
 sha2 = "=0.11.3"
