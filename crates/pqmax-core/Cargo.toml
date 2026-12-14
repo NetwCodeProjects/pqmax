@@ -1,0 +1,15 @@
+[package]
+name = "pqmax-core"
+version = "0.2.0"
+description = "pqmax file format, key bundles, key derivation and payload (Standard profile)"
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+build = "build.rs"
+
+# Shipped crate: stable aws-lc-rs API only (no `unstable`), no serde, no network crates.
+[dependencies]
+aws-lc-rs = { version = "=1.20.0", default-features = false, features = ["fips", "alloc"] }
+zeroize = "=1.9.2"
+subtle = "=2.6.1"

@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/pqmax-kat"]
+members = ["crates/pqmax-core", "crates/pqmax-cli", "crates/pqmax-kat"]
 
 [workspace.package]
 edition = "2024"
@@ -10,10 +10,3 @@ license = "UNLICENSED"
 
 [profile.release]
 debug = false
-
-# OI-6 (Director decision 2026-12-14, option B): liboqs-rust 7f4f8a7 with liboqs
-# 2966c35 plus exactly slhdsa-c PR #52 (patches/liboqs-slhdsa-pr52.diff), which
-# fixes SLH-DSA on MSVC (liboqs #2516). Recreate with scripts/vendor-liboqs-rust.sh.
-# Short path outside the repo because liboqs source paths exceed MAX_PATH here.
-[patch."https://github.com/open-quantum-safe/liboqs-rust"]
-oqs = { path = "E:/tools/liboqs-rust-pr52/oqs" }
