@@ -284,12 +284,23 @@ fn slh_dsa_shake_256s_keygen_siggen_acvp() {
     let sg = sig::Sig::new(sig::Algorithm::SlhDsaPureShake256s).expect("enabled");
     let file = "acvp/SLH-DSA-keyGen-FIPS205/internalProjection.json";
     let mut keygen = Tally::new("SLH-DSA-SHAKE-256s", LIB, "keyGen", file);
+    // Not a keyGen KAT: signing with the vector's sk builds authentication paths
+    // from SK.seed/PK.seed, and verification under the vector's pk recomputes and
+    // compares PK.root, so a pass shows this build derives the vector's root.
+    let mut consistency = Tally::new("SLH-DSA-SHAKE-256s", LIB, "keyGen vectors: sign(sk)/verify(pk) root consistency (not a KAT)", file);
     for g in groups(&json(file)).iter().filter(|g| s(g, "parameterSet") == "SLH-DSA-SHAKE-256s") {
-        for _ in tests(g) {
+        for t in tests(g) {
             keygen.unreachable("seeded key generation (SK.seed, SK.prf, PK.seed) is not exposed by oqs");
+            let (pk, sk) = (hx(t, "pk"), hx(t, "sk"));
+            let layout = sk[64..96] == hx(t, "pkSeed")[..] && sk[..32] == hx(t, "skSeed")[..] && sk[32..64] == hx(t, "skPrf")[..] && sk[64..] == pk[..];
+            let msg = b"pqmax keyGen consistency";
+            let sig_bytes = sg.sign(msg, sg.secret_key_from_bytes(&sk).expect("sk")).expect("sign");
+            let ok = layout && sg.verify(msg, &sig_bytes, sg.public_key_from_bytes(&pk).expect("pk")).is_ok();
+            consistency.check(n(t, "tcId"), ok, || format!("layout {layout}; signature under vector pk rejected"));
         }
     }
     keygen.finish_any();
+    consistency.finish();
 
     let file = "acvp/SLH-DSA-sigGen-FIPS205/internalProjection.json";
     let mut gen_t = Tally::new("SLH-DSA-SHAKE-256s", LIB, "sigGen", file);

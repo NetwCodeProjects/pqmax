@@ -10,7 +10,10 @@ license.workspace = true
 # Test-only crate; never shipped. Versions are pinned exactly; docs/DECISIONS.md
 # records why each crate was chosen.
 [dependencies]
-aws-lc-rs = { version = "=1.20.0", default-features = false, features = ["fips", "alloc"] }
+# `unstable` is test-only (Director 2026-12-14): it reaches ML-DSA verify_with_context
+# for the non-empty-context ACVP vectors. It adds Rust API surface only; with `fips`
+# the C module is the same aws-lc-fips-sys build. Shipped crates use the stable path.
+aws-lc-rs = { version = "=1.20.0", default-features = false, features = ["fips", "alloc", "unstable"] }
 # liboqs-rust main, pinned by commit (Director decision 2026-12-14, option A).
 # Its oqs-sys bundles liboqs submodule 2966c35 = liboqs 0.16.0 + 11 commits
 # (the crate's "+liboqs-0.16.0-rc1" version string is stale). Built with CMake.
@@ -27,3 +30,6 @@ serde_json = "=1.0.157"
 [dev-dependencies]
 # Cross-check only (SPEC §4, §9.2); never shipped.
 ml-kem = "=0.3.8"
+# PBKDF2-HMAC-SHA-384/512 cross-implementation check (not a KAT; Director 2026-12-14).
+pbkdf2 = { version = "=0.13.0", default-features = false, features = ["hmac"] }
+sha2 = "=0.11.3"

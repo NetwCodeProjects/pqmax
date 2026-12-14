@@ -769,10 +769,24 @@ fn mldsa_reach(g: &Value, t: &Value) -> Result<(), &'static str> {
     if s(g, "preHash") != "pure" {
         return Err("HashML-DSA (pre-hash) is not exposed by aws-lc-rs");
     }
-    if !t["context"].as_str().unwrap_or("").is_empty() {
-        return Err("non-empty context needs PqdsaVerifier::verify_with_context (aws-lc-rs `unstable`, not in the shipped feature set)");
-    }
     Ok(())
+}
+
+const CTX_REJECTED: &str = "non-empty context: verify_with_context (unstable API, test-only) returned Err; the bundled AWS-LC FIPS module 4 rejects non-empty ML-DSA contexts (aws-lc-rs PqdsaVerifier docs)";
+
+/// Verifies one ML-DSA-87 vector. Empty context: stable `UnparsedPublicKey`.
+/// Non-empty context: `unstable::signature::PqdsaVerifier::verify_with_context`
+/// (test crate only). `None` means the module refused the context, which is
+/// recorded as not reachable and never counted as a pass.
+fn mldsa_verify(t: &Value) -> Option<bool> {
+    let (pk, msg, sig) = (hx(t, "pk"), hx(t, "message"), hx(t, "signature"));
+    let ctx = t["context"].as_str().map(hex).unwrap_or_default();
+    if ctx.is_empty() {
+        return Some(signature::UnparsedPublicKey::new(&signature::ML_DSA_87, &pk).verify(&msg, &sig).is_ok());
+    }
+    let parsed = signature::ParsedPublicKey::new(&signature::ML_DSA_87, &pk).expect("pk");
+    let verifier = signature::PqdsaVerifier::new(&parsed).expect("verifier");
+    verifier.verify_with_context(&msg, &ctx, &sig).ok().map(|_| true)
 }
 
 #[test]
@@ -787,10 +801,15 @@ fn ml_dsa_87_sigver_acvp() {
                 continue;
             }
             let want = t["testPassed"].as_bool().expect("testPassed");
-            let got = signature::UnparsedPublicKey::new(&signature::ML_DSA_87, &hx(t, "pk"))
-                .verify(&hx(t, "message"), &hx(t, "signature"))
-                .is_ok();
-            tally.check(n(t, "tcId"), got == want, || format!("expected valid={want} got {got} ({})", s(t, "reason")));
+            let empty_ctx = t["context"].as_str().unwrap_or("").is_empty();
+            match mldsa_verify(t) {
+                // Empty context: accept/reject is decisive both ways.
+                Some(got) if empty_ctx => tally.check(n(t, "tcId"), got == want, || format!("expected valid={want} got {got} ({})", s(t, "reason"))),
+                // Non-empty context accepted: must be a valid vector.
+                Some(_) => tally.check(n(t, "tcId"), want, || format!("accepted an invalid signature ({})", s(t, "reason"))),
+                None if empty_ctx => tally.check(n(t, "tcId"), !want, || format!("rejected a valid signature ({})", s(t, "reason"))),
+                None => tally.unreachable(CTX_REJECTED),
+            }
         }
     }
     tally.finish();
@@ -813,10 +832,12 @@ fn ml_dsa_87_siggen_acvp() {
                 ver.unreachable(why);
                 continue;
             }
-            let got = signature::UnparsedPublicKey::new(&signature::ML_DSA_87, &hx(t, "pk"))
-                .verify(&hx(t, "message"), &hx(t, "signature"))
-                .is_ok();
-            ver.check(n(t, "tcId"), got, || "expected signature rejected".into());
+            let empty_ctx = t["context"].as_str().unwrap_or("").is_empty();
+            match mldsa_verify(t) {
+                Some(true) => ver.check(n(t, "tcId"), true, String::new),
+                None if !empty_ctx => ver.unreachable(CTX_REJECTED),
+                _ => ver.check(n(t, "tcId"), false, || "expected signature rejected".into()),
+            }
         }
     }
     sig_gen.finish_any();
