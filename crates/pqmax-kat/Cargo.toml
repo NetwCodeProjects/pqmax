@@ -21,9 +21,10 @@ serde_json = "=1.0.157"
 # Primitives under test (used by tests/ only). The shipped crates in M2+ declare
 # their own dependencies with these same pinned versions.
 # liboqs-rust main, pinned by commit (Director decision 2026-12-14, option A).
+# `ml_dsa` (M2): the ML-DSA-87 two-way cross-check against aws-lc-rs, test crate only.
 # Its oqs-sys bundles liboqs submodule 2966c35 = liboqs 0.16.0 + 11 commits
 # (the crate's "+liboqs-0.16.0-rc1" version string is stale). Built with CMake.
-oqs = { git = "https://github.com/open-quantum-safe/liboqs-rust", rev = "7f4f8a7217b8c038a4236e106cfbe5268fd82816", default-features = false, features = ["std", "vendored", "frodokem", "classic_mceliece", "hqc", "slh_dsa", "ml_kem"] }
+oqs = { git = "https://github.com/open-quantum-safe/liboqs-rust", rev = "7f4f8a7217b8c038a4236e106cfbe5268fd82816", default-features = false, features = ["std", "vendored", "frodokem", "classic_mceliece", "hqc", "slh_dsa", "ml_kem", "ml_dsa"] }
 serpent = "=0.6.0"
 ctr = "=0.10.1"
 chacha20 = { version = "=0.10.2", features = ["xchacha"] }

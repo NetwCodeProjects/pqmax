@@ -4,6 +4,9 @@ import hashlib, os, sys
 
 ROOT = os.path.join("tests", "vectors")
 ACVP = "c719d09ba78c58c8a2083f0967c23fafb2e088bc"
+# Wycheproof (C2SP), allowed vector source from M2. One pinned commit; every file
+# was checked against its git blob SHA at this commit when downloaded.
+WYCHEPROOF = "c0cfeee0654850a5f407628a00381e6e685227cd"
 CSRC = "https://csrc.nist.gov/CSRC/media/Projects/Cryptographic-Algorithm-Validation-Program/documents"
 ORIGIN = {
     "cavp/gcmEncryptExtIV256.rsp": (f"{CSRC}/mac/gcmtestvectors.zip (member)", "zip sha256 f9fc479e134cde2980b3bb7cddbcb567b2cd96fd753835243ed067699f26a023, retrieved 2026-12-13", "NIST CAVP"),
@@ -35,7 +38,9 @@ for d, _, files in sorted(os.walk(ROOT)):
         if name == "MANIFEST.md":
             continue
         rel = os.path.relpath(os.path.join(d, name), ROOT).replace(os.sep, "/")
-        if rel.startswith("acvp/"):
+        if rel.startswith("wycheproof/"):
+            origin = (f"https://raw.githubusercontent.com/C2SP/wycheproof/{WYCHEPROOF}/testvectors_v1/{name}", f"Wycheproof commit {WYCHEPROOF[:8]} (2026-11-29), retrieved 2026-12-13", "C2SP Wycheproof")
+        elif rel.startswith("acvp/"):
             sub = rel.split("/")[1]
             origin = (f"https://raw.githubusercontent.com/usnistgov/ACVP-Server/{ACVP}/gen-val/json-files/{sub}/internalProjection.json", f"ACVP-Server commit {ACVP[:8]} (2026-12-01)", "NIST ACVP")
         else:
@@ -49,7 +54,8 @@ if missing:
 
 out = ["# Test vector manifest", "",
        "Every file under `tests/vectors/`, byte-exact as downloaded (`.gitattributes` disables line-ending conversion).",
-       f"All ACVP files come from one ACVP-Server commit: `{ACVP}`.", "",
+       f"All ACVP files come from one ACVP-Server commit: `{ACVP}`.",
+       f"All Wycheproof files come from one C2SP/wycheproof commit: `{WYCHEPROOF}`.", "",
        "Regenerate: `python -I scripts/gen_manifest.py`", "",
        "| File | Bytes | SHA-256 | Source | Revision / date | Origin |", "|---|---:|---|---|---|---|"]
 for rel, size, h, url, rev, who in rows:
