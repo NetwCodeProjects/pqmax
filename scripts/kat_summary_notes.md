@@ -11,14 +11,14 @@
 | HMAC-SHA-384 / SHA-512 | Standard / Max | passed | ACVP 150 + 150 |
 | ECDSA P-384/SHA-384, P-521/SHA-512 | Standard / Max | passed | CAVP sigVer 15 + 15; ACVP P-521 sigVer 7. sigGen not reachable (randomized k) |
 | ML-DSA-87 | both | passed (thin verify coverage) | keyGen 25; sigVer 1 + sigGen signatures verified 2 (empty context). Non-empty context: the bundled FIPS module 4 refuses it (42 calls returned Err); pre-hash, internal and external-mu are not exposed |
-| SLH-DSA-SHAKE-256s | Max | passed (after OI-6 patch) | sigVer 10 via liboqs + 4 wrong-length rejected by the length gate; sigGen expected signatures verified 14; keyGen root consistency 10 (not a KAT). Failing pre-patch run kept: `evidence/m1/kat-gate-stop-slh-dsa.txt` |
+| SLH-DSA-SHAKE-256s | Max | passed (after OI-6 patch) | sigVer 10 via liboqs; sigGen expected signatures verified 14; keyGen root consistency 10 (not a KAT); pqmax 29,792-byte length gate 4/4 (construction check, not a KAT). Failing pre-patch run kept: `evidence/m1/kat-gate-stop-slh-dsa.txt` |
 | FrodoKEM-1344-SHAKE (salted) | Max | passed | 100/100 decapsulation, .rsp version-matched |
 | Classic McEliece-8192128 (non-f) | Max | passed | 10/10 decapsulation, .rsp version-matched |
 | HQC-256 (liboqs HQC-5) | Max | passed | 100/100 decapsulation, .rsp version-matched |
 | KMAC256 | Max | passed | SP 800-185 samples 3/3 (+ KMAC128 3/3); ACVP 1 byte-aligned case; 799 bit-length cases not reachable |
 | XChaCha20 | Max | passed | draft A.3.2 keystream + ciphertext 4/4; HChaCha20 §2.2.1 1/1 |
 | XChaCha20-Poly1305 | Max | passed | draft A.3.1 seal, open, tamper 3/3 |
-| Serpent-256 (CTR) | Max | passed | NESSIE 1284/1284; CTR construction check 4 chunk indices + Serpent-128 guard (not a KAT) |
+| Serpent-256 (CTR) | Max | passed | NESSIE 1284/1284; CTR construction check 5/5 (4 chunk indices + 1 Serpent-128 guard; not a KAT) |
 | SHA-384, SHA-512, SHA3-512 | both | passed | ACVP byte-aligned AFT 132 / 1024 / 86, MCT 100 each, LDT 4 each (1–8 GiB). Bit-length AFT not reachable |
 | Argon2id | Max | passed | RFC 9106 §5.3 (32 KiB); §5.1 Argon2d and §5.2 Argon2i also pass. No 2 GiB run in M1 |
 | **PBKDF2-HMAC-SHA-384 / SHA-512** | Standard / Max | **official vectors missing** | No NIST or IETF vector set for these hashes was found (ACVP json-files PBKDF is SHA2-224 only, unreachable). Ran RFC 7914 PBKDF2-HMAC-SHA-256 2/2 and a cross-check vs RustCrypto `pbkdf2` 680 + 680. Wycheproof not on the allowed-origin list (Director, 2026-12-14); for the owner at M1 close |
