@@ -375,19 +375,41 @@ fn join(parts: &[&[u8]]) -> Vec<u8> {
     parts.concat()
 }
 
-#[test]
-fn exhaustive_bit_flips_max_public_key_file() {
+/// Length of the small Max public-key file (100-byte content): 38,377-byte header
+/// + one chunk + 64-byte file tag, fixed by the layout and asserted below.
+const PUB_FILE_LEN: usize = 38_501;
+/// The exhaustive public-key run is split into 4 parts by byte range (each under
+/// 2 h of wall time; the union is every bit of the file). Each part flips a
+/// freshly generated file of the identical layout.
+const PUB_PARTS: usize = 4;
+
+fn exhaustive_pub_part(part: usize) {
     let k = MaxSecret::generate(false).unwrap();
     let data = content(100, 1);
     let file = enc(&pub_req(&k.public, None), &meta("small.bin", 100), &data);
+    assert_eq!(
+        file.len(),
+        PUB_FILE_LEN,
+        "layout of the small Max public-key file"
+    );
     let regions = pub_regions(header_len(&file), file.len());
-    let bits: Vec<usize> = (0..file.len() * 8).collect();
+    let (a, b) = (
+        PUB_FILE_LEN * (part - 1) / PUB_PARTS,
+        PUB_FILE_LEN * part / PUB_PARTS,
+    );
+    let bits: Vec<usize> = (a * 8..b * 8).collect();
     let t0 = Instant::now();
-    let f = flip_bits_pub("flip-pub", &file, &bits, &regions, &k, None);
-    assert_eq!(f.cases, file.len() as u64 * 8);
-    print_tally("Max public-key file, every single-bit flip", &f, &regions);
+    let f = flip_bits_pub(&format!("flip-pub{part}"), &file, &bits, &regions, &k, None);
+    assert_eq!(f.cases, (b - a) as u64 * 8);
+    print_tally(
+        &format!(
+            "Max public-key file, part {part} of {PUB_PARTS} (bytes {a}..{b}), every single-bit flip"
+        ),
+        &f,
+        &regions,
+    );
     println!(
-        "TAMPER-MAX | Max public-key file ({} bytes, 100-byte content) | {} single-bit flips (every bit) | {} refused, 0 accepted | {DISK} | {:.1} s on {THREADS} threads (measured) | slowest case {:.1} ms",
+        "TAMPER-MAX | Max public-key file ({} bytes, 100-byte content), part {part} of {PUB_PARTS}: bytes {a}..{b} | {} single-bit flips (every bit of the range) | {} refused, 0 accepted | {DISK} | {:.1} s on {THREADS} threads (measured) | slowest case {:.1} ms",
         file.len(),
         f.cases,
         f.cases,
@@ -396,10 +418,35 @@ fn exhaustive_bit_flips_max_public_key_file() {
     );
 }
 
+#[test]
+fn exhaustive_bit_flips_max_public_key_file_part_1_of_4() {
+    exhaustive_pub_part(1);
+}
+#[test]
+fn exhaustive_bit_flips_max_public_key_file_part_2_of_4() {
+    exhaustive_pub_part(2);
+}
+#[test]
+fn exhaustive_bit_flips_max_public_key_file_part_3_of_4() {
+    exhaustive_pub_part(3);
+}
+#[test]
+fn exhaustive_bit_flips_max_public_key_file_part_4_of_4() {
+    exhaustive_pub_part(4);
+}
+
+/// The exhaustive password-stanza run in 3 parts by byte range (each under 2 h;
+/// the union is every bit of the stanza, type and length included).
+const PW_PARTS: [(usize, usize); 3] = [
+    (ST, PW_XNONCE),
+    (PW_XNONCE, PW_WRAPPED + 32),
+    (PW_WRAPPED + 32, PW_END),
+];
+
 /// Every bit of a Max password stanza, one case at a time (each case that passes
 /// the parser runs Argon2id at ≥ 2 GiB). Serialized: one thread.
-#[test]
-fn exhaustive_bit_flips_max_password_stanza() {
+fn exhaustive_pw_part(part: usize) {
+    let (a, b) = PW_PARTS[part - 1];
     let data = content(100, 3);
     let file = enc(
         &pw_req(pw(PASS_A, Some(KEYFILE_A), None)),
@@ -419,13 +466,18 @@ fn exhaustive_bit_flips_max_password_stanza() {
         (PW_XNONCE, PW_WRAPPED, "XChaCha nonce"),
         (PW_WRAPPED, PW_END, "wrapped file key"),
     ];
-    let bench = Bench::new("flip-pw");
+    let bench = Bench::new(&format!("flip-pw{part}"));
     let id = MaxIdentity::Password(pw(PASS_A, Some(KEYFILE_A), None));
     let mut f = Flips::default();
     let mut derivations = 0u64;
     let mut buf = file.clone();
     let t0 = Instant::now();
-    for bit in ST * 8..PW_END * 8 {
+    println!(
+        "TAMPER-MAX | password stanza part {part} of {} | test process PID {} | bytes {a}..{b}",
+        PW_PARTS.len(),
+        std::process::id()
+    );
+    for bit in a * 8..b * 8 {
         buf[bit / 8] ^= 1 << (bit % 8);
         let c0 = Instant::now();
         let e = bench.refuse(
@@ -444,16 +496,19 @@ fn exhaustive_bit_flips_max_password_stanza() {
         f.add(&regions, bit, &e, el);
         if f.cases % 100 == 0 {
             println!(
-                "TAMPER-MAX | password stanza progress | {} of {} cases, {:.0} s elapsed (measured)",
+                "TAMPER-MAX | password stanza part {part} progress | {} of {} cases, {:.0} s elapsed (measured)",
                 f.cases,
-                (PW_END - ST) * 8,
+                (b - a) * 8,
                 t0.elapsed().as_secs_f64()
             );
         }
     }
-    assert_eq!(f.cases, (PW_END - ST) as u64 * 8);
+    assert_eq!(f.cases, (b - a) as u64 * 8);
     print_tally(
-        "Max password stanza (passphrase + key file) at the Argon2id floor, every single-bit flip",
+        &format!(
+            "Max password stanza (passphrase + key file) at the Argon2id floor, part {part} of {} (bytes {a}..{b}), every single-bit flip",
+            PW_PARTS.len()
+        ),
         &f,
         &regions,
     );
@@ -461,8 +516,9 @@ fn exhaustive_bit_flips_max_password_stanza() {
     worst[f.max_bit / 8] ^= 1 << (f.max_bit % 8);
     let wh = max::parse_header(&mut &worst[..]);
     println!(
-        "TAMPER-MAX | Max password stanza ({} bytes incl. type and length) | {} single-bit flips (every bit), one thread | {} refused, 0 accepted | {DISK} | {:.0} s (measured); {derivations} cases ran the KDF | slowest case {:.1} s at bit {} ({})",
+        "TAMPER-MAX | Max password stanza ({} bytes incl. type and length), part {part} of {}: bytes {a}..{b} | {} single-bit flips (every bit of the range), one thread | {} refused, 0 accepted | {DISK} | {:.0} s (measured); {derivations} cases ran the KDF | slowest case {:.1} s at bit {} ({})",
         PW_END - ST,
+        PW_PARTS.len(),
         f.cases,
         f.cases,
         t0.elapsed().as_secs_f64(),
@@ -475,6 +531,42 @@ fn exhaustive_bit_flips_max_password_stanza() {
             ),
             _ => "header refused at parse".into(),
         }
+    );
+}
+
+#[test]
+fn exhaustive_bit_flips_max_password_stanza_part_1_of_3() {
+    exhaustive_pw_part(1);
+}
+#[test]
+fn exhaustive_bit_flips_max_password_stanza_part_2_of_3() {
+    exhaustive_pw_part(2);
+}
+#[test]
+fn exhaustive_bit_flips_max_password_stanza_part_3_of_3() {
+    exhaustive_pw_part(3);
+}
+
+#[test]
+fn exhaustive_parts_cover_every_bit() {
+    assert_eq!(PW_PARTS[0].0, ST);
+    assert_eq!(PW_PARTS[PW_PARTS.len() - 1].1, PW_END);
+    for w in PW_PARTS.windows(2) {
+        assert_eq!(w[0].1, w[1].0);
+    }
+    let mut at = 0;
+    for part in 1..=PUB_PARTS {
+        let (a, b) = (
+            PUB_FILE_LEN * (part - 1) / PUB_PARTS,
+            PUB_FILE_LEN * part / PUB_PARTS,
+        );
+        assert_eq!(a, at);
+        at = b;
+    }
+    assert_eq!(at, PUB_FILE_LEN);
+    println!(
+        "TAMPER-MAX | exhaustive runs split into parts | public-key file: {PUB_PARTS} contiguous byte ranges covering 0..{PUB_FILE_LEN}; password stanza: {} ranges covering {ST}..{PW_END} | ok",
+        PW_PARTS.len()
     );
 }
 
@@ -1330,7 +1422,7 @@ fn secret_key_file_cases() {
         .err()
         .expect("damaged key accepted");
     println!(
-        "TAMPER-MAX | Max secret-key file, one bit flipped in the payload | refused: {} \"{e}\"",
+        "TAMPER-MAX | Max secret-key file, one bit flipped in the payload | refused: {} \"{e}\" | read in memory, never written to disk (by design)",
         class(&e)
     );
 }
