@@ -6,6 +6,7 @@
 //! 1. the build environment (PROCESSOR_ARCHITECTURE=AMD64 on Windows MSVC);
 //! 2. Cargo.lock resolves `oqs` through the patch (no git source);
 //! 3. the vendored plat_local.h is the PR #52 post-image (SHA-256).
+#![forbid(unsafe_code)]
 use sha2::{Digest, Sha256};
 use std::path::PathBuf;
 

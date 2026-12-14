@@ -11,8 +11,8 @@
 
 use std::num::NonZeroU32;
 
-use aws_lc_rs::{aead, agreement, hkdf, hmac, kem, pbkdf2, signature};
 use aws_lc_rs::signature::KeyPair;
+use aws_lc_rs::{aead, agreement, hkdf, hmac, kem, pbkdf2, signature};
 use pqmax_kat::{Tally, fit, hex, json, short};
 use serde_json::Value;
 
@@ -23,7 +23,8 @@ fn fips() {
     aws_lc_rs::try_fips_mode().expect("AWS-LC must run in FIPS mode for these KATs");
 }
 fn s<'a>(v: &'a Value, k: &str) -> &'a str {
-    v[k].as_str().unwrap_or_else(|| panic!("field {k} missing or not a string"))
+    v[k].as_str()
+        .unwrap_or_else(|| panic!("field {k} missing or not a string"))
 }
 fn hx(v: &Value, k: &str) -> Vec<u8> {
     hex(s(v, k))
@@ -32,7 +33,8 @@ fn opt_hx(v: &Value, k: &str) -> Vec<u8> {
     v[k].as_str().map(hex).unwrap_or_default()
 }
 fn n(v: &Value, k: &str) -> u64 {
-    v[k].as_u64().unwrap_or_else(|| panic!("field {k} missing or not a number"))
+    v[k].as_u64()
+        .unwrap_or_else(|| panic!("field {k} missing or not a number"))
 }
 fn groups(d: &Value) -> &Vec<Value> {
     d["testGroups"].as_array().expect("testGroups")
@@ -44,7 +46,10 @@ fn result(t: &Value) -> &str {
     s(t, "result")
 }
 fn flags(t: &Value) -> Vec<&str> {
-    t["flags"].as_array().map(|a| a.iter().filter_map(|f| f.as_str()).collect()).unwrap_or_default()
+    t["flags"]
+        .as_array()
+        .map(|a| a.iter().filter_map(|f| f.as_str()).collect())
+        .unwrap_or_default()
 }
 fn wp(name: &str) -> String {
     format!("wycheproof/{name}")
@@ -58,7 +63,9 @@ fn judge(tally: &mut Tally, t: &Value, got: Option<Vec<u8>>, want: &[u8]) {
         ("valid", Some(o)) => tally.eq(id, want, &o),
         ("valid", None) => tally.check(id, false, || "valid case refused".into()),
         ("invalid", None) => tally.check(id, true, String::new),
-        ("invalid", Some(o)) => tally.check(id, false, || format!("invalid case accepted, output {}", short(&o))),
+        ("invalid", Some(o)) => tally.check(id, false, || {
+            format!("invalid case accepted, output {}", short(&o))
+        }),
         ("acceptable", Some(o)) => tally.eq(id, want, &o),
         ("acceptable", None) => tally.check(id, true, String::new),
         (r, _) => panic!("unknown result {r}"),
@@ -72,7 +79,12 @@ fn pbkdf2_file(name: &str, alg: pbkdf2::Algorithm, label: &str) {
     fips();
     let file = wp(name);
     let d = json(&file);
-    let mut tally = Tally::new(label, LIB, "Wycheproof PbkdfTest (derive and verify)", &file);
+    let mut tally = Tally::new(
+        label,
+        LIB,
+        "Wycheproof PbkdfTest (derive and verify)",
+        &file,
+    );
     for g in groups(&d) {
         for t in tests(g) {
             let iters = NonZeroU32::new(n(t, "iterationCount") as u32).expect("iterationCount > 0");
@@ -90,12 +102,20 @@ fn pbkdf2_file(name: &str, alg: pbkdf2::Algorithm, label: &str) {
 
 #[test]
 fn wycheproof_pbkdf2_hmac_sha384() {
-    pbkdf2_file("pbkdf2_hmacsha384_test.json", pbkdf2::PBKDF2_HMAC_SHA384, "PBKDF2-HMAC-SHA-384");
+    pbkdf2_file(
+        "pbkdf2_hmacsha384_test.json",
+        pbkdf2::PBKDF2_HMAC_SHA384,
+        "PBKDF2-HMAC-SHA-384",
+    );
 }
 
 #[test]
 fn wycheproof_pbkdf2_hmac_sha512() {
-    pbkdf2_file("pbkdf2_hmacsha512_test.json", pbkdf2::PBKDF2_HMAC_SHA512, "PBKDF2-HMAC-SHA-512");
+    pbkdf2_file(
+        "pbkdf2_hmacsha512_test.json",
+        pbkdf2::PBKDF2_HMAC_SHA512,
+        "PBKDF2-HMAC-SHA-512",
+    );
 }
 
 // ---------------------------------------------------------------------------
@@ -106,8 +126,18 @@ fn wycheproof_aes_256_gcm() {
     fips();
     let file = wp("aes_gcm_test.json");
     let d = json(&file);
-    let mut seal = Tally::new("AES-256-GCM", LIB, "Wycheproof AeadTest seal (96-bit IV)", &file);
-    let mut open = Tally::new("AES-256-GCM", LIB, "Wycheproof AeadTest open (96-bit IV)", &file);
+    let mut seal = Tally::new(
+        "AES-256-GCM",
+        LIB,
+        "Wycheproof AeadTest seal (96-bit IV)",
+        &file,
+    );
+    let mut open = Tally::new(
+        "AES-256-GCM",
+        LIB,
+        "Wycheproof AeadTest open (96-bit IV)",
+        &file,
+    );
     for g in groups(&d) {
         let (ks, ivs, ts) = (n(g, "keySize"), n(g, "ivSize"), n(g, "tagSize"));
         for t in tests(g) {
@@ -121,7 +151,9 @@ fn wycheproof_aes_256_gcm() {
                 open.unreachable("IV length != 96 bits: aws-lc-rs AES_256_GCM takes 96-bit nonces (pqmax uses 96-bit nonces)");
                 continue;
             }
-            let key = aead::LessSafeKey::new(aead::UnboundKey::new(&aead::AES_256_GCM, &hx(t, "key")).expect("key"));
+            let key = aead::LessSafeKey::new(
+                aead::UnboundKey::new(&aead::AES_256_GCM, &hx(t, "key")).expect("key"),
+            );
             let iv: [u8; 12] = hx(t, "iv").try_into().expect("96-bit iv");
             let (aad, msg, ct, tag) = (hx(t, "aad"), hx(t, "msg"), hx(t, "ct"), hx(t, "tag"));
             let mut want = ct.clone();
@@ -129,13 +161,24 @@ fn wycheproof_aes_256_gcm() {
             if result(t) == "valid" {
                 let mut buf = msg.clone();
                 let got = key
-                    .seal_in_place_append_tag(aead::Nonce::assume_unique_for_key(iv), aead::Aad::from(&aad[..]), &mut buf)
+                    .seal_in_place_append_tag(
+                        aead::Nonce::assume_unique_for_key(iv),
+                        aead::Aad::from(&aad[..]),
+                        &mut buf,
+                    )
                     .ok()
                     .map(|_| buf);
                 judge(&mut seal, t, got, &want);
             }
             let mut buf = want.clone();
-            let got = key.open_in_place(aead::Nonce::assume_unique_for_key(iv), aead::Aad::from(&aad[..]), &mut buf).ok().map(|p| p.to_vec());
+            let got = key
+                .open_in_place(
+                    aead::Nonce::assume_unique_for_key(iv),
+                    aead::Aad::from(&aad[..]),
+                    &mut buf,
+                )
+                .ok()
+                .map(|p| p.to_vec());
             judge(&mut open, t, got, &msg);
         }
     }
@@ -150,7 +193,12 @@ fn hmac_file(name: &str, alg: hmac::Algorithm, label: &str, full: u64) {
     fips();
     let file = wp(name);
     let d = json(&file);
-    let mut tally = Tally::new(label, LIB, "Wycheproof MacTest (sign; verify for full-length tags)", &file);
+    let mut tally = Tally::new(
+        label,
+        LIB,
+        "Wycheproof MacTest (sign; verify for full-length tags)",
+        &file,
+    );
     for g in groups(&d) {
         let tag_bytes = (n(g, "tagSize") / 8) as usize;
         for t in tests(g) {
@@ -166,7 +214,16 @@ fn hmac_file(name: &str, alg: hmac::Algorithm, label: &str, full: u64) {
                 // Truncated tags: pqmax always uses the full tag; the computation is still checked.
                 truncated == &want[..]
             };
-            judge(&mut tally, t, if accepted { Some(truncated.to_vec()) } else { None }, &want);
+            judge(
+                &mut tally,
+                t,
+                if accepted {
+                    Some(truncated.to_vec())
+                } else {
+                    None
+                },
+                &want,
+            );
         }
     }
     tally.finish();
@@ -174,12 +231,22 @@ fn hmac_file(name: &str, alg: hmac::Algorithm, label: &str, full: u64) {
 
 #[test]
 fn wycheproof_hmac_sha384() {
-    hmac_file("hmac_sha384_test.json", hmac::HMAC_SHA384, "HMAC-SHA-384", 384);
+    hmac_file(
+        "hmac_sha384_test.json",
+        hmac::HMAC_SHA384,
+        "HMAC-SHA-384",
+        384,
+    );
 }
 
 #[test]
 fn wycheproof_hmac_sha512() {
-    hmac_file("hmac_sha512_test.json", hmac::HMAC_SHA512, "HMAC-SHA-512", 512);
+    hmac_file(
+        "hmac_sha512_test.json",
+        hmac::HMAC_SHA512,
+        "HMAC-SHA-512",
+        512,
+    );
 }
 
 // ---------------------------------------------------------------------------
@@ -199,7 +266,8 @@ fn hkdf_file(name: &str, alg: hkdf::Algorithm, label: &str) {
     let mut tally = Tally::new(label, LIB, "Wycheproof HkdfTest (extract + expand)", &file);
     for g in groups(&d) {
         for t in tests(g) {
-            let (ikm, salt, info, want) = (hx(t, "ikm"), hx(t, "salt"), hx(t, "info"), hx(t, "okm"));
+            let (ikm, salt, info, want) =
+                (hx(t, "ikm"), hx(t, "salt"), hx(t, "info"), hx(t, "okm"));
             let size = n(t, "size") as usize;
             let prk = hkdf::Salt::new(alg, &salt).extract(&ikm);
             let infos = [&info[..]];
@@ -226,11 +294,21 @@ fn wycheproof_hkdf_sha512() {
 // ---------------------------------------------------------------------------
 // ECDH P-384 / P-521
 
-fn ecdh_file(name: &str, alg: &'static agreement::Algorithm, scalar_len: usize, label: &str, asn: bool) {
+fn ecdh_file(
+    name: &str,
+    alg: &'static agreement::Algorithm,
+    scalar_len: usize,
+    label: &str,
+    asn: bool,
+) {
     fips();
     let file = wp(name);
     let d = json(&file);
-    let kind = if asn { "Wycheproof EcdhTest (X.509 DER public keys)" } else { "Wycheproof EcdhEcpointTest (raw SEC1 points)" };
+    let kind = if asn {
+        "Wycheproof EcdhTest (X.509 DER public keys)"
+    } else {
+        "Wycheproof EcdhEcpointTest (raw SEC1 points)"
+    };
     let mut tally = Tally::new(label, LIB, kind, &file);
     for g in groups(&d) {
         for t in tests(g) {
@@ -241,58 +319,129 @@ fn ecdh_file(name: &str, alg: &'static agreement::Algorithm, scalar_len: usize, 
             let private = fit(&hx(t, "private"), scalar_len);
             let ours = agreement::PrivateKey::from_private_key(alg, &private).expect("private key");
             let public = hx(t, "public");
-            let got = agreement::agree(&ours, agreement::UnparsedPublicKey::new(alg, &public), (), |z| Ok(z.to_vec())).ok();
+            let got = agreement::agree(
+                &ours,
+                agreement::UnparsedPublicKey::new(alg, &public),
+                (),
+                |z| Ok(z.to_vec()),
+            )
+            .ok();
             judge(&mut tally, t, got, &hx(t, "shared"));
         }
     }
-    if asn { tally.finish_any() } else { tally.finish() }
+    if asn {
+        tally.finish_any()
+    } else {
+        tally.finish()
+    }
 }
 
 #[test]
 fn wycheproof_ecdh_p384() {
-    ecdh_file("ecdh_secp384r1_ecpoint_test.json", &agreement::ECDH_P384, 48, "ECDH P-384", false);
-    ecdh_file("ecdh_secp384r1_test.json", &agreement::ECDH_P384, 48, "ECDH P-384", true);
+    ecdh_file(
+        "ecdh_secp384r1_ecpoint_test.json",
+        &agreement::ECDH_P384,
+        48,
+        "ECDH P-384",
+        false,
+    );
+    ecdh_file(
+        "ecdh_secp384r1_test.json",
+        &agreement::ECDH_P384,
+        48,
+        "ECDH P-384",
+        true,
+    );
 }
 
 #[test]
 fn wycheproof_ecdh_p521() {
-    ecdh_file("ecdh_secp521r1_ecpoint_test.json", &agreement::ECDH_P521, 66, "ECDH P-521", false);
-    ecdh_file("ecdh_secp521r1_test.json", &agreement::ECDH_P521, 66, "ECDH P-521", true);
+    ecdh_file(
+        "ecdh_secp521r1_ecpoint_test.json",
+        &agreement::ECDH_P521,
+        66,
+        "ECDH P-521",
+        false,
+    );
+    ecdh_file(
+        "ecdh_secp521r1_test.json",
+        &agreement::ECDH_P521,
+        66,
+        "ECDH P-521",
+        true,
+    );
 }
 
 // ---------------------------------------------------------------------------
 // ECDSA P-384/SHA-384, P-521/SHA-512 (verification)
 
-fn ecdsa_file(name: &str, alg: &'static signature::EcdsaVerificationAlgorithm, label: &str, p1363: bool) {
+fn ecdsa_file(
+    name: &str,
+    alg: &'static signature::EcdsaVerificationAlgorithm,
+    label: &str,
+    p1363: bool,
+) {
     fips();
     let file = wp(name);
     let d = json(&file);
-    let kind = if p1363 { "Wycheproof EcdsaP1363Verify (fixed r||s)" } else { "Wycheproof EcdsaVerify (DER signatures)" };
+    let kind = if p1363 {
+        "Wycheproof EcdsaP1363Verify (fixed r||s)"
+    } else {
+        "Wycheproof EcdsaVerify (DER signatures)"
+    };
     let mut tally = Tally::new(label, LIB, kind, &file);
     for g in groups(&d) {
         let pk = hex(s(&g["publicKey"], "uncompressed"));
         for t in tests(g) {
             if !p1363 {
-                tally.unreachable("DER-encoded signatures: pqmax signature blocks use the fixed r||s encoding");
+                tally.unreachable(
+                    "DER-encoded signatures: pqmax signature blocks use the fixed r||s encoding",
+                );
                 continue;
             }
-            let ok = signature::UnparsedPublicKey::new(alg, &pk).verify(&hx(t, "msg"), &hx(t, "sig")).is_ok();
+            let ok = signature::UnparsedPublicKey::new(alg, &pk)
+                .verify(&hx(t, "msg"), &hx(t, "sig"))
+                .is_ok();
             judge(&mut tally, t, if ok { Some(vec![1]) } else { None }, &[1]);
         }
     }
-    if p1363 { tally.finish() } else { tally.finish_any() }
+    if p1363 {
+        tally.finish()
+    } else {
+        tally.finish_any()
+    }
 }
 
 #[test]
 fn wycheproof_ecdsa_p384_sha384() {
-    ecdsa_file("ecdsa_secp384r1_sha384_p1363_test.json", &signature::ECDSA_P384_SHA384_FIXED, "ECDSA P-384/SHA-384", true);
-    ecdsa_file("ecdsa_secp384r1_sha384_test.json", &signature::ECDSA_P384_SHA384_ASN1, "ECDSA P-384/SHA-384", false);
+    ecdsa_file(
+        "ecdsa_secp384r1_sha384_p1363_test.json",
+        &signature::ECDSA_P384_SHA384_FIXED,
+        "ECDSA P-384/SHA-384",
+        true,
+    );
+    ecdsa_file(
+        "ecdsa_secp384r1_sha384_test.json",
+        &signature::ECDSA_P384_SHA384_ASN1,
+        "ECDSA P-384/SHA-384",
+        false,
+    );
 }
 
 #[test]
 fn wycheproof_ecdsa_p521_sha512() {
-    ecdsa_file("ecdsa_secp521r1_sha512_p1363_test.json", &signature::ECDSA_P521_SHA512_FIXED, "ECDSA P-521/SHA-512", true);
-    ecdsa_file("ecdsa_secp521r1_sha512_test.json", &signature::ECDSA_P521_SHA512_ASN1, "ECDSA P-521/SHA-512", false);
+    ecdsa_file(
+        "ecdsa_secp521r1_sha512_p1363_test.json",
+        &signature::ECDSA_P521_SHA512_FIXED,
+        "ECDSA P-521/SHA-512",
+        true,
+    );
+    ecdsa_file(
+        "ecdsa_secp521r1_sha512_test.json",
+        &signature::ECDSA_P521_SHA512_ASN1,
+        "ECDSA P-521/SHA-512",
+        false,
+    );
 }
 
 // ---------------------------------------------------------------------------
@@ -308,22 +457,41 @@ fn wycheproof_ml_kem_1024_decaps() {
     let k = oqs::kem::Kem::new(oqs::kem::Algorithm::MlKem1024).expect("enabled");
     let file = wp("mlkem_1024_test.json");
     let d = json(&file);
-    let mut decaps = Tally::new("ML-KEM-1024", LIB, "Wycheproof MLKEMTest decapsulation (dk from the vector seed via liboqs keypair_derand; ek must match)", &file);
-    let mut keygen = Tally::new("ML-KEM-1024", OQS, "Wycheproof MLKEMTest keyGen (seed d+z -> ek)", &file);
+    let mut decaps = Tally::new(
+        "ML-KEM-1024",
+        LIB,
+        "Wycheproof MLKEMTest decapsulation (dk from the vector seed via liboqs keypair_derand; ek must match)",
+        &file,
+    );
+    let mut keygen = Tally::new(
+        "ML-KEM-1024",
+        OQS,
+        "Wycheproof MLKEMTest keyGen (seed d+z -> ek)",
+        &file,
+    );
     for g in groups(&d) {
         for t in tests(g) {
             let seed = hx(t, "seed");
             let Some(seed_ref) = k.keypair_seed_from_bytes(&seed) else {
                 // "Private key too long/short": a seed-length check of keygen, which aws-lc-rs does not expose.
                 assert_eq!(result(t), "invalid");
-                decaps.unreachable("seed of the wrong length: seeded key generation is not exposed by aws-lc-rs");
-                keygen.check(format!("tcId {} (invalid seed length refused)", n(t, "tcId")), true, String::new);
+                decaps.unreachable(
+                    "seed of the wrong length: seeded key generation is not exposed by aws-lc-rs",
+                );
+                keygen.check(
+                    format!("tcId {} (invalid seed length refused)", n(t, "tcId")),
+                    true,
+                    String::new,
+                );
                 continue;
             };
             let (ek, dk) = k.keypair_derand(seed_ref).expect("keypair_derand");
             keygen.eq(format!("tcId {}", n(t, "tcId")), &hx(t, "ek"), ek.as_ref());
             let dkey = kem::DecapsulationKey::new(&kem::ML_KEM_1024, dk.as_ref()).expect("dk");
-            let got = dkey.decapsulate(kem::Ciphertext::from(&hx(t, "c")[..])).ok().map(|s| s.as_ref().to_vec());
+            let got = dkey
+                .decapsulate(kem::Ciphertext::from(&hx(t, "c")[..]))
+                .ok()
+                .map(|s| s.as_ref().to_vec());
             judge(&mut decaps, t, got, &hx(t, "K"));
         }
     }
@@ -336,13 +504,31 @@ fn wycheproof_ml_kem_1024_encaps_key_check_and_semi_expanded_decaps() {
     fips();
     let file = wp("mlkem_1024_encaps_test.json");
     let d = json(&file);
-    let mut ek_check = Tally::new("ML-KEM-1024", LIB, "Wycheproof MLKEMEncapsTest encapsulation-key check (new + encapsulate)", &file);
-    let mut encaps = Tally::new("ML-KEM-1024", LIB, "Wycheproof MLKEMEncapsTest deterministic encapsulation", &file);
+    let mut ek_check = Tally::new(
+        "ML-KEM-1024",
+        LIB,
+        "Wycheproof MLKEMEncapsTest encapsulation-key check (new + encapsulate)",
+        &file,
+    );
+    let mut encaps = Tally::new(
+        "ML-KEM-1024",
+        LIB,
+        "Wycheproof MLKEMEncapsTest deterministic encapsulation",
+        &file,
+    );
     for g in groups(&d) {
         for t in tests(g) {
-            encaps.unreachable("deterministic encapsulation (message m) is not exposed by aws-lc-rs");
-            let ok = kem::EncapsulationKey::new(&kem::ML_KEM_1024, &hx(t, "ek")).map(|ek| ek.encapsulate().is_ok()).unwrap_or(false);
-            judge(&mut ek_check, t, if ok { Some(vec![1]) } else { None }, &[1]);
+            encaps
+                .unreachable("deterministic encapsulation (message m) is not exposed by aws-lc-rs");
+            let ok = kem::EncapsulationKey::new(&kem::ML_KEM_1024, &hx(t, "ek"))
+                .map(|ek| ek.encapsulate().is_ok())
+                .unwrap_or(false);
+            judge(
+                &mut ek_check,
+                t,
+                if ok { Some(vec![1]) } else { None },
+                &[1],
+            );
         }
     }
     ek_check.finish();
@@ -358,7 +544,12 @@ fn wycheproof_ml_kem_1024_encaps_key_check_and_semi_expanded_decaps() {
     kg.finish_any();
 
     let file = wp("mlkem_1024_semi_expanded_decaps_test.json");
-    let mut dec = Tally::new("ML-KEM-1024", LIB, "Wycheproof MLKEMDecapsValidationTest (dk checks on use + decapsulation)", &file);
+    let mut dec = Tally::new(
+        "ML-KEM-1024",
+        LIB,
+        "Wycheproof MLKEMDecapsValidationTest (dk checks on use + decapsulation)",
+        &file,
+    );
     for g in groups(&json(&file)) {
         for t in tests(g) {
             let got = kem::DecapsulationKey::new(&kem::ML_KEM_1024, &hx(t, "dk"))
@@ -379,7 +570,9 @@ const CTX: &str = "non-empty context: pqmax signs and verifies with the empty co
 const INTERNAL: &str = "internal interface (Sign_internal / mu) is not exposed by aws-lc-rs";
 
 fn mldsa_verify(pk: &[u8], msg: &[u8], sig: &[u8]) -> bool {
-    signature::UnparsedPublicKey::new(&signature::ML_DSA_87, pk).verify(msg, sig).is_ok()
+    signature::UnparsedPublicKey::new(&signature::ML_DSA_87, pk)
+        .verify(msg, sig)
+        .is_ok()
 }
 
 #[test]
@@ -387,7 +580,12 @@ fn wycheproof_ml_dsa_87_verify() {
     fips();
     let file = wp("mldsa_87_verify_test.json");
     let d = json(&file);
-    let mut tally = Tally::new("ML-DSA-87", LIB, "Wycheproof MlDsaVerify (empty context)", &file);
+    let mut tally = Tally::new(
+        "ML-DSA-87",
+        LIB,
+        "Wycheproof MlDsaVerify (empty context)",
+        &file,
+    );
     for g in groups(&d) {
         let pk = hx(g, "publicKey");
         for t in tests(g) {
@@ -408,23 +606,51 @@ fn wycheproof_ml_dsa_87_sign_files() {
     // Seeded files: keyGen from the 32-byte seed (pqmax's path), and the expected signatures verified.
     let file = wp("mldsa_87_sign_seed_test.json");
     let d = json(&file);
-    let mut kg = Tally::new("ML-DSA-87", LIB, "Wycheproof MlDsaSign keyGen from seed (from_seed -> pk), one case per key group", &file);
-    let mut ver = Tally::new("ML-DSA-87", LIB, "Wycheproof MlDsaSign expected signatures verified (empty context)", &file);
-    let mut sign = Tally::new("ML-DSA-87", LIB, "Wycheproof MlDsaSign deterministic signing", &file);
+    let mut kg = Tally::new(
+        "ML-DSA-87",
+        LIB,
+        "Wycheproof MlDsaSign keyGen from seed (from_seed -> pk), one case per key group",
+        &file,
+    );
+    let mut ver = Tally::new(
+        "ML-DSA-87",
+        LIB,
+        "Wycheproof MlDsaSign expected signatures verified (empty context)",
+        &file,
+    );
+    let mut sign = Tally::new(
+        "ML-DSA-87",
+        LIB,
+        "Wycheproof MlDsaSign deterministic signing",
+        &file,
+    );
     for (gi, g) in groups(&d).iter().enumerate() {
         let seed = opt_hx(g, "privateSeed");
         let kp = signature::PqdsaKeyPair::from_seed(&signature::ML_DSA_87_SIGNING, &seed);
         let pk = opt_hx(g, "publicKey");
-        let bad_len = tests(g).iter().all(|t| flags(t).contains(&"IncorrectPrivateKeyLength"));
+        let bad_len = tests(g)
+            .iter()
+            .all(|t| flags(t).contains(&"IncorrectPrivateKeyLength"));
         if bad_len {
-            kg.check(format!("group {gi} (seed of {} bytes refused)", seed.len()), kp.is_err(), || "wrong-length seed accepted".into());
+            kg.check(
+                format!("group {gi} (seed of {} bytes refused)", seed.len()),
+                kp.is_err(),
+                || "wrong-length seed accepted".into(),
+            );
         } else {
-            kg.eq(format!("group {gi}"), &pk, kp.as_ref().expect("valid seed").public_key().as_ref());
+            kg.eq(
+                format!("group {gi}"),
+                &pk,
+                kp.as_ref().expect("valid seed").public_key().as_ref(),
+            );
         }
         for t in tests(g) {
             let fl = flags(t);
             if fl.contains(&"IncorrectPrivateKeyLength") {
-                assert!(bad_len, "wrong-length seed test in a group with a valid seed");
+                assert!(
+                    bad_len,
+                    "wrong-length seed test in a group with a valid seed"
+                );
                 continue;
             }
             sign.unreachable("signing randomness (rnd) / deterministic mode is not exposed by aws-lc-rs (hedged signing only)");
@@ -447,7 +673,12 @@ fn wycheproof_ml_dsa_87_sign_files() {
     // Expanded-key file: pqmax stores seeds, so only the expected signatures are reachable.
     let file = wp("mldsa_87_sign_noseed_test.json");
     let d = json(&file);
-    let mut ver = Tally::new("ML-DSA-87", LIB, "Wycheproof MlDsaSign (expanded key) expected signatures verified (empty context)", &file);
+    let mut ver = Tally::new(
+        "ML-DSA-87",
+        LIB,
+        "Wycheproof MlDsaSign (expanded key) expected signatures verified (empty context)",
+        &file,
+    );
     for g in groups(&d) {
         let pk = opt_hx(g, "publicKey");
         for t in tests(g) {
@@ -534,7 +765,11 @@ impl X {
             self.flipped_msg_rejected,
             self.failures.len()
         );
-        assert!(self.failures.is_empty(), "ML-DSA-87 cross-check {direction}: {} failure(s)", self.failures.len());
+        assert!(
+            self.failures.is_empty(),
+            "ML-DSA-87 cross-check {direction}: {} failure(s)",
+            self.failures.len()
+        );
         assert_eq!(self.pairs, XCHECK_PAIRS);
         assert_eq!(self.verified, XCHECK_PAIRS);
         assert_eq!(self.flipped_sig_rejected, XCHECK_PAIRS);
@@ -550,22 +785,34 @@ fn ml_dsa_87_cross_check_aws_lc_rs_signs_liboqs_verifies() {
     let mut x = X::default();
     for i in 0..XCHECK_PAIRS {
         // pqmax's own key path: a random 32-byte seed through from_seed.
-        let kp = signature::PqdsaKeyPair::from_seed(&signature::ML_DSA_87_SIGNING, &rand_bytes(32)).expect("keygen");
+        let kp = signature::PqdsaKeyPair::from_seed(&signature::ML_DSA_87_SIGNING, &rand_bytes(32))
+            .expect("keygen");
         let msg = message(i);
         let mut sig = vec![0u8; MLDSA87_SIG_LEN];
         let used = kp.sign(&msg, &mut sig).expect("aws-lc-rs sign");
         sig.truncate(used);
         x.pairs += 1;
-        let pk = oq.public_key_from_bytes(kp.public_key().as_ref()).expect("pk length");
+        let pk = oq
+            .public_key_from_bytes(kp.public_key().as_ref())
+            .expect("pk length");
         let sg = oq.signature_from_bytes(&sig).expect("sig length");
         let plain = oq.verify(&msg, sg, pk).is_ok();
         let ctx = oq.verify_with_ctx_str(&msg, sg, &[], pk).is_ok();
-        if x.ok(plain && ctx, || format!("pair {i} ({} bytes): liboqs verify {plain}, verify_with_ctx_str(empty) {ctx}", msg.len())) {
+        if x.ok(plain && ctx, || {
+            format!(
+                "pair {i} ({} bytes): liboqs verify {plain}, verify_with_ctx_str(empty) {ctx}",
+                msg.len()
+            )
+        }) {
             x.verified += 1;
         }
         let (bad, bit) = flip_random_bit(&sig);
-        let r = oq.verify(&msg, oq.signature_from_bytes(&bad).expect("len"), pk).is_err();
-        if x.ok(r, || format!("pair {i}: signature with bit {bit} flipped was accepted by liboqs")) {
+        let r = oq
+            .verify(&msg, oq.signature_from_bytes(&bad).expect("len"), pk)
+            .is_err();
+        if x.ok(r, || {
+            format!("pair {i}: signature with bit {bit} flipped was accepted by liboqs")
+        }) {
             x.flipped_sig_rejected += 1;
         }
         let mut m2 = msg.clone();
@@ -575,7 +822,9 @@ fn ml_dsa_87_cross_check_aws_lc_rs_signs_liboqs_verifies() {
             m2 = flip_random_bit(&msg).0;
         }
         let r = oq.verify(&m2, sg, pk).is_err();
-        if x.ok(r, || format!("pair {i}: modified message accepted by liboqs")) {
+        if x.ok(r, || {
+            format!("pair {i}: modified message accepted by liboqs")
+        }) {
             x.flipped_msg_rejected += 1;
         }
     }
@@ -592,18 +841,36 @@ fn ml_dsa_87_cross_check_liboqs_signs_aws_lc_rs_verifies() {
         let (pk, sk) = oq.keypair().expect("liboqs keypair");
         let msg = message(i);
         // Alternate the plain API and the explicit empty-context API.
-        let sig = if i % 2 == 0 { oq.sign(&msg, &sk) } else { oq.sign_with_ctx_str(&msg, &[], &sk) }.expect("liboqs sign");
+        let sig = if i % 2 == 0 {
+            oq.sign(&msg, &sk)
+        } else {
+            oq.sign_with_ctx_str(&msg, &[], &sk)
+        }
+        .expect("liboqs sign");
         x.pairs += 1;
         let ok = mldsa_verify(pk.as_ref(), &msg, sig.as_ref());
-        if x.ok(ok, || format!("pair {i} ({} bytes): aws-lc-rs refused a liboqs signature", msg.len())) {
+        if x.ok(ok, || {
+            format!(
+                "pair {i} ({} bytes): aws-lc-rs refused a liboqs signature",
+                msg.len()
+            )
+        }) {
             x.verified += 1;
         }
         let (bad, bit) = flip_random_bit(sig.as_ref());
-        if x.ok(!mldsa_verify(pk.as_ref(), &msg, &bad), || format!("pair {i}: signature with bit {bit} flipped was accepted by aws-lc-rs")) {
+        if x.ok(!mldsa_verify(pk.as_ref(), &msg, &bad), || {
+            format!("pair {i}: signature with bit {bit} flipped was accepted by aws-lc-rs")
+        }) {
             x.flipped_sig_rejected += 1;
         }
-        let m2 = if msg.is_empty() { vec![0] } else { flip_random_bit(&msg).0 };
-        if x.ok(!mldsa_verify(pk.as_ref(), &m2, sig.as_ref()), || format!("pair {i}: modified message accepted by aws-lc-rs")) {
+        let m2 = if msg.is_empty() {
+            vec![0]
+        } else {
+            flip_random_bit(&msg).0
+        };
+        if x.ok(!mldsa_verify(pk.as_ref(), &m2, sig.as_ref()), || {
+            format!("pair {i}: modified message accepted by aws-lc-rs")
+        }) {
             x.flipped_msg_rejected += 1;
         }
     }

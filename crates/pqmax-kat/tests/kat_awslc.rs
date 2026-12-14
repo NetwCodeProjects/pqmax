@@ -7,9 +7,9 @@
 
 use std::num::NonZeroU32;
 
-use aws_lc_rs::{aead, agreement, digest, hkdf, hmac, kem, pbkdf2, signature};
 use aws_lc_rs::encoding::AsRawBytes;
 use aws_lc_rs::signature::KeyPair;
+use aws_lc_rs::{aead, agreement, digest, hkdf, hmac, kem, pbkdf2, signature};
 use pqmax_kat::{Tally, ecdsa_der, fit, hex, json, parse_cavp, read_text, short};
 use serde_json::Value;
 
@@ -20,13 +20,15 @@ fn fips() {
 }
 
 fn s<'a>(v: &'a Value, k: &str) -> &'a str {
-    v[k].as_str().unwrap_or_else(|| panic!("field {k} missing or not a string"))
+    v[k].as_str()
+        .unwrap_or_else(|| panic!("field {k} missing or not a string"))
 }
 fn hx(v: &Value, k: &str) -> Vec<u8> {
     hex(s(v, k))
 }
 fn n(v: &Value, k: &str) -> u64 {
-    v[k].as_u64().unwrap_or_else(|| panic!("field {k} missing or not a number"))
+    v[k].as_u64()
+        .unwrap_or_else(|| panic!("field {k} missing or not a number"))
 }
 fn groups(d: &Value) -> &Vec<Value> {
     d["testGroups"].as_array().expect("testGroups")
@@ -61,7 +63,12 @@ fn sha_acvp(file: &str, alg: &'static digest::Algorithm, name: &str, sha3: bool)
                     let alternate = g["mctVersion"].as_str() == Some("alternate");
                     let bits = n(t, "len") as usize;
                     let mut seed = hx(t, "msg")[..bits / 8].to_vec();
-                    for (j, r) in t["resultsArray"].as_array().expect("resultsArray").iter().enumerate() {
+                    for (j, r) in t["resultsArray"]
+                        .as_array()
+                        .expect("resultsArray")
+                        .iter()
+                        .enumerate()
+                    {
                         if sha3 {
                             // ACVP SHA-3 "standard" MCT: MD[i] = SHA3(MD[i-1]), 1000 times.
                             let mut md = seed.clone();
@@ -131,15 +138,30 @@ fn sha_acvp(file: &str, alg: &'static digest::Algorithm, name: &str, sha3: bool)
 
 #[test]
 fn sha2_384() {
-    sha_acvp("acvp/SHA2-384-1.0/internalProjection.json", &digest::SHA384, "SHA-384", false);
+    sha_acvp(
+        "acvp/SHA2-384-1.0/internalProjection.json",
+        &digest::SHA384,
+        "SHA-384",
+        false,
+    );
 }
 #[test]
 fn sha2_512() {
-    sha_acvp("acvp/SHA2-512-1.0/internalProjection.json", &digest::SHA512, "SHA-512", false);
+    sha_acvp(
+        "acvp/SHA2-512-1.0/internalProjection.json",
+        &digest::SHA512,
+        "SHA-512",
+        false,
+    );
 }
 #[test]
 fn sha3_512() {
-    sha_acvp("acvp/SHA3-512-2.0/internalProjection.json", &digest::SHA3_512, "SHA3-512", true);
+    sha_acvp(
+        "acvp/SHA3-512-2.0/internalProjection.json",
+        &digest::SHA3_512,
+        "SHA3-512",
+        true,
+    );
 }
 
 // ---------------------------------------------------------------------------
@@ -166,11 +188,19 @@ fn hmac_acvp(file: &str, alg: hmac::Algorithm, name: &str) {
 
 #[test]
 fn hmac_sha384() {
-    hmac_acvp("acvp/HMAC-SHA2-384-2.0/internalProjection.json", hmac::HMAC_SHA384, "HMAC-SHA-384");
+    hmac_acvp(
+        "acvp/HMAC-SHA2-384-2.0/internalProjection.json",
+        hmac::HMAC_SHA384,
+        "HMAC-SHA-384",
+    );
 }
 #[test]
 fn hmac_sha512() {
-    hmac_acvp("acvp/HMAC-SHA2-512-2.0/internalProjection.json", hmac::HMAC_SHA512, "HMAC-SHA-512");
+    hmac_acvp(
+        "acvp/HMAC-SHA2-512-2.0/internalProjection.json",
+        hmac::HMAC_SHA512,
+        "HMAC-SHA-512",
+    );
 }
 
 // ---------------------------------------------------------------------------
@@ -183,7 +213,13 @@ impl hkdf::KeyType for Len {
     }
 }
 
-fn hkdf_derive(alg: hkdf::Algorithm, salt: &[u8], ikm: &[u8], infos: &[&[u8]], out_len: usize) -> Vec<u8> {
+fn hkdf_derive(
+    alg: hkdf::Algorithm,
+    salt: &[u8],
+    ikm: &[u8],
+    infos: &[&[u8]],
+    out_len: usize,
+) -> Vec<u8> {
     let prk = hkdf::Salt::new(alg, salt).extract(ikm);
     let okm = prk.expand(infos, Len(out_len)).expect("expand length");
     let mut out = vec![0u8; out_len];
@@ -199,7 +235,11 @@ fn fixed_info(t: &Value, pattern: &str, l_bits: u64) -> Vec<u8> {
     for part in pattern.split("||") {
         match part {
             "uPartyInfo" | "vPartyInfo" => {
-                let p = if part == "uPartyInfo" { &t["fixedInfoPartyU"] } else { &t["fixedInfoPartyV"] };
+                let p = if part == "uPartyInfo" {
+                    &t["fixedInfoPartyU"]
+                } else {
+                    &t["fixedInfoPartyV"]
+                };
                 fi.extend(hx(p, "partyId"));
                 if let Some(e) = p["ephemeralData"].as_str() {
                     fi.extend(hex(e));
@@ -219,7 +259,10 @@ fn hkdf_acvp(hmac_alg: &str, alg: hkdf::Algorithm, name: &str) {
     let mut single = Tally::new(name, LIB, "AFT/VAL single expansion", file);
     let mut multi = Tally::new(name, LIB, "AFT/VAL multi expansion", file);
     for g in groups(&d) {
-        let (cfg, is_multi) = match (g.get("kdfConfiguration"), g.get("kdfMultiExpansionConfiguration")) {
+        let (cfg, is_multi) = match (
+            g.get("kdfConfiguration"),
+            g.get("kdfMultiExpansionConfiguration"),
+        ) {
             (Some(c), _) => (c, false),
             (_, Some(c)) => (c, true),
             _ => panic!("KDA group without configuration"),
@@ -230,7 +273,11 @@ fn hkdf_acvp(hmac_alg: &str, alg: hkdf::Algorithm, name: &str) {
         let hybrid = g["usesHybridSharedSecret"].as_bool().unwrap_or(false);
         for t in tests(g) {
             let id = n(t, "tcId");
-            let p = if is_multi { &t["kdfMultiExpansionParameter"] } else { &t["kdfParameter"] };
+            let p = if is_multi {
+                &t["kdfMultiExpansionParameter"]
+            } else {
+                &t["kdfParameter"]
+            };
             let mut ikm = hx(p, "z");
             if hybrid {
                 // SP 800-56C r2 §2: Z' = Z || T
@@ -262,7 +309,9 @@ fn hkdf_acvp(hmac_alg: &str, alg: hkdf::Algorithm, name: &str) {
                     }
                 }
                 if let Some(want) = want {
-                    multi.check(id, all_equal == want, || format!("testPassed={want} but all DKMs equal = {all_equal}"));
+                    multi.check(id, all_equal == want, || {
+                        format!("testPassed={want} but all DKMs equal = {all_equal}")
+                    });
                 }
             } else {
                 assert_eq!(s(p, "fixedInputEncoding"), "concatenation");
@@ -273,7 +322,11 @@ fn hkdf_acvp(hmac_alg: &str, alg: hkdf::Algorithm, name: &str) {
                 match t["testPassed"].as_bool() {
                     // VAL: the expected result says whether the supplied DKM is correct.
                     Some(want) => single.check(id, (out == expected) == want, || {
-                        format!("testPassed={want} but computed {} vs supplied {}", short(&out), short(&expected))
+                        format!(
+                            "testPassed={want} but computed {} vs supplied {}",
+                            short(&out),
+                            short(&expected)
+                        )
                     }),
                     None => single.eq(id, &expected, &out),
                 }
@@ -302,7 +355,10 @@ fn hkdf_rfc5869() {
     let text = read_text(file);
     let lines: Vec<&str> = text.lines().collect();
     let mut tally = Tally::new("HKDF (SHA-256, SHA-1)", LIB, "RFC 5869 Appendix A", file);
-    let mut i = lines.iter().position(|l| l.starts_with("Appendix A.  Test Vectors")).expect("Appendix A");
+    let mut i = lines
+        .iter()
+        .position(|l| l.starts_with("Appendix A.  Test Vectors"))
+        .expect("Appendix A");
     let mut case: Vec<(String, String)> = Vec::new();
     let mut cases = Vec::new();
     while i < lines.len() {
@@ -321,7 +377,9 @@ fn hkdf_rfc5869() {
                     let raw = lines[i + 1];
                     let next = raw.trim();
                     let first = next.split_whitespace().next().unwrap_or("");
-                    let hexish = raw.starts_with("          ") && !first.is_empty() && first.chars().all(|c| c.is_ascii_hexdigit());
+                    let hexish = raw.starts_with("          ")
+                        && !first.is_empty()
+                        && first.chars().all(|c| c.is_ascii_hexdigit());
                     if !hexish {
                         break;
                     }
@@ -338,10 +396,19 @@ fn hkdf_rfc5869() {
     }
     assert_eq!(cases.len(), 7, "RFC 5869 has 7 test cases");
     let val = |c: &[(String, String)], k: &str| -> String {
-        c.iter().find(|(a, _)| a == k).map(|(_, v)| v.clone()).unwrap_or_else(|| panic!("{k}"))
+        c.iter()
+            .find(|(a, _)| a == k)
+            .map(|(_, v)| v.clone())
+            .unwrap_or_else(|| panic!("{k}"))
     };
     let bytes = |v: String| -> Vec<u8> {
-        let v = v.split('(').next().unwrap_or("").trim().trim_start_matches("0x").to_string();
+        let v = v
+            .split('(')
+            .next()
+            .unwrap_or("")
+            .trim()
+            .trim_start_matches("0x")
+            .to_string();
         hex(&v)
     };
     for (idx, c) in cases.iter().enumerate() {
@@ -353,9 +420,23 @@ fn hkdf_rfc5869() {
         let l: usize = val(c, "L").parse().expect("L");
         // RFC 5869 §2.2: a salt that is "not provided" is HashLen zero octets.
         let salt_text = val(c, "salt");
-        let salt = if salt_text.starts_with("not provided") { vec![0u8; hash_len] } else { bytes(salt_text) };
-        let out = hkdf_derive(alg, &salt, &bytes(val(c, "IKM")), &[&bytes(val(c, "info"))], l);
-        tally.eq(format!("Test Case {}", idx + 1), &bytes(val(c, "OKM")), &out);
+        let salt = if salt_text.starts_with("not provided") {
+            vec![0u8; hash_len]
+        } else {
+            bytes(salt_text)
+        };
+        let out = hkdf_derive(
+            alg,
+            &salt,
+            &bytes(val(c, "IKM")),
+            &[&bytes(val(c, "info"))],
+            l,
+        );
+        tally.eq(
+            format!("Test Case {}", idx + 1),
+            &bytes(val(c, "OKM")),
+            &out,
+        );
     }
     tally.finish();
 }
@@ -390,8 +471,16 @@ fn pbkdf2_rfc7914() {
     let file = "ietf/rfc7914.txt";
     let text = read_text(file);
     let lines: Vec<&str> = text.lines().collect();
-    let start = lines.iter().position(|l| l.starts_with("11.  Test Vectors for PBKDF2")).expect("§11");
-    let end = lines.iter().skip(start + 1).position(|l| l.starts_with("12.")).map(|p| p + start + 1).expect("§12");
+    let start = lines
+        .iter()
+        .position(|l| l.starts_with("11.  Test Vectors for PBKDF2"))
+        .expect("§11");
+    let end = lines
+        .iter()
+        .skip(start + 1)
+        .position(|l| l.starts_with("12."))
+        .map(|p| p + start + 1)
+        .expect("§12");
     let mut tally = Tally::new("PBKDF2-HMAC-SHA-256", LIB, "RFC 7914 §11", file);
     let mut i = start;
     while i < end {
@@ -404,15 +493,26 @@ fn pbkdf2_rfc7914() {
             }
             let get = |k: &str| -> String {
                 let p = params.find(&format!("{k}=")).expect(k) + k.len() + 1;
-                let v: String = params[p..].chars().take_while(|c| *c != ',' && *c != ')').collect();
+                let v: String = params[p..]
+                    .chars()
+                    .take_while(|c| *c != ',' && *c != ')')
+                    .collect();
                 v.trim_matches('"').to_string()
             };
             let (pw, salt) = (get("P"), get("S"));
             let c: u32 = get("c").parse().expect("c");
             let dklen: usize = get("dkLen").parse().expect("dkLen");
-            let (expected, next) = pqmax_kat::hex_until(&lines, i + 1, |l| !l.trim().chars().all(|c| c.is_ascii_hexdigit() || c == ' '));
+            let (expected, next) = pqmax_kat::hex_until(&lines, i + 1, |l| {
+                !l.trim().chars().all(|c| c.is_ascii_hexdigit() || c == ' ')
+            });
             let mut out = vec![0u8; dklen];
-            pbkdf2::derive(pbkdf2::PBKDF2_HMAC_SHA256, NonZeroU32::new(c).expect("c"), salt.as_bytes(), pw.as_bytes(), &mut out);
+            pbkdf2::derive(
+                pbkdf2::PBKDF2_HMAC_SHA256,
+                NonZeroU32::new(c).expect("c"),
+                salt.as_bytes(),
+                pw.as_bytes(),
+                &mut out,
+            );
             tally.eq(format!("P={pw:?} c={c}"), &expected, &out);
             i = next;
             continue;
@@ -441,7 +541,9 @@ fn aes256_gcm_cavp_encrypt() {
             tally.unreachable("tag length != 128 bits; aws-lc-rs AES_256_GCM emits 128-bit tags");
             continue;
         }
-        let key = aead::LessSafeKey::new(aead::UnboundKey::new(&aead::AES_256_GCM, &hex(r.req("Key"))).expect("key"));
+        let key = aead::LessSafeKey::new(
+            aead::UnboundKey::new(&aead::AES_256_GCM, &hex(r.req("Key"))).expect("key"),
+        );
         let nonce = aead::Nonce::try_assume_unique_for_key(&hex(r.req("IV"))).expect("iv");
         let mut buf = hex(r.req("PT"));
         let tag = key
@@ -467,21 +569,30 @@ fn aes256_gcm_cavp_decrypt() {
             continue;
         }
         if h["Taglen"] != "128" {
-            tally.unreachable("tag length != 128 bits; aws-lc-rs AES_256_GCM verifies 128-bit tags");
+            tally
+                .unreachable("tag length != 128 bits; aws-lc-rs AES_256_GCM verifies 128-bit tags");
             continue;
         }
-        let key = aead::LessSafeKey::new(aead::UnboundKey::new(&aead::AES_256_GCM, &hex(r.req("Key"))).expect("key"));
+        let key = aead::LessSafeKey::new(
+            aead::UnboundKey::new(&aead::AES_256_GCM, &hex(r.req("Key"))).expect("key"),
+        );
         let nonce = aead::Nonce::try_assume_unique_for_key(&hex(r.req("IV"))).expect("iv");
         let mut buf = hex(r.req("CT"));
         buf.extend(hex(r.req("Tag")));
-        let res = key.open_in_place(nonce, aead::Aad::from(hex(r.req("AAD"))), &mut buf).map(|p| p.to_vec());
+        let res = key
+            .open_in_place(nonce, aead::Aad::from(hex(r.req("AAD"))), &mut buf)
+            .map(|p| p.to_vec());
         let case = format!("{}/{}", h_id(h), r.req("Count"));
         if r.has("FAIL") {
-            tally.check(case, res.is_err(), || "expected authentication failure, got plaintext".into());
+            tally.check(case, res.is_err(), || {
+                "expected authentication failure, got plaintext".into()
+            });
         } else {
             match res {
                 Ok(pt) => tally.eq(case, &hex(r.req("PT")), &pt),
-                Err(_) => tally.check(case, false, || "authentication failed on a valid vector".into()),
+                Err(_) => tally.check(case, false, || {
+                    "authentication failed on a valid vector".into()
+                }),
             }
         }
     }
@@ -489,7 +600,10 @@ fn aes256_gcm_cavp_decrypt() {
 }
 
 fn h_id(h: &std::collections::BTreeMap<String, String>) -> String {
-    format!("IV{}/PT{}/AAD{}/Tag{}", h["IVlen"], h["PTlen"], h["AADlen"], h["Taglen"])
+    format!(
+        "IV{}/PT{}/AAD{}/Tag{}",
+        h["IVlen"], h["PTlen"], h["AADlen"], h["Taglen"]
+    )
 }
 
 /// The ACVP-Server AES-GCM json-files sample holds AES-128 groups only.
@@ -500,7 +614,11 @@ fn aes_gcm_acvp_sample() {
     let d = json(file);
     let mut tally = Tally::new("AES-256-GCM", LIB, "AFT", file);
     for g in groups(&d) {
-        assert_ne!(n(g, "keyLen"), 256, "file now has AES-256 groups; implement them");
+        assert_ne!(
+            n(g, "keyLen"),
+            256,
+            "file now has AES-256 groups; implement them"
+        );
         for _ in tests(g) {
             tally.unreachable("json-files sample has AES-128 groups only (not a pqmax algorithm)");
         }
@@ -527,7 +645,10 @@ fn ecdh_cavp() {
     for curve in ["P-384", "P-521"] {
         let (alg, flen) = ecdh_alg(curve).expect("curve");
         let mut tally = Tally::new(&format!("ECDH {curve}"), LIB, "CDH primitive (CAVP)", file);
-        for r in recs.iter().filter(|r| r.header.get("_section").map(String::as_str) == Some(curve)) {
+        for r in recs
+            .iter()
+            .filter(|r| r.header.get("_section").map(String::as_str) == Some(curve))
+        {
             let d = fit(&hex(r.req("dIUT")), flen);
             let pk = agreement::PrivateKey::from_private_key(alg, &d).expect("dIUT");
             let mut our_pub = vec![4u8];
@@ -536,11 +657,21 @@ fn ecdh_cavp() {
             let mut peer = vec![4u8];
             peer.extend(fit(&hex(r.req("QCAVSx")), flen));
             peer.extend(fit(&hex(r.req("QCAVSy")), flen));
-            let z = agreement::agree(&pk, agreement::UnparsedPublicKey::new(alg, &peer), (), |z| Ok(z.to_vec()));
+            let z = agreement::agree(
+                &pk,
+                agreement::UnparsedPublicKey::new(alg, &peer),
+                (),
+                |z| Ok(z.to_vec()),
+            );
             let computed_pub = pk.compute_public_key().expect("public").as_ref().to_vec();
-            let ok = z.as_deref() == Ok(&fit(&hex(r.req("ZIUT")), flen)[..]) && computed_pub == our_pub;
+            let ok =
+                z.as_deref() == Ok(&fit(&hex(r.req("ZIUT")), flen)[..]) && computed_pub == our_pub;
             tally.check(format!("COUNT={}", r.req("COUNT")), ok, || {
-                format!("Z {:?} / QIUT match {}", z.as_deref().map(short), computed_pub == our_pub)
+                format!(
+                    "Z {:?} / QIUT match {}",
+                    z.as_deref().map(short),
+                    computed_pub == our_pub
+                )
             });
         }
         tally.finish();
@@ -556,7 +687,10 @@ fn kas_ecc_acvp_sample() {
     let mut tally = Tally::new("ECDH P-384/P-521", LIB, "KAS-ECC-SSC", file);
     for g in groups(&d) {
         let curve = s(g, "domainParameterGenerationMode");
-        assert!(ecdh_alg(curve).is_none(), "file now has {curve}; implement it");
+        assert!(
+            ecdh_alg(curve).is_none(),
+            "file now has {curve}; implement it"
+        );
         for _ in tests(g) {
             tally.unreachable("json-files sample has K-233/K-283/K-409 groups only");
         }
@@ -575,7 +709,13 @@ fn point_accepted(curve: &str, qx: &[u8], qy: &[u8]) -> bool {
     peer.extend(fit(qx, flen));
     peer.extend(fit(qy, flen));
     let ours = agreement::PrivateKey::generate(alg).expect("generate");
-    agreement::agree(&ours, agreement::UnparsedPublicKey::new(alg, &peer), (), |_| Ok(())).is_ok()
+    agreement::agree(
+        &ours,
+        agreement::UnparsedPublicKey::new(alg, &peer),
+        (),
+        |_| Ok(()),
+    )
+    .is_ok()
 }
 
 #[test]
@@ -584,23 +724,41 @@ fn ec_public_key_validation() {
     let file = "cavp/PKV.rsp";
     let recs = parse_cavp(&read_text(file));
     for curve in ["P-384", "P-521"] {
-        let mut tally = Tally::new(&format!("EC {curve} public key"), LIB, "PKV (CAVP) via agreement::agree", file);
-        for (i, r) in recs.iter().filter(|r| r.header.get("_section").map(String::as_str) == Some(curve)).enumerate() {
+        let mut tally = Tally::new(
+            &format!("EC {curve} public key"),
+            LIB,
+            "PKV (CAVP) via agreement::agree",
+            file,
+        );
+        for (i, r) in recs
+            .iter()
+            .filter(|r| r.header.get("_section").map(String::as_str) == Some(curve))
+            .enumerate()
+        {
             let want = r.req("Result").starts_with('P');
             let got = point_accepted(curve, &hex(r.req("Qx")), &hex(r.req("Qy")));
-            tally.check(format!("#{i} {}", r.req("Result")), got == want, || format!("expected accept={want} got {got}"));
+            tally.check(format!("#{i} {}", r.req("Result")), got == want, || {
+                format!("expected accept={want} got {got}")
+            });
         }
         tally.finish();
     }
     let file = "acvp/ECDSA-KeyVer-FIPS186-5/internalProjection.json";
     let d = json(file);
     for curve in ["P-384", "P-521"] {
-        let mut tally = Tally::new(&format!("EC {curve} public key"), LIB, "ECDSA keyVer (ACVP) via agreement::agree", file);
+        let mut tally = Tally::new(
+            &format!("EC {curve} public key"),
+            LIB,
+            "ECDSA keyVer (ACVP) via agreement::agree",
+            file,
+        );
         for g in groups(&d).iter().filter(|g| s(g, "curve") == curve) {
             for t in tests(g) {
                 let want = t["testPassed"].as_bool().expect("testPassed");
                 let got = point_accepted(curve, &hx(t, "qx"), &hx(t, "qy"));
-                tally.check(n(t, "tcId"), got == want, || format!("expected accept={want} got {got}"));
+                tally.check(n(t, "tcId"), got == want, || {
+                    format!("expected accept={want} got {got}")
+                });
             }
         }
         tally.finish();
@@ -610,7 +768,10 @@ fn ec_public_key_validation() {
 // ---------------------------------------------------------------------------
 // ECDSA P-384/SHA-384 and P-521/SHA-512 signature verification
 
-fn ecdsa_alg(curve: &str, hash: &str) -> Option<(&'static signature::EcdsaVerificationAlgorithm, usize)> {
+fn ecdsa_alg(
+    curve: &str,
+    hash: &str,
+) -> Option<(&'static signature::EcdsaVerificationAlgorithm, usize)> {
     match (curve, hash) {
         ("P-384", "SHA-384" | "SHA2-384") => Some((&signature::ECDSA_P384_SHA384_ASN1, 48)),
         ("P-521", "SHA-512" | "SHA2-512") => Some((&signature::ECDSA_P521_SHA512_ASN1, 66)),
@@ -618,12 +779,22 @@ fn ecdsa_alg(curve: &str, hash: &str) -> Option<(&'static signature::EcdsaVerifi
     }
 }
 
-fn ecdsa_verify(curve: &str, hash: &str, msg: &[u8], qx: &[u8], qy: &[u8], r: &[u8], s_: &[u8]) -> bool {
+fn ecdsa_verify(
+    curve: &str,
+    hash: &str,
+    msg: &[u8],
+    qx: &[u8],
+    qy: &[u8],
+    r: &[u8],
+    s_: &[u8],
+) -> bool {
     let (alg, flen) = ecdsa_alg(curve, hash).expect("alg");
     let mut q = vec![4u8];
     q.extend(fit(qx, flen));
     q.extend(fit(qy, flen));
-    signature::UnparsedPublicKey::new(alg, &q).verify(msg, &ecdsa_der(r, s_)).is_ok()
+    signature::UnparsedPublicKey::new(alg, &q)
+        .verify(msg, &ecdsa_der(r, s_))
+        .is_ok()
 }
 
 #[test]
@@ -631,12 +802,34 @@ fn ecdsa_sigver_cavp() {
     fips();
     let file = "cavp/SigVer.rsp";
     let recs = parse_cavp(&read_text(file));
-    for (sect, curve, hash) in [("P-384,SHA-384", "P-384", "SHA-384"), ("P-521,SHA-512", "P-521", "SHA-512")] {
-        let mut tally = Tally::new(&format!("ECDSA {curve}/{hash}"), LIB, "sigVer (CAVP 186-4)", file);
-        for (i, r) in recs.iter().filter(|r| r.header.get("_section").map(String::as_str) == Some(sect)).enumerate() {
+    for (sect, curve, hash) in [
+        ("P-384,SHA-384", "P-384", "SHA-384"),
+        ("P-521,SHA-512", "P-521", "SHA-512"),
+    ] {
+        let mut tally = Tally::new(
+            &format!("ECDSA {curve}/{hash}"),
+            LIB,
+            "sigVer (CAVP 186-4)",
+            file,
+        );
+        for (i, r) in recs
+            .iter()
+            .filter(|r| r.header.get("_section").map(String::as_str) == Some(sect))
+            .enumerate()
+        {
             let want = r.req("Result").starts_with('P');
-            let got = ecdsa_verify(curve, hash, &hex(r.req("Msg")), &hex(r.req("Qx")), &hex(r.req("Qy")), &hex(r.req("R")), &hex(r.req("S")));
-            tally.check(format!("#{i} {}", r.req("Result")), got == want, || format!("expected valid={want} got {got}"));
+            let got = ecdsa_verify(
+                curve,
+                hash,
+                &hex(r.req("Msg")),
+                &hex(r.req("Qx")),
+                &hex(r.req("Qy")),
+                &hex(r.req("R")),
+                &hex(r.req("S")),
+            );
+            tally.check(format!("#{i} {}", r.req("Result")), got == want, || {
+                format!("expected valid={want} got {got}")
+            });
         }
         tally.finish();
     }
@@ -666,8 +859,18 @@ fn ecdsa_sigver_acvp() {
                 continue;
             }
             let want = t["testPassed"].as_bool().expect("testPassed");
-            let got = ecdsa_verify(curve, hash, &hx(t, "message"), &hx(t, "qx"), &hx(t, "qy"), &hx(t, "r"), &hx(t, "s"));
-            tally.check(n(t, "tcId"), got == want, || format!("expected valid={want} got {got}"));
+            let got = ecdsa_verify(
+                curve,
+                hash,
+                &hx(t, "message"),
+                &hx(t, "qx"),
+                &hx(t, "qy"),
+                &hx(t, "r"),
+                &hx(t, "s"),
+            );
+            tally.check(n(t, "tcId"), got == want, || {
+                format!("expected valid={want} got {got}")
+            });
         }
     }
     p521.finish();
@@ -682,7 +885,10 @@ fn ml_kem_1024_acvp() {
     fips();
     let kg_file = "acvp/ML-KEM-keyGen-FIPS203/internalProjection.json";
     let mut keygen = Tally::new("ML-KEM-1024", LIB, "keyGen", kg_file);
-    for g in groups(&json(kg_file)).iter().filter(|g| s(g, "parameterSet") == "ML-KEM-1024") {
+    for g in groups(&json(kg_file))
+        .iter()
+        .filter(|g| s(g, "parameterSet") == "ML-KEM-1024")
+    {
         for _ in tests(g) {
             keygen.unreachable("seeded key generation (d, z) is not exposed by aws-lc-rs");
         }
@@ -692,27 +898,57 @@ fn ml_kem_1024_acvp() {
     let file = "acvp/ML-KEM-encapDecap-FIPS203/internalProjection.json";
     let d = json(file);
     let mut encaps = Tally::new("ML-KEM-1024", LIB, "encapsulation", file);
-    let mut decaps_aft = Tally::new("ML-KEM-1024", LIB, "decapsulation of encapsulation-AFT vectors", file);
+    let mut decaps_aft = Tally::new(
+        "ML-KEM-1024",
+        LIB,
+        "decapsulation of encapsulation-AFT vectors",
+        file,
+    );
     let mut decaps_val = Tally::new("ML-KEM-1024", LIB, "decapsulation VAL", file);
-    let mut ek_check = Tally::new("ML-KEM-1024", LIB, "encapsulationKeyCheck (new + encapsulate)", file);
-    let mut dk_check = Tally::new("ML-KEM-1024", LIB, "decapsulationKeyCheck (new + decapsulate)", file);
-    for g in groups(&d).iter().filter(|g| s(g, "parameterSet") == "ML-KEM-1024") {
+    let mut ek_check = Tally::new(
+        "ML-KEM-1024",
+        LIB,
+        "encapsulationKeyCheck (new + encapsulate)",
+        file,
+    );
+    let mut dk_check = Tally::new(
+        "ML-KEM-1024",
+        LIB,
+        "decapsulationKeyCheck (new + decapsulate)",
+        file,
+    );
+    for g in groups(&d)
+        .iter()
+        .filter(|g| s(g, "parameterSet") == "ML-KEM-1024")
+    {
         for t in tests(g) {
             let id = n(t, "tcId");
             match s(g, "function") {
                 "encapsulation" => {
-                    encaps.unreachable("deterministic encapsulation (message m) is not exposed by aws-lc-rs");
-                    let dk = kem::DecapsulationKey::new(&kem::ML_KEM_1024, &hx(t, "dk")).expect("dk");
-                    let k = dk.decapsulate(kem::Ciphertext::from(&hx(t, "c")[..])).expect("decaps");
+                    encaps.unreachable(
+                        "deterministic encapsulation (message m) is not exposed by aws-lc-rs",
+                    );
+                    let dk =
+                        kem::DecapsulationKey::new(&kem::ML_KEM_1024, &hx(t, "dk")).expect("dk");
+                    let k = dk
+                        .decapsulate(kem::Ciphertext::from(&hx(t, "c")[..]))
+                        .expect("decaps");
                     decaps_aft.eq(id, &hx(t, "k"), k.as_ref());
                 }
                 "decapsulation" => {
                     // testPassed=false marks a modified ciphertext ("reason"); the
                     // expected k is then the implicit-rejection key (FIPS 203 §6.3),
                     // so the computed key must equal k in every case.
-                    let dk = kem::DecapsulationKey::new(&kem::ML_KEM_1024, &hx(t, "dk")).expect("dk");
-                    let k = dk.decapsulate(kem::Ciphertext::from(&hx(t, "c")[..])).expect("decaps");
-                    decaps_val.eq(format!("{id} ({})", s(t, "reason")), &hx(t, "k"), k.as_ref());
+                    let dk =
+                        kem::DecapsulationKey::new(&kem::ML_KEM_1024, &hx(t, "dk")).expect("dk");
+                    let k = dk
+                        .decapsulate(kem::Ciphertext::from(&hx(t, "c")[..]))
+                        .expect("decaps");
+                    decaps_val.eq(
+                        format!("{id} ({})", s(t, "reason")),
+                        &hx(t, "k"),
+                        k.as_ref(),
+                    );
                 }
                 // aws-lc-rs `new` checks only the key length (documented in kem.rs);
                 // the FIPS 203 §7.2/§7.3 input checks run when the key is used.
@@ -721,7 +957,9 @@ fn ml_kem_1024_acvp() {
                     let got = kem::EncapsulationKey::new(&kem::ML_KEM_1024, &hx(t, "ek"))
                         .map(|ek| ek.encapsulate().is_ok())
                         .unwrap_or(false);
-                    ek_check.check(id, got == want, || format!("expected accept={want} got {got} ({})", s(t, "reason")));
+                    ek_check.check(id, got == want, || {
+                        format!("expected accept={want} got {got} ({})", s(t, "reason"))
+                    });
                 }
                 "decapsulationKeyCheck" => {
                     let want = t["testPassed"].as_bool().expect("testPassed");
@@ -729,7 +967,9 @@ fn ml_kem_1024_acvp() {
                     let got = kem::DecapsulationKey::new(&kem::ML_KEM_1024, &hx(t, "dk"))
                         .map(|dk| dk.decapsulate(kem::Ciphertext::from(&zero_ct[..])).is_ok())
                         .unwrap_or(false);
-                    dk_check.check(id, got == want, || format!("expected accept={want} got {got} ({})", s(t, "reason")));
+                    dk_check.check(id, got == want, || {
+                        format!("expected accept={want} got {got} ({})", s(t, "reason"))
+                    });
                 }
                 other => panic!("unknown ML-KEM function {other}"),
             }
@@ -750,13 +990,20 @@ fn ml_dsa_87_keygen_acvp() {
     fips();
     let file = "acvp/ML-DSA-keyGen-FIPS204/internalProjection.json";
     let mut tally = Tally::new("ML-DSA-87", LIB, "keyGen (seed)", file);
-    for g in groups(&json(file)).iter().filter(|g| s(g, "parameterSet") == "ML-DSA-87") {
+    for g in groups(&json(file))
+        .iter()
+        .filter(|g| s(g, "parameterSet") == "ML-DSA-87")
+    {
         for t in tests(g) {
-            let kp = signature::PqdsaKeyPair::from_seed(&signature::ML_DSA_87_SIGNING, &hx(t, "seed")).expect("seed");
+            let kp =
+                signature::PqdsaKeyPair::from_seed(&signature::ML_DSA_87_SIGNING, &hx(t, "seed"))
+                    .expect("seed");
             let pk_ok = kp.public_key().as_ref() == &hx(t, "pk")[..];
             let raw = kp.private_key().as_raw_bytes().expect("raw sk");
             let sk_ok = raw.as_ref() == &hx(t, "sk")[..];
-            tally.check(n(t, "tcId"), pk_ok && sk_ok, || format!("pk match {pk_ok}, sk match {sk_ok}"));
+            tally.check(n(t, "tcId"), pk_ok && sk_ok, || {
+                format!("pk match {pk_ok}, sk match {sk_ok}")
+            });
         }
     }
     tally.finish();
@@ -786,11 +1033,18 @@ fn mldsa_verify(t: &Value) -> Option<bool> {
     let (pk, msg, sig) = (hx(t, "pk"), hx(t, "message"), hx(t, "signature"));
     let ctx = t["context"].as_str().map(hex).unwrap_or_default();
     if ctx.is_empty() {
-        return Some(signature::UnparsedPublicKey::new(&signature::ML_DSA_87, &pk).verify(&msg, &sig).is_ok());
+        return Some(
+            signature::UnparsedPublicKey::new(&signature::ML_DSA_87, &pk)
+                .verify(&msg, &sig)
+                .is_ok(),
+        );
     }
     let parsed = signature::ParsedPublicKey::new(&signature::ML_DSA_87, &pk).expect("pk");
     let verifier = signature::PqdsaVerifier::new(&parsed).expect("verifier");
-    verifier.verify_with_context(&msg, &ctx, &sig).ok().map(|_| true)
+    verifier
+        .verify_with_context(&msg, &ctx, &sig)
+        .ok()
+        .map(|_| true)
 }
 
 #[test]
@@ -798,7 +1052,10 @@ fn ml_dsa_87_sigver_acvp() {
     fips();
     let file = "acvp/ML-DSA-sigVer-FIPS204/internalProjection.json";
     let mut tally = Tally::new("ML-DSA-87", LIB, "sigVer", file);
-    for g in groups(&json(file)).iter().filter(|g| s(g, "parameterSet") == "ML-DSA-87") {
+    for g in groups(&json(file))
+        .iter()
+        .filter(|g| s(g, "parameterSet") == "ML-DSA-87")
+    {
         for t in tests(g) {
             if let Err(why) = mldsa_reach(g) {
                 tally.unreachable(why);
@@ -808,10 +1065,16 @@ fn ml_dsa_87_sigver_acvp() {
             let empty_ctx = t["context"].as_str().unwrap_or("").is_empty();
             match mldsa_verify(t) {
                 // Empty context: accept/reject is decisive both ways.
-                Some(got) if empty_ctx => tally.check(n(t, "tcId"), got == want, || format!("expected valid={want} got {got} ({})", s(t, "reason"))),
+                Some(got) if empty_ctx => tally.check(n(t, "tcId"), got == want, || {
+                    format!("expected valid={want} got {got} ({})", s(t, "reason"))
+                }),
                 // Non-empty context accepted: must be a valid vector.
-                Some(_) => tally.check(n(t, "tcId"), want, || format!("accepted an invalid signature ({})", s(t, "reason"))),
-                None if empty_ctx => tally.check(n(t, "tcId"), !want, || format!("rejected a valid signature ({})", s(t, "reason"))),
+                Some(_) => tally.check(n(t, "tcId"), want, || {
+                    format!("accepted an invalid signature ({})", s(t, "reason"))
+                }),
+                None if empty_ctx => tally.check(n(t, "tcId"), !want, || {
+                    format!("rejected a valid signature ({})", s(t, "reason"))
+                }),
                 None => tally.unreachable(CTX_REJECTED),
             }
         }
@@ -828,10 +1091,20 @@ fn ml_dsa_87_siggen_acvp() {
     fips();
     let file = "acvp/ML-DSA-sigGen-FIPS204/internalProjection.json";
     let mut sig_gen = Tally::new("ML-DSA-87", LIB, "sigGen", file);
-    let mut ver = Tally::new("ML-DSA-87", LIB, "sigGen expected signatures verified", file);
-    for g in groups(&json(file)).iter().filter(|g| s(g, "parameterSet") == "ML-DSA-87") {
+    let mut ver = Tally::new(
+        "ML-DSA-87",
+        LIB,
+        "sigGen expected signatures verified",
+        file,
+    );
+    for g in groups(&json(file))
+        .iter()
+        .filter(|g| s(g, "parameterSet") == "ML-DSA-87")
+    {
         for t in tests(g) {
-            sig_gen.unreachable("signing randomness (rnd) and deterministic mode are not exposed by aws-lc-rs");
+            sig_gen.unreachable(
+                "signing randomness (rnd) and deterministic mode are not exposed by aws-lc-rs",
+            );
             if let Err(why) = mldsa_reach(g) {
                 ver.unreachable(why);
                 continue;

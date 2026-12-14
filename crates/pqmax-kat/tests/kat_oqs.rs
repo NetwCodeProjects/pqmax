@@ -41,7 +41,10 @@ fn liboqs_identity() {
     oqs::init();
     for (alg, name) in [
         (kem::Algorithm::FrodoKem1344Shake, "FrodoKEM-1344-SHAKE"),
-        (kem::Algorithm::ClassicMcEliece8192128, "Classic-McEliece-8192128"),
+        (
+            kem::Algorithm::ClassicMcEliece8192128,
+            "Classic-McEliece-8192128",
+        ),
         (kem::Algorithm::Hqc5, "HQC-5"),
         (kem::Algorithm::MlKem1024, "ML-KEM-1024"),
     ] {
@@ -79,17 +82,27 @@ fn liboqs_identity() {
 // ---------------------------------------------------------------------------
 // NIST .rsp decapsulation KATs
 
-/// Records of a NIST KEM .rsp file: (count, sk, ct, ss).
-fn rsp_entries(text: &str) -> Vec<(String, Vec<u8>, Vec<u8>, Vec<u8>)> {
+/// One record of a NIST KEM .rsp file: (count, sk, ct, ss).
+type RspEntry = (String, Vec<u8>, Vec<u8>, Vec<u8>);
+
+/// Records of a NIST KEM .rsp file.
+fn rsp_entries(text: &str) -> Vec<RspEntry> {
     let mut out = Vec::new();
     let (mut count, mut sk, mut ct) = (String::new(), Vec::new(), Vec::new());
     for line in text.lines() {
-        let Some((k, v)) = line.split_once(" = ") else { continue };
+        let Some((k, v)) = line.split_once(" = ") else {
+            continue;
+        };
         match k {
             "count" => count = v.to_string(),
             "sk" => sk = hex(v),
             "ct" => ct = hex(v),
-            "ss" => out.push((count.clone(), std::mem::take(&mut sk), std::mem::take(&mut ct), hex(v))),
+            "ss" => out.push((
+                count.clone(),
+                std::mem::take(&mut sk),
+                std::mem::take(&mut ct),
+                hex(v),
+            )),
             _ => {}
         }
     }
@@ -111,7 +124,11 @@ fn liboqs_kat_digest(text: &str, n: usize) -> String {
             }
         }
     }
-    let body: Vec<String> = entries.iter().take(n).map(|e| e.join("\n") + "\n").collect();
+    let body: Vec<String> = entries
+        .iter()
+        .take(n)
+        .map(|e| e.join("\n") + "\n")
+        .collect();
     sha256_hex(body.join("\n").as_bytes())
 }
 
@@ -119,8 +136,13 @@ fn rsp_decaps(alg: kem::Algorithm, name: &str, file: &str, liboqs_all: &str, lib
     oqs::init();
     let text = read_text(file);
     let digest = liboqs_kat_digest(&text, liboqs_n);
-    println!("OQS | {name} | {file} | liboqs-format sha256 of first {liboqs_n} entries = {digest} | kats.json all = {liboqs_all}");
-    assert_eq!(digest, liboqs_all, "{file} does not match the liboqs {name} implementation version");
+    println!(
+        "OQS | {name} | {file} | liboqs-format sha256 of first {liboqs_n} entries = {digest} | kats.json all = {liboqs_all}"
+    );
+    assert_eq!(
+        digest, liboqs_all,
+        "{file} does not match the liboqs {name} implementation version"
+    );
 
     let k = kem::Kem::new(alg).expect("enabled");
     let mut tally = Tally::new(name, LIB, "decapsulation (NIST .rsp, safe API)", file);
@@ -135,7 +157,9 @@ fn rsp_decaps(alg: kem::Algorithm, name: &str, file: &str, liboqs_all: &str, lib
     tally.finish();
     let mut other = Tally::new(name, LIB, "keyGen / encaps (NIST .rsp)", file);
     for _ in &entries {
-        other.unreachable("keypair and encaps draw from the NIST DRBG; the safe oqs API takes no DRBG seed");
+        other.unreachable(
+            "keypair and encaps draw from the NIST DRBG; the safe oqs API takes no DRBG seed",
+        );
     }
     other.finish_any();
 }
@@ -182,8 +206,16 @@ fn ml_kem_1024_liboqs_acvp() {
     oqs::init();
     let k = kem::Kem::new(kem::Algorithm::MlKem1024).expect("enabled");
     let file = "acvp/ML-KEM-keyGen-FIPS203/internalProjection.json";
-    let mut keygen = Tally::new("ML-KEM-1024", LIB, "keyGen (keypair_derand, seed d+z)", file);
-    for g in groups(&json(file)).iter().filter(|g| s(g, "parameterSet") == "ML-KEM-1024") {
+    let mut keygen = Tally::new(
+        "ML-KEM-1024",
+        LIB,
+        "keyGen (keypair_derand, seed d+z)",
+        file,
+    );
+    for g in groups(&json(file))
+        .iter()
+        .filter(|g| s(g, "parameterSet") == "ML-KEM-1024")
+    {
         for t in tests(g) {
             let mut seed = hx(t, "d");
             seed.extend(hx(t, "z"));
@@ -198,17 +230,33 @@ fn ml_kem_1024_liboqs_acvp() {
     let file = "acvp/ML-KEM-encapDecap-FIPS203/internalProjection.json";
     let d = json(file);
     let mut encaps = Tally::new("ML-KEM-1024", LIB, "encapsulation", file);
-    let mut decaps_aft = Tally::new("ML-KEM-1024", LIB, "decapsulation of encapsulation-AFT vectors", file);
+    let mut decaps_aft = Tally::new(
+        "ML-KEM-1024",
+        LIB,
+        "decapsulation of encapsulation-AFT vectors",
+        file,
+    );
     let mut decaps_val = Tally::new("ML-KEM-1024", LIB, "decapsulation VAL", file);
-    let mut checks = Tally::new("ML-KEM-1024", LIB, "encapsulationKeyCheck / decapsulationKeyCheck", file);
-    for g in groups(&d).iter().filter(|g| s(g, "parameterSet") == "ML-KEM-1024") {
+    let mut checks = Tally::new(
+        "ML-KEM-1024",
+        LIB,
+        "encapsulationKeyCheck / decapsulationKeyCheck",
+        file,
+    );
+    for g in groups(&d)
+        .iter()
+        .filter(|g| s(g, "parameterSet") == "ML-KEM-1024")
+    {
         for t in tests(g) {
             let id = n(t, "tcId");
             let decaps = || {
                 let dk = hx(t, "dk");
                 let c = hx(t, "c");
-                k.decapsulate(k.secret_key_from_bytes(&dk).expect("dk"), k.ciphertext_from_bytes(&c).expect("c"))
-                    .expect("decapsulate")
+                k.decapsulate(
+                    k.secret_key_from_bytes(&dk).expect("dk"),
+                    k.ciphertext_from_bytes(&c).expect("c"),
+                )
+                .expect("decapsulate")
             };
             match s(g, "function") {
                 "encapsulation" => {
@@ -216,8 +264,14 @@ fn ml_kem_1024_liboqs_acvp() {
                     decaps_aft.eq(id, &hx(t, "k"), decaps().as_ref());
                 }
                 // testPassed=false marks a modified ciphertext; k is then the implicit-rejection key.
-                "decapsulation" => decaps_val.eq(format!("{id} ({})", s(t, "reason")), &hx(t, "k"), decaps().as_ref()),
-                _ => checks.unreachable("the safe oqs API checks key lengths only and exposes no FIPS 203 key check"),
+                "decapsulation" => decaps_val.eq(
+                    format!("{id} ({})", s(t, "reason")),
+                    &hx(t, "k"),
+                    decaps().as_ref(),
+                ),
+                _ => checks.unreachable(
+                    "the safe oqs API checks key lengths only and exposes no FIPS 203 key check",
+                ),
             }
         }
     }
@@ -232,7 +286,9 @@ fn ml_kem_1024_liboqs_acvp() {
 
 fn slh_reach(g: &Value) -> Result<(), &'static str> {
     if s(g, "signatureInterface") != "external" {
-        return Err("internal interface (slh_sign_internal/slh_verify_internal) is not exposed by oqs");
+        return Err(
+            "internal interface (slh_sign_internal/slh_verify_internal) is not exposed by oqs",
+        );
     }
     if s(g, "preHash") != "pure" {
         return Err("HashSLH-DSA (pre-hash) variants are not enabled in this build");
@@ -249,7 +305,9 @@ fn slh_verify(sg: &sig::Sig, t: &Value) -> Result<bool, &'static str> {
     let ctx = t["context"].as_str().map(hex).unwrap_or_default();
     let pkr = sg.public_key_from_bytes(&pk).expect("pk length");
     let sr = sg.signature_from_bytes(&signature).expect("sig length");
-    Ok(sg.verify_with_ctx_str(&hx(t, "message"), sr, &ctx, pkr).is_ok())
+    Ok(sg
+        .verify_with_ctx_str(&hx(t, "message"), sr, &ctx, pkr)
+        .is_ok())
 }
 
 #[test]
@@ -258,8 +316,16 @@ fn slh_dsa_shake_256s_sigver_acvp() {
     let sg = sig::Sig::new(sig::Algorithm::SlhDsaPureShake256s).expect("enabled");
     let file = "acvp/SLH-DSA-sigVer-FIPS205/internalProjection.json";
     let mut tally = Tally::new("SLH-DSA-SHAKE-256s", LIB, "sigVer", file);
-    let mut gate = Tally::new("SLH-DSA-SHAKE-256s", "pqmax length gate (29,792 bytes)", "sigVer wrong-length signatures", file);
-    for g in groups(&json(file)).iter().filter(|g| s(g, "parameterSet") == "SLH-DSA-SHAKE-256s") {
+    let mut gate = Tally::new(
+        "SLH-DSA-SHAKE-256s",
+        "pqmax length gate (29,792 bytes)",
+        "sigVer wrong-length signatures",
+        file,
+    );
+    for g in groups(&json(file))
+        .iter()
+        .filter(|g| s(g, "parameterSet") == "SLH-DSA-SHAKE-256s")
+    {
         for t in tests(g) {
             if let Err(why) = slh_reach(g) {
                 tally.unreachable(why);
@@ -267,10 +333,14 @@ fn slh_dsa_shake_256s_sigver_acvp() {
             }
             let want = t["testPassed"].as_bool().expect("testPassed");
             match slh_verify(&sg, t) {
-                Ok(got) => tally.check(n(t, "tcId"), got == want, || format!("expected valid={want} got {got} ({})", s(t, "reason"))),
+                Ok(got) => tally.check(n(t, "tcId"), got == want, || {
+                    format!("expected valid={want} got {got} ({})", s(t, "reason"))
+                }),
                 // Rejected by our length check before liboqs is called; counted
                 // separately, never as a liboqs pass.
-                Err(_) => gate.check(n(t, "tcId"), !want, || "a valid vector has a wrong length".into()),
+                Err(_) => gate.check(n(t, "tcId"), !want, || {
+                    "a valid vector has a wrong length".into()
+                }),
             }
         }
     }
@@ -287,16 +357,36 @@ fn slh_dsa_shake_256s_keygen_siggen_acvp() {
     // Not a keyGen KAT: signing with the vector's sk builds authentication paths
     // from SK.seed/PK.seed, and verification under the vector's pk recomputes and
     // compares PK.root, so a pass shows this build derives the vector's root.
-    let mut consistency = Tally::new("SLH-DSA-SHAKE-256s", LIB, "keyGen vectors: sign(sk)/verify(pk) root consistency (not a KAT)", file);
-    for g in groups(&json(file)).iter().filter(|g| s(g, "parameterSet") == "SLH-DSA-SHAKE-256s") {
+    let mut consistency = Tally::new(
+        "SLH-DSA-SHAKE-256s",
+        LIB,
+        "keyGen vectors: sign(sk)/verify(pk) root consistency (not a KAT)",
+        file,
+    );
+    for g in groups(&json(file))
+        .iter()
+        .filter(|g| s(g, "parameterSet") == "SLH-DSA-SHAKE-256s")
+    {
         for t in tests(g) {
-            keygen.unreachable("seeded key generation (SK.seed, SK.prf, PK.seed) is not exposed by oqs");
+            keygen.unreachable(
+                "seeded key generation (SK.seed, SK.prf, PK.seed) is not exposed by oqs",
+            );
             let (pk, sk) = (hx(t, "pk"), hx(t, "sk"));
-            let layout = sk[64..96] == hx(t, "pkSeed")[..] && sk[..32] == hx(t, "skSeed")[..] && sk[32..64] == hx(t, "skPrf")[..] && sk[64..] == pk[..];
+            let layout = sk[64..96] == hx(t, "pkSeed")[..]
+                && sk[..32] == hx(t, "skSeed")[..]
+                && sk[32..64] == hx(t, "skPrf")[..]
+                && sk[64..] == pk[..];
             let msg = b"pqmax keyGen consistency";
-            let sig_bytes = sg.sign(msg, sg.secret_key_from_bytes(&sk).expect("sk")).expect("sign");
-            let ok = layout && sg.verify(msg, &sig_bytes, sg.public_key_from_bytes(&pk).expect("pk")).is_ok();
-            consistency.check(n(t, "tcId"), ok, || format!("layout {layout}; signature under vector pk rejected"));
+            let sig_bytes = sg
+                .sign(msg, sg.secret_key_from_bytes(&sk).expect("sk"))
+                .expect("sign");
+            let ok = layout
+                && sg
+                    .verify(msg, &sig_bytes, sg.public_key_from_bytes(&pk).expect("pk"))
+                    .is_ok();
+            consistency.check(n(t, "tcId"), ok, || {
+                format!("layout {layout}; signature under vector pk rejected")
+            });
         }
     }
     keygen.finish_any();
@@ -304,17 +394,29 @@ fn slh_dsa_shake_256s_keygen_siggen_acvp() {
 
     let file = "acvp/SLH-DSA-sigGen-FIPS205/internalProjection.json";
     let mut gen_t = Tally::new("SLH-DSA-SHAKE-256s", LIB, "sigGen", file);
-    let mut ver = Tally::new("SLH-DSA-SHAKE-256s", LIB, "sigGen expected signatures verified", file);
-    for g in groups(&json(file)).iter().filter(|g| s(g, "parameterSet") == "SLH-DSA-SHAKE-256s") {
+    let mut ver = Tally::new(
+        "SLH-DSA-SHAKE-256s",
+        LIB,
+        "sigGen expected signatures verified",
+        file,
+    );
+    for g in groups(&json(file))
+        .iter()
+        .filter(|g| s(g, "parameterSet") == "SLH-DSA-SHAKE-256s")
+    {
         for t in tests(g) {
-            gen_t.unreachable("signing randomness (opt_rand) and deterministic mode are not exposed by oqs");
+            gen_t.unreachable(
+                "signing randomness (opt_rand) and deterministic mode are not exposed by oqs",
+            );
             if let Err(why) = slh_reach(g) {
                 ver.unreachable(why);
                 continue;
             }
             match slh_verify(&sg, t) {
                 Ok(got) => ver.check(n(t, "tcId"), got, || "expected signature rejected".into()),
-                Err(_) => ver.check(n(t, "tcId"), false, || "expected signature has a wrong length".into()),
+                Err(_) => ver.check(n(t, "tcId"), false, || {
+                    "expected signature has a wrong length".into()
+                }),
             }
         }
     }

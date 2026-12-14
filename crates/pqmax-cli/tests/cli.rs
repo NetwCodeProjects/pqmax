@@ -71,9 +71,11 @@ fn expect_fail(o: &Output, want: i32, op: &str, what: &str) {
         "{what}: cause and remedy:\n{err}"
     );
     assert!(!err.contains('\x1b'), "{what}: no colour when redirected");
+    // The cause is wrapped to 60 columns with a 10-space hanging indent; log it whole.
+    let joined = err.replace("\n          ", " ");
     println!(
         "CLI | {what} | exit {want} | {}",
-        err.lines().nth(1).unwrap_or("").trim()
+        joined.lines().nth(1).unwrap_or("").trim()
     );
 }
 
@@ -580,6 +582,85 @@ fn colour_rules_and_column_width() {
             "help wraps at {w} columns (longest {longest})"
         );
         println!("CLI | encrypt --help at COLUMNS={w} | longest line {longest} | ok");
+    }
+}
+
+/// M4: normal and error output fit in 60 columns. The only longer lines allowed
+/// hold one word that cannot fit (a 128-hex fingerprint or a long path), and
+/// redirected help wraps at 60 columns.
+#[test]
+fn normal_and_error_output_fit_60_columns() {
+    let d = scratch("width");
+    let checks: Vec<(&str, Vec<String>)> = vec![
+        ("help (redirected)", vec!["--help".into()]),
+        (
+            "encrypt --help (redirected)",
+            vec!["encrypt".into(), "--help".into()],
+        ),
+        (
+            "inspect public-key",
+            vec!["inspect".into(), g("public-key.pqx")],
+        ),
+        ("inspect signed", vec!["inspect".into(), g("signed.pqx")]),
+        ("fingerprint", vec!["fingerprint".into(), g("signer.pub")]),
+        (
+            "decrypt signed",
+            vec![
+                "decrypt".into(),
+                "-i".into(),
+                g("recipient.key"),
+                "--passphrase-file".into(),
+                g("recipient.passphrase"),
+                "--signer".into(),
+                g("signer.pub"),
+                "-o".into(),
+                d.join("s.bin").display().to_string(),
+                g("signed.pqx"),
+            ],
+        ),
+        (
+            "error: --yubikey",
+            vec![
+                "encrypt".into(),
+                "-r".into(),
+                g("recipient.pub"),
+                "--yubikey".into(),
+                "-o".into(),
+                "x.pqx".into(),
+                "x".into(),
+            ],
+        ),
+        (
+            "error: signed without --signer",
+            vec![
+                "decrypt".into(),
+                "-i".into(),
+                g("recipient.key"),
+                "--passphrase-file".into(),
+                g("recipient.passphrase"),
+                "-o".into(),
+                d.join("t.bin").display().to_string(),
+                g("signed.pqx"),
+            ],
+        ),
+    ];
+    for (what, args) in checks {
+        let a: Vec<&str> = args.iter().map(String::as_str).collect();
+        let o = run(&a, &[]);
+        let all = format!("{}{}", text(&o.stdout), text(&o.stderr));
+        let mut longest = 0;
+        for l in all.lines() {
+            let n = l.chars().count();
+            longest = longest.max(n);
+            if n > 60 {
+                let unbreakable = l.split_whitespace().any(|w| w.chars().count() > 47);
+                assert!(unbreakable, "{what}: line of {n} columns: {l:?}");
+            }
+        }
+        println!(
+            "CLI | width | {what} | exit {} | longest line {longest} | ok",
+            code(&o)
+        );
     }
 }
 

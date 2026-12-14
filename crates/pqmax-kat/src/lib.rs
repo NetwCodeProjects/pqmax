@@ -91,7 +91,11 @@ pub fn sha256_hex(data: &[u8]) -> String {
 /// Short hex for failure messages (vectors are public test data, not secrets).
 pub fn short(b: &[u8]) -> String {
     let h = to_hex(b);
-    if h.len() > 48 { format!("{}..({} bytes)", &h[..48], b.len()) } else { h }
+    if h.len() > 48 {
+        format!("{}..({} bytes)", &h[..48], b.len())
+    } else {
+        h
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -126,7 +130,12 @@ impl Tally {
         }
     }
 
-    pub fn check(&mut self, case: impl std::fmt::Display, ok: bool, detail: impl FnOnce() -> String) {
+    pub fn check(
+        &mut self,
+        case: impl std::fmt::Display,
+        ok: bool,
+        detail: impl FnOnce() -> String,
+    ) {
         if ok {
             self.passed += 1;
         } else {
@@ -138,7 +147,9 @@ impl Tally {
     /// Compares expected and actual bytes.
     pub fn eq(&mut self, case: impl std::fmt::Display, expected: &[u8], actual: &[u8]) {
         let ok = expected == actual;
-        self.check(case, ok, || format!("expected {} got {}", short(expected), short(actual)));
+        self.check(case, ok, || {
+            format!("expected {} got {}", short(expected), short(actual))
+        });
     }
 
     pub fn unreachable(&mut self, reason: &str) {
@@ -165,19 +176,44 @@ impl Tally {
         let reasons = if self.unreachable.is_empty() {
             String::new()
         } else {
-            let r: Vec<String> = self.unreachable.iter().map(|(k, v)| format!("{v}: {k}")).collect();
+            let r: Vec<String> = self
+                .unreachable
+                .iter()
+                .map(|(k, v)| format!("{v}: {k}"))
+                .collect();
             format!(" [{}]", r.join("; "))
         };
         for f in &self.failures {
-            println!("FAIL | {} | {} | {} | {} | {f}", self.algorithm, self.library, self.test_type, self.file);
+            println!(
+                "FAIL | {} | {} | {} | {} | {f}",
+                self.algorithm, self.library, self.test_type, self.file
+            );
         }
         println!(
             "KAT | {} | {} | {} | {} | sha256={} | passed={} failed={} not_reachable={}{}",
-            self.algorithm, self.library, self.test_type, self.file, self.sha256, self.passed, self.failed, nr, reasons
+            self.algorithm,
+            self.library,
+            self.test_type,
+            self.file,
+            self.sha256,
+            self.passed,
+            self.failed,
+            nr,
+            reasons
         );
-        assert_eq!(self.failed, 0, "{} {} {}: {} vector(s) failed", self.algorithm, self.test_type, self.file, self.failed);
+        assert_eq!(
+            self.failed, 0,
+            "{} {} {}: {} vector(s) failed",
+            self.algorithm, self.test_type, self.file, self.failed
+        );
         if require_pass {
-            assert!(self.passed > 0, "{} {} {}: no vector passed", self.algorithm, self.test_type, self.file);
+            assert!(
+                self.passed > 0,
+                "{} {} {}: no vector passed",
+                self.algorithm,
+                self.test_type,
+                self.file
+            );
         }
     }
 }
@@ -194,10 +230,14 @@ pub struct CavpRecord {
 
 impl CavpRecord {
     pub fn get(&self, k: &str) -> Option<&str> {
-        self.fields.iter().find(|(a, _)| a == k).map(|(_, v)| v.as_str())
+        self.fields
+            .iter()
+            .find(|(a, _)| a == k)
+            .map(|(_, v)| v.as_str())
     }
     pub fn req(&self, k: &str) -> &str {
-        self.get(k).unwrap_or_else(|| panic!("CAVP field {k} missing in {:?}", self.fields))
+        self.get(k)
+            .unwrap_or_else(|| panic!("CAVP field {k} missing in {:?}", self.fields))
     }
     pub fn has(&self, k: &str) -> bool {
         self.get(k).is_some()
@@ -212,9 +252,14 @@ pub fn parse_cavp(text: &str) -> Vec<CavpRecord> {
     let mut header = BTreeMap::new();
     let mut fields: Vec<(String, String)> = Vec::new();
     let mut header_fresh = false;
-    let flush = |fields: &mut Vec<(String, String)>, header: &BTreeMap<String, String>, out: &mut Vec<CavpRecord>| {
+    let flush = |fields: &mut Vec<(String, String)>,
+                 header: &BTreeMap<String, String>,
+                 out: &mut Vec<CavpRecord>| {
         if !fields.is_empty() {
-            out.push(CavpRecord { header: header.clone(), fields: std::mem::take(fields) });
+            out.push(CavpRecord {
+                header: header.clone(),
+                fields: std::mem::take(fields),
+            });
         }
     };
     for raw in text.lines() {

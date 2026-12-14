@@ -157,9 +157,43 @@ struct Ui {
     color: bool,
 }
 
+/// Normal and error output fits in this many columns. A single word longer than
+/// the space left (a 128-hex fingerprint, a long path) stays whole on its line;
+/// passphrases and JSON are never wrapped (README, "Output width").
+const WIDTH: usize = 60;
+/// Width of the label column in `label value` lines, including its trailing space.
+const LABEL_COL: usize = 12;
+
+/// Word-wraps `text` after `first` to [`WIDTH`] columns; continuation lines are
+/// indented by `indent` spaces. Always ends with a newline.
+fn wrap(first: &str, text: &str, indent: usize) -> String {
+    let mut out = String::from(first);
+    let mut col = first.chars().count();
+    let mut at_start = true;
+    for word in text.split(' ').filter(|w| !w.is_empty()) {
+        let w = word.chars().count();
+        if !at_start && col + 1 + w > WIDTH {
+            out.push('\n');
+            out.push_str(&" ".repeat(indent));
+            col = indent;
+            at_start = true;
+        }
+        if !at_start {
+            out.push(' ');
+            col += 1;
+        }
+        out.push_str(word);
+        col += w;
+        at_start = false;
+    }
+    out.push('\n');
+    out
+}
+
 impl Ui {
     fn line(&self, label: &str, value: impl std::fmt::Display) {
-        println!("{label:<11} {value}");
+        let first = format!("{label:<LABEL_COL$}");
+        print!("{}", wrap(&first, &value.to_string(), LABEL_COL));
     }
     fn error(&self, op: &str, e: &CliError) {
         let (red, reset) = if self.color {
@@ -169,11 +203,11 @@ impl Ui {
         };
         let mut err = std::io::stderr().lock();
         let _ = writeln!(err, "{red}pqmax: {op} failed{reset}");
-        let _ = writeln!(err, "  cause   {}", e.err);
-        let _ = writeln!(
+        let _ = write!(err, "{}", wrap("  cause   ", &e.err.to_string(), 10));
+        let _ = write!(
             err,
-            "  remedy  {}",
-            e.remedy.unwrap_or_else(|| remedy(&e.err))
+            "{}",
+            wrap("  remedy  ", e.remedy.unwrap_or_else(|| remedy(&e.err)), 10)
         );
     }
 }
@@ -249,12 +283,16 @@ fn main() -> ExitCode {
 }
 
 fn real_main() -> ExitCode {
+    // Help wraps to COLUMNS when set, else to the console width (clap, at most
+    // 100), and to 60 columns when redirected, so piped help is stable and narrow.
     let mut cmd = Cli::command();
     if let Some(w) = std::env::var("COLUMNS")
         .ok()
         .and_then(|c| c.parse::<usize>().ok())
     {
         cmd = cmd.term_width(w);
+    } else if !std::io::stdout().is_terminal() {
+        cmd = cmd.term_width(WIDTH);
     }
     let cli = match cmd
         .try_get_matches()

@@ -150,14 +150,14 @@ The stanzas are tried in order. A public-key stanza that does not open is not an
 |---:|---:|---|
 | 0 | 8 | magic `"PQMAXPUB"` |
 | 8 | 2 | bundle version `1` |
-| 10 | 1 | profile (`1` Standard; `2` Max is **M3**, refused) |
+| 10 | 1 | profile: `1` Standard (this layout) or `2` Max (layout §12.1). `pqmax` reads this byte and sends the bundle to the matching parser; the Standard parser refuses `2` (exit 4) |
 | 11 | 1 | flags: `0x01` signing keys present; other bits must be 0 |
 | 12 | 1,568 | ML-KEM-1024 encapsulation key (aws-lc-rs `kem::ML_KEM_1024`) |
 | 1,580 | 97 | ECDH P-384 public key (aws-lc-rs `agreement::ECDH_P384`) |
 | 1,677 | 2,592 | ML-DSA-87 public key (aws-lc-rs `signature::ML_DSA_87`), only if signing |
 | 4,269 | 97 | ECDSA P-384 public key (aws-lc-rs `ECDSA_P384_SHA384_FIXED_SIGNING`), only if signing |
 
-Total length: exactly 1,677 bytes, or 4,366 bytes with signing keys. Both EC points must start with `0x04`. `.pub` files over 64 KiB are refused before they are read.
+Total length: exactly 1,677 bytes, or 4,366 bytes with signing keys. Both EC points must start with `0x04`. `pqmax` refuses a `.pub` file over 2 MiB before reading it, whatever its profile (§10, choice 18). The library's Standard-only reader `payload::read_public_key_file` refuses one over 64 KiB.
 
 ### 5.2 Fingerprint
 
@@ -320,7 +320,7 @@ Max uses format version 1 with profile code `2`; §12–§16 give its byte layou
    - **Lengths.** Standard uses 8 words (≈ 103 bits) and Max 10 words (≈ 129 bits), each the default and the minimum; the maximum is 64. `pqmax passphrase [--profile standard|max] [--words N]` prints one.
    - **Shown once.** In `keygen` and `encrypt --password`, a generated passphrase is shown once on the interactive terminal and never written to a file, a log or redirected output. If standard output is not a terminal, pqmax refuses (exit 4) instead of generating one.
 10. **FIPS module as a DLL.** On Windows, aws-lc-fips-sys builds the FIPS module as `aws_lc_fips_0_14_5_crypto.dll`. `scripts/package.ps1` ships it next to `pqmax.exe` with SHA-256 sums.
-11. **Max: Argon2id ceilings (M3).** m ≤ 4,194,304 KiB (4 GiB), t ≤ 16, p = 4 exactly. The SPEC sets floors only. On this 16 GB PC one derivation at the floor peaks at 2,054 MiB working set (measured). A 4 GiB ceiling leaves room for a stronger setting while keeping a hostile file within RAM. t ≤ 16 bounds the time to about 4× the floor. Fixed p = 4 matches the SPEC's lane count and removes a parameter an attacker could vary. The parser checks all of these before any allocation (§14.2).
+11. **Max: Argon2id ceilings (M3).** m ≤ 4,194,304 KiB (4 GiB), t ≤ 16, p = 4 exactly. The SPEC sets floors only. On this 16 GB PC one derivation at the floor peaks at 2,054 MiB working set (measured). A 4 GiB ceiling leaves room for a stronger setting while keeping a hostile file within RAM. Together, the two ceilings allow about 8× the floor's Argon2id work per stanza (2× the memory × 4× the passes). With 4 password stanzas and the PBKDF2 ceiling, a hostile file can cost the passphrase holder about 6 min (estimated; the arithmetic is in §16.3). Fixed p = 4 matches the SPEC's lane count and removes a parameter an attacker could vary. The parser checks all of these before any allocation (§14.2).
 12. **Max passphrases (SPEC §3; M3-close, A17).** SPEC §3 asks for a generated passphrase of 10 or more words in Max, unless a key file is also used. pqmax applies it this way:
    - **No key file:** a Max password recipient or Max keygen always gets a generated 10-word passphrase, shown once on the terminal (choice 9). pqmax never prompts for one and refuses a typed one, even one made of 10 EFF words (exit 4, with operation, cause and remedy).
    - **With `--keyfile`:** a typed passphrase of at least 20 characters is accepted, or `--generate` gives 10 words.

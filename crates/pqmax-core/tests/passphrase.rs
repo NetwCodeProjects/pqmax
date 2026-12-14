@@ -390,7 +390,13 @@ fn cli_max_typed_passphrase_rules() {
             "{what}: nothing on redirected stdout (no passphrase shown): {out}"
         );
         assert_eq!(entries(&dir), before, "{what}: files were written");
-        let cause = err
+        // The cause is wrapped to 60 columns with a 10-space hanging indent; log it whole.
+        let joined = err.replace(
+            "
+          ",
+            " ",
+        );
+        let cause = joined
             .lines()
             .find(|l| l.trim_start().starts_with("cause"))
             .unwrap_or("")
@@ -417,6 +423,12 @@ fn cli_max_typed_passphrase_rules() {
         ],
     );
     assert_eq!(c, 0, "{out}{err}");
+    // The CLI wraps values to 60 columns with a 12-space hanging indent; undo it.
+    let out = out.replace(
+        "
+            ",
+        " ",
+    );
     assert!(out.contains("1 passphrase + key file"), "{out}");
     fs::create_dir(dir.join("out")).unwrap();
     let (c, out, err) = run(

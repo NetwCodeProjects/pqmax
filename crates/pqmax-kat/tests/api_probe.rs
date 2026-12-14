@@ -47,6 +47,10 @@ fn ml_dsa_87_reachable() {
         .verify(msg, &sig[..n])
         .expect("verify");
     sig[0] ^= 1;
-    assert!(UnparsedPublicKey::new(&ML_DSA_87, &pk).verify(msg, &sig[..n]).is_err());
+    assert!(
+        UnparsedPublicKey::new(&ML_DSA_87, &pk)
+            .verify(msg, &sig[..n])
+            .is_err()
+    );
     println!("probe: aws_lc_rs::signature::ML_DSA_87_SIGNING reachable (pk 2592, sig 4627)");
 }

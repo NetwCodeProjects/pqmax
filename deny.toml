@@ -1,0 +1,71 @@
+# cargo-deny 0.22.3 policy for the pqmax workspace (SPEC §8; M4).
+#   cargo deny --offline check licenses bans sources
+# Advisories need the RustSec advisory-db from GitHub, which is outside the
+# mission's download list; `cargo deny check advisories` waits for the
+# Director's decision (reports/final-report.md).
+
+[graph]
+# pqmax ships for Windows x86-64 (MSVC) only.
+targets = ["x86_64-pc-windows-msvc"]
+all-features = false
+
+[licenses]
+# Every licence that appears in the Windows x86-64 graph (cargo deny list, M4).
+# rustix and linux-raw-sys (Apache-2.0 WITH LLVM-exception) are not built for
+# this target, so that licence is not listed. Dual-licensed
+# crates pass through any one allowed choice.
+allow = [
+    "Apache-2.0",
+    "BSD-3-Clause",                   # subtle; bindgen (build-time)
+    "CC0-1.0",                        # tiny-keccak (KMAC256), dunce
+    "ISC",                            # aws-lc-rs, aws-lc-fips-sys, libloading
+    "MIT",
+    "MIT-0",                          # dunce
+    "OpenSSL",                        # aws-lc-fips-sys: AWS-LC carries OpenSSL-licensed code
+    "Unicode-3.0",                    # unicode-ident (build-time)
+    "Unlicense",                      # memchr, aho-corasick (dual with MIT)
+]
+confidence-threshold = 0.9
+
+[licenses.private]
+# pqmax-core, pqmax-cli and pqmax-kat are `publish = false` and UNLICENSED: the
+# repository licence is the owner's decision, so cargo-deny does not judge them.
+ignore = true
+
+[bans]
+# Duplicate versions are reported, not refused. They come from build-time
+# tools (bindgen 0.72/0.73 for aws-lc-fips-sys and oqs-sys, and their
+# prettyplease, syn and shlex) and from pqmax-kat's test-only crates; none adds a
+# second copy of a cryptographic primitive to pqmax.exe. No `skip` entries.
+multiple-versions = "warn"
+wildcards = "deny"
+# The workspace crates depend on each other by path.
+allow-wildcard-paths = true
+deny = [
+    # SPEC §8: no network code, no serde in the decryption path, no aws-lc-sys
+    # (only the FIPS build). pqmax-kat may use serde_json to read ACVP JSON, so
+    # serde is banned for the shipped crates only, through `wrappers`.
+    { crate = "serde" },
+    { crate = "serde_derive" },
+    { crate = "serde_core", wrappers = ["serde_json"] },
+    { crate = "serde_json", wrappers = ["pqmax-kat"] },
+    { crate = "aws-lc-sys" },
+    { crate = "reqwest" },
+    { crate = "hyper" },
+    { crate = "ureq" },
+    { crate = "curl" },
+    { crate = "tokio" },
+    { crate = "native-tls" },
+    { crate = "rustls" },
+]
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+# crates.io only. oqs and oqs-sys are declared as a git dependency on
+# liboqs-rust 7f4f8a7 but resolve to the vendored path tree that
+# scripts/bootstrap.ps1 builds and checks (DECISIONS.md OI-6); a path package has
+# no source for cargo-deny to judge, and pqmax-core/build.rs refuses a build in
+# which oqs resolves from git instead.
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+allow-git = []

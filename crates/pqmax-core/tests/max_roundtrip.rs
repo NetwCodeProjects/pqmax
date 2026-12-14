@@ -592,6 +592,12 @@ fn cli_max_round_trip() {
     assert_eq!(c, 0, "encrypt: {out}{err}");
     let (c, out, _) = run(&dir, &["inspect", "in.pqx"]);
     assert_eq!(c, 0);
+    // The CLI wraps values to 60 columns with a 12-space hanging indent; undo it.
+    let out = out.replace(
+        "
+            ",
+        " ",
+    );
     assert!(
         out.contains("max")
             && out.contains("HQC-256")
@@ -617,6 +623,11 @@ fn cli_max_round_trip() {
         ],
     );
     assert_eq!(c, 0, "decrypt: {out}{err}");
+    let out = out.replace(
+        "
+            ",
+        " ",
+    );
     assert!(
         out.contains("verified (ML-DSA-87 + SLH-DSA-SHAKE-256s + ECDSA P-521)"),
         "{out}"
@@ -787,7 +798,13 @@ fn cli_max_refusals() {
             e
         };
         assert_eq!(before, after, "{what}: files were written");
-        let cause = err
+        // The cause is wrapped to 60 columns with a 10-space hanging indent; log it whole.
+        let joined = err.replace(
+            "
+          ",
+            " ",
+        );
+        let cause = joined
             .lines()
             .find(|l| l.trim_start().starts_with("cause"))
             .unwrap_or("")
