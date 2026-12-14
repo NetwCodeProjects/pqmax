@@ -125,7 +125,7 @@ fn pbkdf2_sha384_sha512_cross_check() {
     let out_lens = [1usize, 32, 48, 63, 64, 65, 96, 128, 129, 200];
     let iters = [1u32, 2, 3, 1000];
     for (name, aws_alg, bits) in [("PBKDF2-HMAC-SHA-384", pbkdf2::PBKDF2_HMAC_SHA384, 384), ("PBKDF2-HMAC-SHA-512", pbkdf2::PBKDF2_HMAC_SHA512, 512)] {
-        let mut tally = Tally::new(name, "aws-lc-rs vs pbkdf2 0.13.0 + sha2 0.11.3", "cross-implementation (not a KAT)", "ietf/rfc7914.txt");
+        let mut tally = Tally::new(name, "aws-lc-rs vs pbkdf2 0.13.0 + sha2 0.11.3", "cross-implementation on random and boundary inputs (not a KAT; the file column only anchors the result line, no vectors are read from it)", "ietf/rfc7914.txt");
         let mut cases: Vec<(Vec<u8>, Vec<u8>, u32, usize)> = Vec::new();
         for &p in &pw_lens {
             for &s in &salt_lens {

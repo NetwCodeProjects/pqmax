@@ -658,7 +658,11 @@ fn ecdsa_sigver_acvp() {
                 _ => continue,
             };
             if ecdsa_alg(curve, hash).is_none() {
-                tally.unreachable("hash not used by pqmax for this curve (file has no P-384/SHA2-384 group)");
+                // pqmax uses P-384 only with SHA-384 and P-521 only with SHA-512.
+                tally.unreachable(match curve {
+                    "P-384" => "hash other than SHA2-384 (pqmax pairs P-384 with SHA-384 only; this file has no P-384/SHA2-384 group)",
+                    _ => "hash other than SHA2-512 (pqmax pairs P-521 with SHA-512 only)",
+                });
                 continue;
             }
             let want = t["testPassed"].as_bool().expect("testPassed");

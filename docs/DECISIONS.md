@@ -1,8 +1,8 @@
-# pqmax decision record (M1, M2)
+# pqmax decision record (M1, M2, M3)
 
 M1 sets the libraries, their versions and their FIPS status, and records the known-answer gate. Evidence lives in `evidence/m1/`; vector provenance is in `tests/vectors/MANIFEST.md`; fetched sources are in the workspace's `research-inbox/cryptography/`. Director decisions cited by date are from the M1 thread, 2026-12-14.
 
-Claim wording used throughout (owner, M2 plan): **"AWS-LC FIPS-branch 4.3.0 in FIPS mode; not a CMVP-validated configuration on this PC; ML-DSA-87 is not an approved service."** pqmax never writes "FIPS validated" or "CNSA 2.0 compliant" without that qualifier: AWS-LC FIPS-branch 4.3.0 in FIPS mode; not a CMVP-validated configuration on this PC; ML-DSA-87 is not an approved service.
+Claim wording used throughout (owner, M2 plan): **"AWS-LC FIPS-branch 4.3.0 in FIPS mode; not a CMVP-validated configuration on this PC; ML-DSA-87 is not an approved service."** pqmax never writes "FIPS validated" or "CNSA 2.0 compliant" without that qualifier. The Max-only algorithms claim no FIPS credit.
 
 ## Algorithms
 
@@ -120,10 +120,10 @@ There is no serde, no network crate and no `aws-lc-sys` in the shipped tree (`ev
 
 - The parser refuses a stored count outside [600,000, 2^26] before any derivation, with an error that names the stanza and the field (exit 5). The encoder refuses the same.
 - Calibration measured 2,049,000 iterations for 1 s + 10 % on this PC, so the ceiling is about 33× that count.
-- Worst single tamper case measured: 24.54 s, at a flipped stored count of 34,154,432, with 4 threads busy. A stanza at the ceiling is estimated at about 39 s.
+- Worst single password-stanza tamper case: **22.45 s** (measured, M2 final run at `cd06bee`, `evidence/m2/test-results.txt`), at a flipped stored count of 34,154,432, with 4 threads busy. A stanza at the ceiling is estimated at about 36–39 s.
 - **At most 4 password stanzas per file** (Director, 2026-12-14): refused by the parser before any derivation and by the encoder; worst case 4 × the ceiling, about 2.6 min (estimated). See FORMAT.md §3.3 and §10 choice 7. Test: `standard_tamper.rs::password_stanza_limit`.
 
-**Signer key on decrypt (`--signer <pub>`).** This is an addition to SPEC §7, because the signature block holds only the signer's fingerprint (SPEC §6.6). A signed file without `--signer` is refused (exit 8), and so is `--signer` on an unsigned file. Both signatures must verify.
+**Signer key on decrypt (`--signer <pub>`).** Confirmed by the Director as an addition to SPEC §7 (M3 plan, 2026-12-14), unchanged for Max. It is needed because the signature block holds only the signer's fingerprint (SPEC §6.6). A signed file without `--signer` is refused (exit 8), and so is `--signer` on an unsigned file. Both signatures must verify.
 
 **Safe output.**
 
@@ -173,6 +173,12 @@ This is a cross-check, not a KAT.
 | SLH-DSA length gate | Max only (M3); M1 construction check 4/4 (`evidence/m1/kat-summary.md`) |
 | Serpent-256-CTR construction | Max only (M3); M1 construction check 5/5 |
 
+## M3 corrections to earlier records
+
+- **M1 KAT totals.** M1 reported 72 KAT rows / 5,124 cases. That included the pqmax SLH-DSA 29,792-byte length-gate row (4 cases), a construction check rather than a KAT. After the reclassification (commit ca1ec4a): 71 KAT rows / 5,120 cases plus 1 construction row / 4 cases, the same 72 / 5,124 in total. M2 reproduced 71 / 5,120 exactly.
+- **Evidence encoding.** In `evidence/m2/test-results.txt`, `§` appears as `┬º`: PowerShell decoded cargo's UTF-8 output as the console code page. The M2 files are kept as recorded. `scripts/m2-evidence.ps1` now sets UTF-8 output, and the M3 evidence uses the fixed script.
+- **Labels.** The PBKDF2 cross-check row now says its inputs are random and boundary values (the RFC 7914 file only anchors the result line), and the ACVP ECDSA reasons now name the correct curve/hash pairing for P-521.
+
 ## Open items
 
 | ID | Item | Status |
@@ -184,4 +190,4 @@ This is a cross-check, not a KAT.
 | OI-5 | HQC CVE-2025-52473 and CVE-2025-48946 | **CVE-2025-48946** (GHSA-3rxw-4v8q-9gq5, an HQC design flaw): liboqs 0.13.0 "Disabled HQC by default until a new security flaw is fixed" (PR #2122). 0.16.0 replaced HQC with the official 2025-08-22 implementation (PR #2407) and enabled it by default again, but no release note or advisory in the filed sources says CVE-2025-48946 is fixed. Status: not confirmed fixed. **CVE-2025-52473**: not confirmed fixed. The 0.14.0 mitigation ("Disabled compiler optimizations for HQC", commit 4215362) is not in 2966c35. 0.16.0 replaced the code with the official 2025-08-22 implementation, which compiles at normal optimisation. The CVE is scoped to "Clang 17-20 for optimizations above -O0" (GHSA-qq3m-rq9v-jfgm); our HQC build uses MSVC cl 19.52, outside that scope. No upstream statement confirms the new code is free of the issue. **Gate (owner, M2 plan):** before HQC-256 ships in Max (M3), confirm both CVEs are fixed in the pinned implementation; if either is not, stop and escalate to the Director as a blocker. HQC is not used by Standard, so M2 is not blocked. |
 | OI-6 | Patched vendored liboqs | `patches/liboqs-slhdsa-pr52.diff` = slhdsa-c PR #52 "Fix endianness detection when `__BYTE_ORDER__` is undefined (MSVC)", merge commit c950277256135e43338f1da4764b442cefe47adc, merged 2026-10-24. Fixes liboqs issue #2516 (open). Diff SHA-256 `7d4221217d0f166bddfee6068cfb9d44653628c413c98ac79c5f68015cf86e5a` (byte-identical to `https://github.com/pq-code-package/slhdsa-c/pull/52.diff`). Patched file `src/sig/slh_dsa/slh_dsa_c/plat_local.h`: before SHA-256 `ecf0489257d61907bc61a5138d528339d22674b197455727ad993a43ffeceaf4` (git blob f1bf1e3 = the PR's pre-image), after SHA-256 `affe337c8e750a208081ba14d518e63a4ba5c595b5c73d781c0a1261c0eefa8a` (blob d911eec = the PR's post-image). Applied by `scripts/vendor-liboqs-rust.sh` to `E:/tools/liboqs-rust-pr52` (a short path; liboqs paths exceed MAX_PATH under the workspace) and used through `[patch]`. Build check `evidence/m1/slhdsa-msvc-branch-check.txt`: on MSVC, `__BYTE_ORDER__` and `SLH_SYS_LITTLE_ENDIAN` are both undefined. PR #52 alone does not define `SLH_SYS_LITTLE_ENDIAN` (liboqs 0.17.0 gets that from a later slhdsa-c change to `slh_sys.h`, outside PR #52), so MSVC compiles PR #52's portable branch: `rev8_be32` reads bytes in memory order and is correct on any endianness. Unpatched, `rev8_be32(x)` is the identity macro. No big-endian or identity branch remains in the patched file. Drop the patch when liboqs ≥ 0.17.0 is adopted. |
 | OI-7 | Mixed C runtimes | liboqs forces `/MT` on MSVC (`.CMake/compiler_opts.cmake:229`) while Rust and AWS-LC use `/MD`; the linker warns LNK4098. The KATs are unaffected. M2 should check that no memory allocated by one runtime is freed by the other (the safe oqs API copies into Rust-owned buffers), or align the runtimes. **M2:** the shipped Standard binary does not link liboqs, so OI-7 affects only pqmax-kat. It carries over to M3, when Max links liboqs. |
-| — | PBKDF2-HMAC-SHA-384/512 official vectors | Missing (no NIST/IETF set; Wycheproof not an allowed origin). Cross-check only. Acceptance §7 is short until the owner decides (Director will raise at M1 close). |
+| — | PBKDF2-HMAC-SHA-384/512 official vectors | **Closed (M2).** Wycheproof PbkdfTest 58/58 (SHA-384) and 58/58 (SHA-512), 0 failures, after the owner authorized Wycheproof as a vector source (2026-12-14). The M1 cross-check against RustCrypto pbkdf2 still runs. |

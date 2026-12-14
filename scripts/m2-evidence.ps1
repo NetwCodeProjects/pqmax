@@ -16,6 +16,9 @@ $dirty = git status --porcelain -- crates Cargo.toml Cargo.lock patches tests sc
 if ($dirty) { throw "m2-evidence: uncommitted code changes; commit first:`n$($dirty -join "`n")" }
 New-Item -ItemType Directory -Force -Path $E | Out-Null
 [System.Diagnostics.Process]::GetCurrentProcess().PriorityClass = 'BelowNormal'
+# cargo and the tests write UTF-8; without this PowerShell decodes them as the
+# console code page and '§' becomes '┬º' in the evidence files (fixed in M3).
+[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
 $commit = git rev-parse HEAD
 $cmake = ((cmake --version) | Select-Object -First 1) -replace 'cmake version ', ''
 function Header([string]$title, [string]$cmd, [string]$caps) {
