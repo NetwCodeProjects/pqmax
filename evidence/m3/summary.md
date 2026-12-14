@@ -115,7 +115,7 @@ From part A, `passphrase.rs`, 7 tests:
 ## 7. Clean clone of C
 
 Passed (`evidence/m3/clean-clone-transcript.txt`):
-- `git clone` into the new folder `E:\pqcc-m3closeepo`, then checkout of C (`bf3f5d7`);
+- `git clone` into the new folder `E:\pqcc-m3close\repo`, then checkout of C (`bf3f5d7`);
 - `scripts/bootstrap.ps1` with new empty vendor and target folders: liboqs-rust and liboqs cloned, PR #52 applied and verified, 81 s; a second run reused the tree (idempotent);
 - `cargo test --release -j 4 --workspace -- --test-threads=1` (the default test set, including the per-field parts) at below-normal priority: **exit 0 after 3,775 s, 133 passed, 0 failed**;
 - `git status` in the clone afterwards: 0 lines (clean).
