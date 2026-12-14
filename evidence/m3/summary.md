@@ -1,135 +1,128 @@
-# M3 evidence summary (Max profile; HQC gate open)
+# M3 evidence summary (Max profile, M3-close)
 
-`T` = `evidence/m3/test-results.txt` (every test, run in parts from one commit). Numbers are **measured** on this PC unless labelled **estimated** or **cited**. Machine: Windows 11 Pro 10.0.26300, x86-64, 16 logical CPUs, 16 GB RAM. Static C runtime for every component.
+`T` = `evidence/m3/test-results.txt`. Every part in it comes from **code commit C = `bf3f5d7`**; the part script refuses any other HEAD. Numbers are **measured** on this PC unless labelled **estimated** or **cited**. Machine: Windows 11 Pro 10.0.26300, x86-64, 16 logical CPUs, 16 GB RAM, rustc 1.100.1, MSVC cl 19.52. The C runtime is static for every component.
 
-**Claim wording:** AWS-LC FIPS-branch 4.3.0 in FIPS mode; not a CMVP-validated configuration on this PC; ML-DSA-87 is not an approved service. The Max-only algorithms claim no FIPS credit. **Max is not ready to ship: the HQC CVE gate is open** (`docs/HQC-CVE-REVIEW.md`). No Max golden file exists (`tests/golden/max/MANIFEST.md`).
+**Claim wording:** AWS-LC FIPS-branch 4.3.0 in FIPS mode; not a CMVP-validated configuration on this PC; ML-DSA-87 is not an approved service.
 
-## 1. Runs
+The Max-only algorithms claim no FIPS credit. HQC-256 is an extra key-exchange layer that claims no security credit, with CVE-2025-52473 documented (owner decision, msg 274; `docs/HQC-CVE-REVIEW.md`).
 
-All evidence comes from code commit `0afd0a6`, run in parts (DECISIONS M3, "Evidence run in parts"):
+## 1. Runs at C
 
-| Part | Content | Result |
-|---|---|---|
-| A | the whole workspace except the exhaustive Max flip parts and the signature-block halves | **120 passed, 0 failed**; 2,385 s; LNK4098 0 |
-| Z | fmt, clippy `-D warnings`, shipped tree, unsafe check | fmt exit 0, clippy exit 0, no forbidden crate among 79, `unsafe: none` |
-| S1–S2 (signature-block flips, bounded set) | | **not run to completion**: S1 was started twice and stopped both times by a session teardown before it finished; no result recorded |
-| P01–P12 (exhaustive Max public-key file flips) | | **not run** |
-| W1–W3 (exhaustive Max password-stanza flips) | | **not run** |
+| Part | What | PID | Result | Wall time |
+|---|---|---:|---|---:|
+| A | whole workspace except the per-field Max flip parts | script 31092 | **130 passed, 0 failed**; LNK4098 0 | 2,189 s |
+| S | per-field flips, small signed Max file (8 threads, in-memory test keys) | test 27120 | **260 of 260 refused**, 0 accepted; peak working set 29 MiB | 101 s (6.8 s of flips) |
+| P | per-field flips, small Max public-key file (8 threads, in-memory test key) | test 26380 | **240 of 240 refused**, 0 accepted; peak working set 24 MiB | 174 s (4.8 s of flips) |
+| W | per-field flips, small Max password file (1 thread, one Argon2id derivation at a time, run alone) | test 24992 | **360 of 360 refused**, 0 accepted; 82 cases ran the KDF; slowest 24.2 s; peak working set 3,080 MiB | 590 s |
+| Z | fmt `--check`, clippy `-D warnings` (pqmax-core, pqmax-cli), shipped tree, unsafe check | — | fmt exit 0; clippy exit 0; 79 shipped crates, no serde or network crate; `unsafe: none` | — |
 
-The earlier part A at `8599e5f` (also 120 passed, 0 failed, 2,144 s) is kept in `superseded-8599e5f/`.
+All parts ran at below-normal priority with cargo `-j 4` and `--test-threads=1`. In S and P, `flip_bits_pub` uses 8 threads (owner, msg 277); the keys are generated in memory before the threads start, so no Argon2id runs there (A18). Every refused case was checked on disk for no output file and no `.pqmax-tmp-*` file. W's peak of 3,080 MiB comes from a flipped memory field (m ≈ 3 GiB, within the 4 GiB ceiling).
 
-**Gap:** about 12 h of exhaustive flip runs remain (estimated: about 0.3 s CPU per public-key case × 308,008 cases on 4 threads, about 6.8 h; password stanza about 2.5 h; signature block about 1.5 h). One background run is limited to 2 h, and the agent sessions ended twice during S1, stopping the run each time. The tests exist, compile and pass clippy; their byte ranges are checked by `exhaustive_parts_cover_every_bit` (passed in part A). The case set was not reduced.
+Superseded runs are kept, not deleted:
+- `superseded-8599e5f/`: part A at 8599e5f;
+- `superseded-0afd0a6/`: part A and part Z at 0afd0a6.
 
-## 2. HQC CVE gate
+S1 at 0afd0a6 never recorded a result: two session teardowns stopped it, one of them the Windows Update restart reported in msg 276.
 
-- CVE-2025-52473: **not confirmed fixed**. CVE-2025-48946: mechanism absent by code comparison, with no upstream statement.
-- Gate **not cleared**. The blocker went to the Director, and the owner's decision is pending (option 3 recommended).
-- Interim plan followed: no Max golden file, no ship claim, nothing shipped with HQC, no `-O0` patch.
+## 2. Per-field flip plan (owner via the Conductor, 2026-12-14; replaces the msg 280 regions)
 
-## 3. OI-7: one C runtime, boundary test, KAT rerun
+The rule: every bit of each numeric, length, count, type, version, flag and factor field; in every other field, 1 bit in its first byte, 1 in its last byte, and 2 at positions from the fixed seed **`0x50514D4158334346`** ("PQMAX3CF", SplitMix64; each file's map starts from the seed). **The Max run is per-field, not exhaustive.**
+- The field maps come from FORMAT.md §13–§15.
+- `field_map_tiles_every_file` (part A) proves each map tiles its file with no gap or overlap and gives each field its required flips.
+- `T` lists every flipped bit position (`FLIP-PLAN` lines) and the result per field (`TAMPER-MAX` lines).
 
-- One static C runtime. Part A ran `runtime_boundary.rs`, and every check passed:
-  - FrodoKEM-1344-SHAKE 20 rounds, Classic McEliece-8192128 4, HQC-256 20, SLH-DSA-SHAKE-256s 3; buffers both ways;
-  - pqmax.exe imports bcryptprimitives, kernel32, aws_lc_fips_0_14_5_crypto.dll, ntdll, api-ms-win-core-synch, bcrypt: no C runtime DLL and no liboqs DLL;
-  - the FIPS DLL imports WS2_32 and KERNEL32 only.
-- LNK4098: 0 lines in part A.
-- KAT gate on this build:
-  - `kat-gate-crt-static.txt` at 7cb1020: 60 tests passed, 0 failed;
-  - part A at `0afd0a6`: the same 60 tests and 113 result rows, 10,845 cases passed and 0 failed; Wycheproof 3,846 / 0 / 4,036 not reachable, identical to M2.
+| Field (bytes in the 38,601-byte public-key file) | Kind | P flips | S flips | Refused as |
+|---|---|---:|---:|---|
+| magic 0..8 | every bit | 64 | 64 | Malformed |
+| version 8..10 | every bit | 16 | 16 | Unsupported |
+| profile 10..11 | every bit | 8 | 8 | Malformed |
+| flags 11..12 | every bit | 8 | 8 | Malformed 7, Signature 1 |
+| file salt 12..44 | 4 | 4 | 4 | NoKey |
+| payload salt 44..76 | 4 | 4 | 4 | HeaderAuth |
+| file nonce 76..92 | 4 | 4 | 4 | HeaderAuth |
+| chunk size 92..96 | every bit | 32 | 32 | Malformed |
+| stanza count 96..98 | every bit | 16 | 16 | Malformed |
+| stanza type 98..99 | every bit | 8 | 8 | Malformed |
+| stanza length 99..103 | every bit | 32 | 32 | Malformed |
+| ML-KEM-1024 ciphertext 103..1671 | 4 | 4 | 4 | NoKey |
+| FrodoKEM-1344 ciphertext 1671..23367 | 4 | 4 | 4 | NoKey |
+| Classic McEliece ciphertext 23367..23575 | 4 | 4 | 4 | NoKey |
+| HQC-256 ciphertext 23575..37996 | 4 | 4 | 4 | NoKey |
+| ECDH P-521 ephemeral point 37996..38129 | 4 | 4 | 4 | NoKey |
+| XChaCha20-Poly1305 nonce 38129..38153 | 4 | 4 | 4 | NoKey |
+| wrapped file key 38153..38249 | 4 | 4 | 4 | NoKey |
+| header HMAC-SHA-512 38249..38313 | 4 | 4 | 4 | HeaderAuth |
+| header KMAC256 38313..38377 | 4 | 4 | 4 | HeaderAuth |
+| chunk 0 38377..38537 | 4 | 4 | 4 | Chunk |
+| file tag (KMAC256) 38537..38601 | 4 | 4 | 4 | FileTag |
+| signature block (signed file 38601..73232): sealed fingerprint, ML-DSA-87, SLH-DSA-SHAKE-256s and ECDSA P-521 signatures, AES-GCM tag | 4 each | — | 20 | Signature |
+| **Total** | | **240** | **260** | |
 
-## 4. DLL loading
+The W file is 624 bytes: header 98 + password stanza 5 + 169 + MACs 128, then one chunk (160) and the file tag (64).
 
-`decoy_aws_lc_dll_on_path_or_in_current_folder_is_not_loaded` (part A):
-- packaged folder, no decoy: exit 0;
-- control, exe without its DLL: a non-PE decoy gives 0xC000012F, and a renamed version.dll gives 0xC0000139. The decoys are effective;
-- packaged exe with either decoy first on PATH and in the current folder: exit 0, so its own DLL was loaded.
+| Field | Kind | W flips |
+|---|---|---:|
+| magic, version, profile, flags, chunk size, stanza count, stanza type, stanza length | every bit | 64 + 16 + 8 + 8 + 32 + 16 + 8 + 32 = 184 |
+| file salt, payload salt, file nonce | 4 each | 12 |
+| stanza salt | 4 | 4 |
+| Argon2id memory, passes, lanes; PBKDF2 iterations | every bit | 4 × 32 = 128 |
+| factors | every bit | 8 |
+| XChaCha20-Poly1305 nonce, wrapped file key | 4 each | 8 |
+| header HMAC, header KMAC, chunk 0, file tag | 4 each | 16 |
+| **Total** | | **360** |
 
-Limitation: an exe run without its DLL beside it searches PATH (DECISIONS M3).
+Per-field result classes for W are in `T` (`TAMPER-MAX | Max password file, per-field flips`). Plan total over the three files: **860 flips**. The Standard file's M2 exhaustive run stands unchanged.
 
-## 5. A15: Max password derivation, measured, and the exhaustive-run estimate
+## 3. Passphrases (SPEC §3; A17)
 
-| Item | Value |
-|---|---|
-| One derivation at the floor (Argon2id 2,097,152 KiB, t=4, p=4 → PBKDF2-HMAC-SHA-512 600,000 → key file → HKDF-SHA-512 XOR KMAC256), run alone at below-normal priority | **6.91 s**, peak working set **2,054 MiB** (measured; test process PID 9748; `argon2id_floor_derivation_alone`) |
-| Same test in the evidence run | 7.06 s, peak working set 2,055 MiB (measured; part A, test process PID 32820, `--test-threads=1`, below-normal priority) |
-| Cases in the exhaustive password-stanza run that run the KDF | about 1,260 of 1,392 (estimated from the layout: salt 256, nonce 192, wrapped key 768, in-range parameter flips about 45) |
-| Estimated total | about 2.5 h (1,260 × 6.9 s, plus extra for in-range larger m, t and iterations), **under 12 h**, so no Director approval was needed. It was planned serialized at below-normal priority in 3 parts (each under 2 h), but **not run** (§1) |
-| Measured total | **not measured**: parts W1–W3 were not run (§1) |
+From part A, `passphrase.rs`, 7 tests:
+- **Wordlist:** the embedded file is the pinned one (SHA-256 `addd3553…903e`, 108,800 bytes, 7,776 lines 11111..66666 in dice order, 7,776 distinct words).
+- **Sampling:** over all 65,536 draws, every index is accepted exactly 8 times (no modulo bias). On 777,600 generated words, chi-square was 7,727 for 7,775 degrees of freedom (accept 7,027..8,523), with every word seen. Max (two-source mix): 64,000 words covered 7,773 of 7,776.
+- **CLI refusals, each exit 4 or 10 with stdout empty and nothing written:**
+  - Max typed input without `--keyfile`, including 10 EFF words, at encrypt and at keygen;
+  - Max without a key file, or `--generate`, with redirected stdout;
+  - a typed passphrase under 20 characters.
+- **Accepted:** a Max typed passphrase of 20+ characters with `--keyfile` round-trips.
+- **Generated passphrase alone:** Max (10 words, no key file, factors `0x00`) and Standard (8 words) 100,000-byte round trips. The passphrases appear in none of the written files.
+- **Not tested:** the interactive "shown once on the terminal" path needs a real console and was not captured.
 
-## 6. Round trips (Max)
+## 4. Golden files (`tests/golden/max/MANIFEST.md`)
 
-Part A, measured:
-- sizes 0, 1, 65,535, 65,536, 65,537, 3×65,536: ok;
-- 1 GiB: encrypt 17.9 s (57 MiB/s), decrypt 18.2 s (56 MiB/s);
-- 3 public keys + passphrase with key file: ok; password open 7.0 s;
-- passphrase + key file: encrypt 7.0 s, decrypt 6.8 s;
-- passphrase + key file + YubiKey test double: ok;
-- signed with a signer key from a Max secret-key file: all three signatures verified;
-- Padmé: worst overhead 5.81 %;
-- RNG two-source test, Serpent key-size guard, key bundles: ok.
+- `golden_max_files_decrypt_byte_exactly` decrypts `public-key.pqx`, `signed.pqx` (all three signatures verified), `password-keyfile.pqx` and `password-generated.pqx` byte-exactly.
+- `golden_max_layout_matches_format_md` checks `public-key.pqx` (110,153 bytes = header 38,377 + Padmé stream 71,680 + 2 tags + file tag 64), `signed.pqx` (+34,631) and both password stanzas against FORMAT.md.
+- The committed set is 3.3 MB, mostly `recipient.pub` (1,391,083 bytes) and `recipient.key` (1,475,392 bytes).
 
-Password-only Max: not run, blocked by the wordlist decision.
+## 5. OI-7, the FIPS-DLL boundary, WS2_32, DLL loading
 
-## 7. Tamper suite
+- **Static C runtime:**
+  - pqmax.exe imports no C runtime DLL and no liboqs DLL;
+  - the FIPS DLL imports only WS2_32 and KERNEL32;
+  - the liboqs boundary test (FrodoKEM, McEliece, HQC, SLH-DSA, both directions) passes.
+- **pqmax.exe ↔ FIPS DLL:** `fips_dll_buffers_are_allocated_and_freed_on_the_same_side` passes: 200 rounds of AES-256-GCM, ML-KEM-1024, ML-DSA-87 and ECDSA P-521. The reasoning cites aws-lc-rs `src/ptr.rs` and `src/cbb.rs` (`fips-dll-boundary-and-ws2_32.txt` §0).
+- **WS2_32 (`fips-dll-boundary-and-ws2_32.txt`):**
+  - Winsock is referenced only by AWS-LC's `bio/socket.c`, `connect.c`, `dgram.c` and `socket_helper.c`.
+  - No other object references their functions.
+  - pqmax.exe imports 110 DLL functions: none of theirs and no `BIO_*` function.
+- **DLL loading:** with a decoy DLL first on PATH and in the current folder, the packaged exe still loads its own DLL; the control runs fail with 0xC000012F and 0xC0000139.
+- **Limitation:** a developer build run without the DLL beside it searches PATH.
 
-Every case listed was refused, and a check on disk after each case found no output file and no temp file (part A).
+## 6. Other measurements (part A)
 
-**Max** (`max_tamper.rs`):
+- One Max derivation at the floor: 6.07 s, peak working set 2,054 MiB (test process PID 6732, run alone).
+- Max 1 GiB: encrypt 16.1 s (64 MiB/s), decrypt 16.9 s (60 MiB/s).
+- KAT gate on this build: 113 result rows, 10,845 cases passed, 0 failed (Wycheproof 3,846 passed / 4,036 not reachable, as in M2).
 
-| Group | Cases | Classes |
-|---|---:|---|
-| Truncation (unsigned / signed) | 36 / 41 | Chunk, Truncated |
-| Chunks dropped, duplicated, swapped, reordered, spliced | 18 | Chunk |
-| Swaps between files, Max against Standard both ways | 16 | Chunk 3, FileTag 1, HeaderAuth 5, Malformed 4, NoKey 1, Signature 1, Unsupported 1 |
-| Appended bytes | 14 | Chunk |
-| KDF bounds (m, t, p, iterations), undefined factors, 5 stanzas | 29 | KdfParams / Malformed, each refused in 6.9–17.2 ms incl. I/O |
-| Wrong key, passphrase, key file, missing or extra YubiKey response, wrong signer | 13 | NoKey, Signature |
-| Padmé: non-zero padding, wrong padded length | 12 | Metadata |
-| Re-sealed signature block: each signature alone by another key, one SLH bit, all three | 5 | Signature (verdicts named per algorithm) |
-| Secret-key file: decrypt refused; a damaged key refused (in memory, writes nothing) | 2 | Malformed, Chunk |
-| Exhaustive public-key file (P01–P12), password stanza (W1–W3), signature-block set (S1–S2) | — | **not run (§1)** |
+## 7. Clean clone of C
 
-**Standard** (`standard_tamper.rs`; every refusal line now states the on-disk result):
-- exhaustive public-key file: 16,688 flips;
-- every bit of the signed file's tag and signature block: 38,808;
-- password stanza: 968;
-- truncation: 33 / 38;
-- chunks: 18;
-- swaps: 11;
-- appends: 14;
-- iterations: 7;
-- wrong key or signer: 7;
-- 5-stanza file: 1.
+Passed (`evidence/m3/clean-clone-transcript.txt`):
+- `git clone` into the new folder `E:\pqcc-m3closeepo`, then checkout of C (`bf3f5d7`);
+- `scripts/bootstrap.ps1` with new empty vendor and target folders: liboqs-rust and liboqs cloned, PR #52 applied and verified, 81 s; a second run reused the tree (idempotent);
+- `cargo test --release -j 4 --workspace -- --test-threads=1` (the default test set, including the per-field parts) at below-normal priority: **exit 0 after 3,775 s, 133 passed, 0 failed**;
+- `git status` in the clone afterwards: 0 lines (clean).
 
-All of them were refused.
+## 8. Remaining limits
 
-## 8. CLI (Max)
-
-Part A:
-- Max keygen `--sign` with a key file, fingerprint, encrypt `-r --sign`, inspect, and decrypt `-i --signer`: exit 0, content identical.
-- Refusals with operation/cause/remedy and nothing written:
-  - keygen or `--password` without `--keyfile` (A14): exit 4;
-  - `--yubikey`: exit 4;
-  - passphrase under 20 characters: exit 10;
-  - three profile-mixing cases: exit 4;
-  - `passphrase`: exit 4.
-
-## 9. Clean clone
-
-**Not run.** The clean-clone proof (`scratch/m3/clean-clone.ps1`) needs a full build plus the workspace tests, more than one session reliably allows (§1). The M2 clean-clone proof (cd06bee) stands for the bootstrap; the M3 changes to bootstrap (crt-static) were exercised only in this workspace.
-
-## 10. Lint and the shipped tree
-
-Part Z: `cargo fmt --check` exit 0; `cargo clippy --release -p pqmax-core -p pqmax-cli --all-targets -- -D warnings` exit 0; shipped tree of 79 crates, no serde and no network crate; `#![forbid(unsafe_code)]` in both crates; the word `unsafe` appears nowhere in the shipped sources.
-
-## 11. Claim-wording check
-
-Grep over the workspace (excluding research-inbox) for the two restricted phrases finds only DECISIONS.md line 5, which carries the full qualifier, and the aws-lc-fips-sys package description echoed in the unedited M1 build log.
-
-## 12. Departures and incidents
-
-- **Evidence in parts.** One background run is limited to 2 h here, and the whole run is estimated at about 4.5 h. The parts (A, S, P1–P4, W1–W3, Z) run from one commit, and their union is the plan's workspace test set (DECISIONS M3).
-- **A first tamper attempt was stopped** by the tool's 2 h background limit during the signature-block flips (no result recorded; I did not stop it). The test and its process tree ended with it. The split into parts is the response to this.
-- **RNG:** `getrandom` (`ProcessPrng`) instead of a direct BCryptGenRandom call (no unsafe code).
-- **C runtime:** static instead of the plan's preferred `/MD` (DECISIONS OI-7).
-- **Approved-file note:** files changed outside the 20 approved outputs (`lib.rs`, `pqmax-core/build.rs`, `pqmax-kat/build.rs`, `scripts/bootstrap.ps1`) and the supporting record `evidence/m3/kat-gate-crt-static.txt` are listed in `reports/M3-report.md` §9.
+- **M4 items:** fuzzing, `cargo deny`, the full benchmarks, the 60-column output pass, README, THREAT_MODEL (which must carry the HQC risk, msg 274), the final report and the upstream HQC recheck.
+- **DLL search path:** a developer build run without its DLL beside it searches PATH.
+- **Power loss** during a decrypt can leave a `.pqmax-tmp-*` file (FORMAT.md §8).
+- **YubiKey:** test double only, untested on hardware.

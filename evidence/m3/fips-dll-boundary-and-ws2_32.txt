@@ -1,0 +1,58 @@
+# pqmax M3-close: WS2_32 import of the AWS-LC FIPS DLL, and the pqmax.exe <-> DLL boundary
+# date: 2026-12-14T13:03:23-08:00
+# tools: E:/VisualStudio/18/Community/VC/Tools/MSVC/14.52.37025/bin/Hostx64/x64/dumpbin.exe
+# DLL: E:/tools/pqmax-target-mt/release/build/aws-lc-fips-sys/6c2a27498dea9fce/out/build\artifacts\aws_lc_fips_0_14_5_crypto.dll
+# exe: E:/tools/pqmax-target-mt/release/pqmax.exe
+# sha256 pqmax.exe: 8940ec5ae7988cb3238f83325036e32db37f43ac44919221f34d47ec89c41b0a
+# sha256 aws_lc_fips_0_14_5_crypto.dll: ce3e5150b0c6cc1064ea51e929a83952471fbe82b3ddb6d518d519117730fb3f
+# code commit: bf3f5d7346c4914ec756a2d95b59b771b1ade3bf
+
+## 0. Buffer crossing at the pqmax.exe <-> DLL boundary
+   pqmax.exe and aws_lc_fips_0_14_5_crypto.dll each link their own static C runtime (OI-7), so each has its own heap.
+   aws-lc-rs 1.20.0 (registry source, src/ptr.rs) wraps every DLL allocation (EVP_PKEY, EVP_AEAD_CTX, EC_KEY, BIGNUM, OPENSSL_malloc'd bytes, ...)
+   in ManagedPointer, whose Drop calls the matching AWS-LC *_free (EVP_PKEY_free, EVP_AEAD_CTX_free, OPENSSL_free, ...) - code inside the DLL.
+   Outputs are copied into Rust-owned buffers (src/cbb.rs copies a CBB result out, then the CBB is freed by the DLL); AEAD writes into a Rust
+   Vec through a pointer, and Rust alone grows and frees it. So memory is always freed by the side that allocated it.
+   Test: crates/pqmax-core/tests/runtime_boundary.rs::fips_dll_buffers_are_allocated_and_freed_on_the_same_side (200 rounds of
+   AES-256-GCM seal/open, ML-KEM-1024 keygen/encapsulate/decapsulate, ML-DSA-87 and ECDSA P-521 sign/verify) - result in evidence/m3/test-results.txt part A.
+
+## 1. The DLL's WS2_32 imports (dumpbin -imports)
+   Ordinal     4
+   A5 freeaddrinfo
+   A6 getaddrinfo
+   Ordinal    23
+   Ordinal    10
+   Ordinal   111
+   Ordinal    20
+   Ordinal    17
+   Ordinal     7
+   Ordinal    22
+   Ordinal    21
+   Ordinal    19
+   Ordinal    16
+   Ordinal     3
+   (WS2_32 ordinals, per the Windows SDK ws2_32.def: 3 closesocket, 4 connect, 7 getsockopt, 10 ioctlsocket, 16 recv, 17 recvfrom, 19 send, 20 sendto, 21 setsockopt, 22 shutdown, 23 socket, 111 WSAGetLastError)
+
+## 2. AWS-LC objects that reference Winsock (dumpbin -symbols over all 288 .obj files of the build)
+   aws-lc/crypto/CMakeFiles/crypto_objects.dir/bio/connect.c.obj: closesocket, connect, recv, send, setsockopt, shutdown
+   aws-lc/crypto/CMakeFiles/crypto_objects.dir/bio/dgram.c.obj: WSAGetLastError, closesocket, getsockopt, recvfrom, send, sendto, setsockopt
+   aws-lc/crypto/CMakeFiles/crypto_objects.dir/bio/socket.c.obj: closesocket, recv, send
+   aws-lc/crypto/CMakeFiles/crypto_objects.dir/bio/socket_helper.c.obj: WSAGetLastError, freeaddrinfo, getaddrinfo, getsockopt, ioctlsocket, socket
+
+## 3. Functions those objects define, and who else references them
+   aws-lc/crypto/CMakeFiles/crypto_objects.dir/bio/connect.c.obj defines: aws_lc_fips_0_14_5_BIO_do_connect, aws_lc_fips_0_14_5_BIO_new_connect, aws_lc_fips_0_14_5_BIO_s_connect, aws_lc_fips_0_14_5_BIO_set_conn_hostname, aws_lc_fips_0_14_5_BIO_set_conn_int_port, aws_lc_fips_0_14_5_BIO_set_conn_port, aws_lc_fips_0_14_5_BIO_set_nbio, snprintf, vsnprintf
+   aws-lc/crypto/CMakeFiles/crypto_objects.dir/bio/dgram.c.obj defines: aws_lc_fips_0_14_5_BIO_ctrl_dgram_connect, aws_lc_fips_0_14_5_BIO_ctrl_set_connected, aws_lc_fips_0_14_5_BIO_dgram_get_peer, aws_lc_fips_0_14_5_BIO_dgram_recv_timedout, aws_lc_fips_0_14_5_BIO_dgram_send_timedout, aws_lc_fips_0_14_5_BIO_dgram_set_peer, aws_lc_fips_0_14_5_BIO_new_dgram, aws_lc_fips_0_14_5_BIO_s_datagram
+   aws-lc/crypto/CMakeFiles/crypto_objects.dir/bio/socket.c.obj defines: aws_lc_fips_0_14_5_BIO_new_socket, aws_lc_fips_0_14_5_BIO_s_socket
+   aws-lc/crypto/CMakeFiles/crypto_objects.dir/bio/socket_helper.c.obj defines: aws_lc_fips_0_14_5_bio_clear_socket_error, aws_lc_fips_0_14_5_bio_ip_and_port_to_socket_and_addr, aws_lc_fips_0_14_5_bio_sock_error_get_and_clear, aws_lc_fips_0_14_5_bio_socket_nbio, aws_lc_fips_0_14_5_bio_socket_should_retry, gai_strerrorA
+   referenced from other objects:
+      none
+
+## 4. What pqmax.exe imports from the DLL (dumpbin -imports pqmax.exe)
+   110 functions: aws_lc_fips_0_14_5_BN_bin2bn aws_lc_fips_0_14_5_BN_bn2bin aws_lc_fips_0_14_5_BN_bn2cbb_padded aws_lc_fips_0_14_5_BN_free aws_lc_fips_0_14_5_BN_num_bytes aws_lc_fips_0_14_5_CBB_cleanup aws_lc_fips_0_14_5_CBB_finish aws_lc_fips_0_14_5_CBB_init aws_lc_fips_0_14_5_CBB_init_fixed aws_lc_fips_0_14_5_CBS_init aws_lc_fips_0_14_5_CRYPTO_library_init aws_lc_fips_0_14_5_CRYPTO_memcmp aws_lc_fips_0_14_5_ECDSA_SIG_free aws_lc_fips_0_14_5_ECDSA_SIG_from_bytes aws_lc_fips_0_14_5_ECDSA_SIG_get0_r aws_lc_fips_0_14_5_ECDSA_SIG_get0_s aws_lc_fips_0_14_5_ECDSA_SIG_new aws_lc_fips_0_14_5_ECDSA_SIG_set0 aws_lc_fips_0_14_5_ECDSA_SIG_to_bytes aws_lc_fips_0_14_5_EC_GROUP_get_curve_name aws_lc_fips_0_14_5_EC_KEY_check_fips aws_lc_fips_0_14_5_EC_KEY_free aws_lc_fips_0_14_5_EC_KEY_get0_group aws_lc_fips_0_14_5_EC_KEY_get0_private_key aws_lc_fips_0_14_5_EC_KEY_get0_public_key aws_lc_fips_0_14_5_EC_KEY_new aws_lc_fips_0_14_5_EC_KEY_set_group aws_lc_fips_0_14_5_EC_KEY_set_private_key aws_lc_fips_0_14_5_EC_KEY_set_public_key aws_lc_fips_0_14_5_EC_POINT_free aws_lc_fips_0_14_5_EC_POINT_mul aws_lc_fips_0_14_5_EC_POINT_new aws_lc_fips_0_14_5_EC_POINT_oct2point aws_lc_fips_0_14_5_EC_POINT_point2cbb aws_lc_fips_0_14_5_EC_group_p224 aws_lc_fips_0_14_5_EC_group_p256 aws_lc_fips_0_14_5_EC_group_p384 aws_lc_fips_0_14_5_EC_group_p521 aws_lc_fips_0_14_5_EC_group_secp256k1 aws_lc_fips_0_14_5_EVP_AEAD_CTX_free aws_lc_fips_0_14_5_EVP_AEAD_CTX_init aws_lc_fips_0_14_5_EVP_AEAD_CTX_open aws_lc_fips_0_14_5_EVP_AEAD_CTX_open_gather aws_lc_fips_0_14_5_EVP_AEAD_CTX_seal aws_lc_fips_0_14_5_EVP_AEAD_CTX_seal_scatter aws_lc_fips_0_14_5_EVP_AEAD_CTX_zero aws_lc_fips_0_14_5_EVP_DigestFinal aws_lc_fips_0_14_5_EVP_DigestInit_ex aws_lc_fips_0_14_5_EVP_DigestSign aws_lc_fips_0_14_5_EVP_DigestSignInit aws_lc_fips_0_14_5_EVP_DigestUpdate aws_lc_fips_0_14_5_EVP_DigestVerify aws_lc_fips_0_14_5_EVP_DigestVerifyInit aws_lc_fips_0_14_5_EVP_MD_CTX_cleanup aws_lc_fips_0_14_5_EVP_MD_CTX_init aws_lc_fips_0_14_5_EVP_PKEY_CTX_free aws_lc_fips_0_14_5_EVP_PKEY_CTX_kem_set_params aws_lc_fips_0_14_5_EVP_PKEY_CTX_new aws_lc_fips_0_14_5_EVP_PKEY_CTX_new_id aws_lc_fips_0_14_5_EVP_PKEY_CTX_set_ec_paramgen_curve_nid aws_lc_fips_0_14_5_EVP_PKEY_CTX_set_signature_context aws_lc_fips_0_14_5_EVP_PKEY_assign_EC_KEY aws_lc_fips_0_14_5_EVP_PKEY_bits aws_lc_fips_0_14_5_EVP_PKEY_cmp aws_lc_fips_0_14_5_EVP_PKEY_decapsulate aws_lc_fips_0_14_5_EVP_PKEY_derive aws_lc_fips_0_14_5_EVP_PKEY_derive_init aws_lc_fips_0_14_5_EVP_PKEY_derive_set_peer aws_lc_fips_0_14_5_EVP_PKEY_encapsulate aws_lc_fips_0_14_5_EVP_PKEY_free aws_lc_fips_0_14_5_EVP_PKEY_get0_EC_KEY aws_lc_fips_0_14_5_EVP_PKEY_get_raw_private_key aws_lc_fips_0_14_5_EVP_PKEY_get_raw_public_key aws_lc_fips_0_14_5_EVP_PKEY_id aws_lc_fips_0_14_5_EVP_PKEY_kem_new_raw_public_key aws_lc_fips_0_14_5_EVP_PKEY_kem_new_raw_secret_key aws_lc_fips_0_14_5_EVP_PKEY_keygen aws_lc_fips_0_14_5_EVP_PKEY_keygen_init aws_lc_fips_0_14_5_EVP_PKEY_new aws_lc_fips_0_14_5_EVP_PKEY_new_raw_private_key aws_lc_fips_0_14_5_EVP_PKEY_new_raw_public_key aws_lc_fips_0_14_5_EVP_PKEY_pqdsa_new_raw_private_key aws_lc_fips_0_14_5_EVP_PKEY_pqdsa_new_raw_public_key aws_lc_fips_0_14_5_EVP_PKEY_up_ref aws_lc_fips_0_14_5_EVP_aead_aes_256_gcm aws_lc_fips_0_14_5_EVP_parse_public_key aws_lc_fips_0_14_5_EVP_sha1 aws_lc_fips_0_14_5_EVP_sha224 aws_lc_fips_0_14_5_EVP_sha256 aws_lc_fips_0_14_5_EVP_sha384 aws_lc_fips_0_14_5_EVP_sha3_256 aws_lc_fips_0_14_5_EVP_sha3_384 aws_lc_fips_0_14_5_EVP_sha3_512 aws_lc_fips_0_14_5_EVP_sha512 aws_lc_fips_0_14_5_EVP_sha512_256 aws_lc_fips_0_14_5_FIPS_mode aws_lc_fips_0_14_5_HKDF aws_lc_fips_0_14_5_HKDF_expand aws_lc_fips_0_14_5_HMAC_CTX_cleanup aws_lc_fips_0_14_5_HMAC_CTX_copy_ex aws_lc_fips_0_14_5_HMAC_Final aws_lc_fips_0_14_5_HMAC_Init_ex aws_lc_fips_0_14_5_HMAC_Update aws_lc_fips_0_14_5_OPENSSL_cleanse aws_lc_fips_0_14_5_OPENSSL_free aws_lc_fips_0_14_5_OPENSSL_malloc aws_lc_fips_0_14_5_PKCS5_PBKDF2_HMAC aws_lc_fips_0_14_5_RAND_bytes aws_lc_fips_0_14_5_SHA384 aws_lc_fips_0_14_5_SHA512
+
+## 5. Result
+   pqmax.exe imports of a socket-object function: none
+   pqmax.exe imports of any BIO_* function: none
+   Inside the DLL, the socket objects' functions are referenced by other objects: none (they are reached only through their own exported BIO entry points)
+   So no function pqmax.exe imports leads to a Winsock call: the import exists because the DLL contains AWS-LC's BIO socket code, which pqmax never calls.
+   pqmax has no network code (SPEC §8); its shipped tree has no network crate (evidence/m3/test-results.txt, part Z).
