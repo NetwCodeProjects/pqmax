@@ -1,0 +1,3 @@
+# Vector files are hashed in MANIFEST.md; keep their bytes exactly as downloaded.
+tests/vectors/** -text
+evidence/** -text

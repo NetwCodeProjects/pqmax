@@ -7,5 +7,23 @@ rust-version.workspace = true
 publish.workspace = true
 license.workspace = true
 
+# Test-only crate; never shipped. Versions are pinned exactly; docs/DECISIONS.md
+# records why each crate was chosen.
 [dependencies]
 aws-lc-rs = { version = "=1.20.0", default-features = false, features = ["fips", "alloc"] }
+# liboqs-rust main, pinned by commit (Director decision 2026-12-14, option A).
+# Its oqs-sys bundles liboqs submodule 2966c35 = liboqs 0.16.0 + 11 commits
+# (the crate's "+liboqs-0.16.0-rc1" version string is stale). Built with CMake.
+oqs = { git = "https://github.com/open-quantum-safe/liboqs-rust", rev = "7f4f8a7217b8c038a4236e106cfbe5268fd82816", default-features = false, features = ["std", "vendored", "frodokem", "classic_mceliece", "hqc", "slh_dsa", "ml_kem"] }
+serpent = "=0.6.0"
+ctr = "=0.10.1"
+chacha20 = { version = "=0.10.2", features = ["xchacha"] }
+chacha20poly1305 = { version = "=0.11.0", default-features = false, features = ["alloc"] }
+argon2 = "=0.6.0"
+tiny-keccak = { version = "=2.0.2", features = ["kmac"] }
+# Parses the ACVP JSON vector files in this test crate only; never in a decryption path.
+serde_json = "=1.0.157"
+
+[dev-dependencies]
+# Cross-check only (SPEC §4, §9.2); never shipped.
+ml-kem = "=0.3.8"
