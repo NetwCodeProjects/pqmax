@@ -18,7 +18,7 @@ ORIGIN = {
     "ietf/rfc7914.txt": ("https://www.rfc-editor.org/rfc/rfc7914.txt", "RFC 7914, retrieved 2026-12-13", "IETF"),
     "ietf/rfc9106.txt": ("https://www.rfc-editor.org/rfc/rfc9106.txt", "RFC 9106, retrieved 2026-12-13", "IETF"),
     "ietf/draft-irtf-cfrg-xchacha-03.txt": ("https://www.ietf.org/archive/id/draft-irtf-cfrg-xchacha-03.txt", "draft -03, retrieved 2026-12-13", "IETF (IRTF CFRG)"),
-    "nist/sp800-185-kmac-samples.txt": ("https://csrc.nist.gov/CSRC/media/Projects/Cryptographic-Standards-and-Guidelines/documents/examples/KMAC_samples.pdf (transcribed by scripts/kmac_samples_extract.py)", "PDF sha256 in research-inbox/cryptography/sp800-185-kmac-samples/source.md, retrieved 2026-12-13", "NIST"),
+    "nist/sp800-185-kmac-samples.txt": ("https://csrc.nist.gov/CSRC/media/Projects/Cryptographic-Standards-and-Guidelines/documents/examples/KMAC_samples.pdf — not a NIST file: transcribed by script (scripts/kmac_samples_extract.py) from the SP 800-185 KMAC samples PDF", "PDF sha256 445ee87689670da2bee611e88b765f22a43b4155295fd7f1cddea0ac671b24e1, retrieved 2026-12-13", "NIST (PDF), transcribed"),
     "serpent/Serpent-256-128.verified.test-vectors": ("https://biham.cs.technion.ac.il/Reports/Serpent/Serpent-256-128.verified.test-vectors", "NESSIE verified vectors on co-author E. Biham's site, retrieved 2026-12-13", "NESSIE / Serpent authors"),
 }
 
