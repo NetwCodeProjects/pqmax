@@ -53,7 +53,7 @@ Limitation: an exe run without its DLL beside it searches PATH (DECISIONS M3).
 | One derivation at the floor (Argon2id 2,097,152 KiB, t=4, p=4 → PBKDF2-HMAC-SHA-512 600,000 → key file → HKDF-SHA-512 XOR KMAC256), run alone at below-normal priority | **6.91 s**, peak working set **2,054 MiB** (measured; test process PID 9748; `argon2id_floor_derivation_alone`) |
 | Same test in the evidence run | 7.06 s, peak working set 2,055 MiB (measured; part A, test process PID 32820, `--test-threads=1`, below-normal priority) |
 | Cases in the exhaustive password-stanza run that run the KDF | about 1,260 of 1,392 (estimated from the layout: salt 256, nonce 192, wrapped key 768, in-range parameter flips about 45) |
-| Estimated total | about 2.5 h (1,260 × 6.9 s, plus extra for in-range larger m, t and iterations), **under 12 h**, so it ran without asking the Director, serialized, at below-normal priority, split into 3 parts (each under 2 h) |
+| Estimated total | about 2.5 h (1,260 × 6.9 s, plus extra for in-range larger m, t and iterations), **under 12 h**, so no Director approval was needed. It was planned serialized at below-normal priority in 3 parts (each under 2 h), but **not run** (§1) |
 | Measured total | **not measured**: parts W1–W3 were not run (§1) |
 
 ## 6. Round trips (Max)
