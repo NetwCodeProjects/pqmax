@@ -25,7 +25,7 @@
 [CmdletBinding()]
 param(
     [string]$VendorPath = 'E:\tools\liboqs-rust-pr52',
-    [string]$TargetDir = 'E:\tools\pqmax-target',
+    [string]$TargetDir = 'E:\tools\pqmax-target-mt',
     [string]$CargoHome = 'E:\tools\cargo-home',
     [string]$NasmDir = 'E:\tools\nasm\nasm-3.02',
     [string]$LibclangDir = 'E:\tools\llvm\clang+llvm-23.1.7-x86_64-pc-windows-msvc\bin'
@@ -125,6 +125,13 @@ oqs = { path = $(Toml (Join-Path $VendorPath 'oqs')) }
 [build]
 target-dir = $(Toml $TargetDir)
 jobs = 4
+
+# OI-7: one C runtime for the whole binary. liboqs hard-codes /MT for MSVC
+# (.CMake/compiler_opts.cmake); with crt-static, Rust links libcmt and
+# aws-lc-fips-sys builds AWS-LC with CMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded,
+# so every object uses the static CRT and LNK4098 disappears.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]
 
 [env]
 PQMAX_VENDOR_PATH = $(Toml $VendorPath)
