@@ -758,7 +758,7 @@ fn ml_dsa_87_keygen_acvp() {
     tally.finish();
 }
 
-fn mldsa_reach(g: &Value, t: &Value) -> Result<(), &'static str> {
+fn mldsa_reach(g: &Value) -> Result<(), &'static str> {
     if s(g, "signatureInterface") != "external" {
         return Err(if g["externalMu"].as_bool() == Some(true) {
             "external-mu interface is not exposed by aws-lc-rs"
@@ -796,7 +796,7 @@ fn ml_dsa_87_sigver_acvp() {
     let mut tally = Tally::new("ML-DSA-87", LIB, "sigVer", file);
     for g in groups(&json(file)).iter().filter(|g| s(g, "parameterSet") == "ML-DSA-87") {
         for t in tests(g) {
-            if let Err(why) = mldsa_reach(g, t) {
+            if let Err(why) = mldsa_reach(g) {
                 tally.unreachable(why);
                 continue;
             }
@@ -828,7 +828,7 @@ fn ml_dsa_87_siggen_acvp() {
     for g in groups(&json(file)).iter().filter(|g| s(g, "parameterSet") == "ML-DSA-87") {
         for t in tests(g) {
             sig_gen.unreachable("signing randomness (rnd) and deterministic mode are not exposed by aws-lc-rs");
-            if let Err(why) = mldsa_reach(g, t) {
+            if let Err(why) = mldsa_reach(g) {
                 ver.unreachable(why);
                 continue;
             }
