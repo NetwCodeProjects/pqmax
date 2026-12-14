@@ -1,3 +1,6 @@
 # Vector files are hashed in MANIFEST.md; keep their bytes exactly as downloaded.
 tests/vectors/** -text
 evidence/** -text
+# The patch is pinned by SHA-256 in scripts/vendor-liboqs-rust.sh; scripts run under bash.
+patches/** -text
+*.sh text eol=lf
