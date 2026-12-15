@@ -83,7 +83,9 @@ Download `pqmax-…-windows-x86_64.zip` from [Releases](https://github.com/NetwC
 <details>
 <summary><b>Walkthrough: make keys, encrypt, decrypt</b></summary>
 
-**1. Make your keys.** Press Enter twice to take the defaults (Max, no signing key). pqmax shows a 10-word passphrase once. Write it down: it unlocks your secret key. You now have `pqmax.pub` (share it) and `pqmax.key` (keep it).
+**1. Make your keys.** Press Enter twice to take the defaults (Max, no signing key).
+
+pqmax shows a 10-word passphrase once. Write it down: it unlocks your secret key. You now have `pqmax.pub` (share it) and `pqmax.key` (keep it).
 
 ```powershell
 .\pqmax.exe keygen
