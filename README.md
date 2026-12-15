@@ -18,9 +18,47 @@ The file key is locked with five key exchanges at once: four post-quantum (ML-KE
 
 134 tests, 10,845 known-answer cases from official test vectors, and 440 million fuzzing runs with 0 crashes (measured).
 
-### What doesn't it protect against?
+<details>
+<summary><b>Why four post-quantum algorithms?</b></summary>
+
+They rest on different math. ML-KEM-1024 is NIST's post-quantum standard. FrodoKEM and Classic McEliece use plain lattices and error-correcting codes, and HQC is an extra layer. A break in one family of math does not open the file.
+
+</details>
+
+<details>
+<summary><b>Can a file stolen today be opened later?</b></summary>
+
+That is what the post-quantum key exchanges are for. A file stolen today cannot be stored and opened years later, when large quantum computers exist.
+
+</details>
+
+<details>
+<summary><b>How do I know who sent it?</b></summary>
+
+Sign it. A signed file carries two signatures (ML-DSA-87 and ECDSA). Max adds a third, SLH-DSA, which relies only on hash functions. Every signature must check out, or the file is refused.
+
+</details>
+
+<details>
+<summary><b>How hard is my password to guess? (Max mode)</b></summary>
+
+Your password goes through Argon2id with 2 GiB of memory, then PBKDF2-HMAC-SHA-512. Every guess costs about 6 to 7 seconds and 2 GiB of memory on our test PC (measured). An optional key file adds a second factor.
+
+</details>
+
+<details>
+<summary><b>Can someone tell how big my file is? (Max mode)</b></summary>
+
+Only roughly. Padmé padding rounds each file up (by at most 12 %), so its exact size does not show. Standard mode shows the size.
+
+</details>
+
+<details>
+<summary><b>What doesn't it protect against?</b></summary>
 
 A computer that is already compromised, for example by malware or a keylogger. See [Not protected against](#not-protected-against).
+
+</details>
 
 ---
 
@@ -50,7 +88,10 @@ cargo test --release -j 4 --workspace -- --test-threads=1
 
 The repository is about 209 MB (measured, tracked files), of which 194 MB are official test vectors (`tests/vectors/MANIFEST.md`).
 
-External build paths (outside the repository, all on E:; `bootstrap.ps1` parameters and defaults):
+<details>
+<summary><b>External build paths</b></summary>
+
+Outside the repository, all on E:; `bootstrap.ps1` parameters and defaults:
 
 ```text
 -VendorPath   E:\tools\liboqs-rust-pr52     liboqs-rust 7f4f8a7 + liboqs 2966c35 + PR #52
@@ -61,6 +102,8 @@ External build paths (outside the repository, all on E:; `bootstrap.ps1` paramet
 ```
 
 `bootstrap.ps1` writes `.cargo/config.toml` for the machine; git ignores it. Fuzzing also uses `E:\tools\rustup-nightly` (nightly toolchain) and `E:\tools\pqmax-fuzz*` (corpora, build).
+
+</details>
 
 ## Usage
 
@@ -73,6 +116,9 @@ Inspect:     pqmax inspect [--json] <file>
 Fingerprint: pqmax fingerprint <pub>
 Help:        pqmax --help | pqmax <command> --help
 ```
+
+<details>
+<summary><b>Options, rules and exit codes</b></summary>
 
 - `keygen` writes `<base>.pub` and `<base>.key`. The secret key is always encrypted to a passphrase (Standard: 20+ characters or 8 generated words; Max: 10 generated words, or a typed 20+ character passphrase together with `--keyfile`).
 - The profile follows the recipients' keys. Mixing profiles is refused. A passphrase-only file is Standard unless `--profile max` is given.
@@ -93,6 +139,8 @@ Exit codes:
 
 Every error prints `pqmax: <operation> failed`, a `cause` and a `remedy` on stderr. No message contains a key, a passphrase or plaintext.
 
+</details>
+
 ## Deployment
 
 `pqmax.exe` needs the FIPS module `aws_lc_fips_0_14_5_crypto.dll` beside it. `scripts\package.ps1` puts the two together with SHA-256 sums, and from that folder Windows loads the DLL beside the exe even if a decoy is on PATH (tested). A developer build run from `target\release` without the DLL beside it searches PATH. pqmax makes no network access.
@@ -104,6 +152,11 @@ Out of scope (SPEC §2, word for word): a compromised PC (malware, keyloggers), 
 Assets, adversaries and the remaining risks: [THREAT_MODEL.md](THREAT_MODEL.md).
 
 ## Dependencies
+
+Two cryptographic libraries do the heavy lifting: AWS-LC FIPS 4.3.0 (through aws-lc-rs) and liboqs 2966c35 with PR #52 (through oqs). `cargo deny check` is clean.
+
+<details>
+<summary><b>All 18 direct crates, data and build tools</b></summary>
 
 Direct crates, at their `Cargo.lock` versions. All come from crates.io except `oqs`, which resolves to the vendored path tree.
 
@@ -141,6 +194,8 @@ CMake 4.4.4     Ninja 1.13.2     Go 1.27.4     NASM 3.02     LLVM/libclang 23.1.
 Perl 5.44.0 (Git for Windows)    Git 2.56.1    PowerShell 7.7.1
 cargo-fuzz 0.13.2                cargo-deny 0.22.3
 ```
+
+</details>
 
 ## Documentation
 
