@@ -16,7 +16,7 @@ The file key is locked with five key exchanges at once: four post-quantum (ML-KE
 
 ### How was it tested?
 
-134 tests, 10,845 known-answer cases from official test vectors, and 440 million fuzzing runs with 0 crashes (measured).
+137 tests, 10,845 known-answer cases from official test vectors, and 440 million fuzzing runs with 0 crashes (measured).
 
 <details>
 <summary><b>Why four post-quantum algorithms?</b></summary>
@@ -80,6 +80,8 @@ The Max-only algorithms claim no FIPS credit. HQC-256 is an extra layer that cla
 
 Download `pqmax-…-windows-x86_64.zip` from [Releases](https://github.com/NetwCodeProjects/pqmax/releases) and unzip it. Keep `pqmax.exe` and its DLL together.
 
+**Whose public key?** Encrypt with the public key of the person who will open the file: only their secret key can decrypt it. A file encrypted with your own `pqmax.pub` opens only for you. Share your `pqmax.pub`; never share your `pqmax.key`.
+
 <details>
 <summary><b>Walkthrough: make keys, encrypt, decrypt</b></summary>
 <br>
@@ -111,9 +113,46 @@ Files are restored to their original name. If a file with that name already exis
 .\pqmax.exe decrypt -i .\pqmax.key .\redacted.pqx
 ```
 
-All commands and options: [docs/USAGE.md](docs/USAGE.md), or `.\pqmax.exe <command> --help`.
+</details>
+
+<details>
+<summary><b>Signing: prove a file came from you</b></summary>
+<br>
+
+Signing proves who sent a file and that nobody changed it. Your secret key adds a signature when you encrypt, and the receiver checks it with your public key. Max signs three ways (ML-DSA-87, SLH-DSA and ECDSA P-521), and every signature must check out.
+
+**1. Make keys with signing.** Answer `y`.
+
+You now have `pqmax.key`, which also signs, and `pqmax.pub`, which lets others check your signature.
+
+```powershell
+.\pqmax.exe keygen
+```
+
+```text
+Profile: max or standard? [max]
+Add a signing key? [y/N] y
+```
+
+**2. Encrypt and sign.**
+
+To send a file to someone else, put their public key after `-r`.
+
+```powershell
+.\pqmax.exe encrypt -r .\pqmax.pub --sign .\pqmax.key .\report.pdf
+```
+
+**3. Decrypt and check the signature.**
+
+The file is written only if every signature checks out. A signed file cannot be decrypted without `--signer`.
+
+```powershell
+.\pqmax.exe decrypt -i .\pqmax.key --signer .\pqmax.pub .\redacted.pqx
+```
 
 </details>
+
+All commands and options: [docs/USAGE.md](docs/USAGE.md), or `.\pqmax.exe <command> --help`.
 
 ## Documents
 
