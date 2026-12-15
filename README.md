@@ -16,7 +16,7 @@ The file key is locked with five key exchanges at once: four post-quantum (ML-KE
 
 ### How was it tested?
 
-137 tests, 10,845 known-answer cases from official test vectors, and 440 million fuzzing runs with 0 crashes (measured).
+140 tests, 10,845 known-answer cases from official test vectors, and 440 million fuzzing runs with 0 crashes (measured).
 
 <details>
 <summary><b>Why four post-quantum algorithms?</b></summary>
@@ -123,7 +123,7 @@ Signing proves who sent a file and that nobody changed it. Your secret key adds 
 
 **1. Make keys with signing.** Answer `y`.
 
-You now have `pqmax.key`, which also signs, and `pqmax.pub`, which lets others check your signature.
+You now have `pqmax-with-sig.key`, which also signs, and `pqmax-with-sig.pub`, which lets others check your signature.
 
 ```powershell
 .\pqmax.exe keygen
@@ -139,7 +139,7 @@ Add a signing key? [y/N] y
 To send a file to someone else, put their public key after `-r`.
 
 ```powershell
-.\pqmax.exe encrypt -r .\pqmax.pub --sign .\pqmax.key .\report.pdf
+.\pqmax.exe encrypt -r .\pqmax-with-sig.pub --sign .\pqmax-with-sig.key .\report.pdf
 ```
 
 **3. Decrypt and check the signature.**
@@ -147,7 +147,7 @@ To send a file to someone else, put their public key after `-r`.
 The file is written only if every signature checks out. A signed file cannot be decrypted without `--signer`.
 
 ```powershell
-.\pqmax.exe decrypt -i .\pqmax.key --signer .\pqmax.pub .\redacted.pqx
+.\pqmax.exe decrypt -i .\pqmax-with-sig.key --signer .\pqmax-with-sig.pub .\redacted.pqx
 ```
 
 </details>

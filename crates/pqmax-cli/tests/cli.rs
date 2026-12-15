@@ -193,6 +193,98 @@ fn simple_flow_defaults() {
     println!("CLI | keygen defaults to max; encrypt writes redacted.pqx, redacted-2.pqx | ok");
 }
 
+/// Owner, 2026-12-15: keys with signing keys default to pqmax-with-sig.*, keys
+/// without them to pqmax.*; -o still names them. Progress lines appear only on a
+/// console, so redirected output stays as before.
+#[test]
+fn signing_keys_default_to_pqmax_with_sig() {
+    let d = scratch("signname");
+    let pass = d.join("pass.txt");
+    fs::write(&pass, "a passphrase that is long enough\n").unwrap();
+    let p = pass.to_str().unwrap();
+    let o = run_in(
+        &d,
+        &[
+            "keygen",
+            "--profile",
+            "standard",
+            "--sign",
+            "--passphrase-file",
+            p,
+        ],
+    );
+    assert_eq!(code(&o), 0, "{}", text(&o.stderr));
+    assert!(
+        text(&o.stdout).contains("pqmax-with-sig.pub"),
+        "{}",
+        text(&o.stdout)
+    );
+    let o = run_in(
+        &d,
+        &[
+            "keygen",
+            "--profile",
+            "standard",
+            "--no-sign",
+            "--passphrase-file",
+            p,
+        ],
+    );
+    assert_eq!(code(&o), 0, "{}", text(&o.stderr));
+    assert_eq!(
+        entries(&d),
+        [
+            "pass.txt",
+            "pqmax-with-sig.key",
+            "pqmax-with-sig.pub",
+            "pqmax.key",
+            "pqmax.pub"
+        ]
+    );
+    assert!(
+        !text(&o.stderr).contains("Generating"),
+        "no progress lines when redirected:\n{}",
+        text(&o.stderr)
+    );
+    // The signing key signs and its public key verifies, by the new names.
+    let src = d.join("doc.txt");
+    fs::write(&src, b"signed by the -with-sig key\n").unwrap();
+    let o = run_in(
+        &d,
+        &[
+            "encrypt",
+            "-r",
+            "pqmax.pub",
+            "--sign",
+            "pqmax-with-sig.key",
+            "--sign-passphrase-file",
+            p,
+            "doc.txt",
+        ],
+    );
+    assert_eq!(code(&o), 0, "{}", text(&o.stderr));
+    let out = d.join("out");
+    fs::create_dir(&out).unwrap();
+    let o = run_in(
+        &d,
+        &[
+            "decrypt",
+            "-i",
+            "pqmax.key",
+            "--passphrase-file",
+            p,
+            "--signer",
+            "pqmax-with-sig.pub",
+            "redacted.pqx",
+            "-o",
+            out.to_str().unwrap(),
+        ],
+    );
+    assert_eq!(code(&o), 0, "{}", text(&o.stderr));
+    assert!(text(&o.stdout).contains("verified"), "{}", text(&o.stdout));
+    println!("CLI | keygen --sign writes pqmax-with-sig.*; --no-sign writes pqmax.* | ok");
+}
+
 #[test]
 fn golden_files_decrypt_through_the_cli() {
     let want = fs::read(golden().join("plaintext.bin")).unwrap();

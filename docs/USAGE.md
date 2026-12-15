@@ -25,7 +25,7 @@ Help:        pqmax --help | pqmax <command> --help
   ```
 
 - `--profile`, `--sign` and `--no-sign` answer the questions on the command line. In a script (no console on standard input) pqmax does not ask and uses the defaults: Max, no signing keys.
-- It writes `pqmax.pub` (your public key: give it to people who send you files) and `pqmax.key` (your secret key: keep it). `-o <name>` changes the name, for example `-o alice` writes `alice.pub` and `alice.key`. It never overwrites a key.
+- It writes `pqmax.pub` (your public key: give it to people who send you files) and `pqmax.key` (your secret key: keep it). Keys with signing keys are named `pqmax-with-sig.pub` and `pqmax-with-sig.key`, so the name shows which key signs. `-o <name>` changes the name, for example `-o alice` writes `alice.pub` and `alice.key`. It never overwrites a key.
 - The secret key is always encrypted to a passphrase.
   - Max: pqmax generates 10 words and shows them once on the screen. Write them down. With `--keyfile <file>` you may type your own passphrase of at least 20 characters instead.
   - Standard: type a passphrase of at least 20 characters, or add `--generate` for 8 words.
@@ -51,6 +51,7 @@ Help:        pqmax --help | pqmax <command> --help
 - Passphrases are read from the console without echo. `--passphrase-file <file>` reads one from a file (automation and tests). Never put a passphrase on the command line.
 - Generated passphrases are shown once on the interactive console. With redirected output pqmax refuses to generate one.
 - `--yubikey` is refused: the YubiKey factor exists only as a test double and is **untested on hardware**.
+- On a console, slow steps (making keys, Argon2id or PBKDF2, encrypting and decrypting) show a progress line, for example `Locking the key (Argon2id, 2 GiB) ...... done (7 s)`. With output redirected there are no progress lines.
 - `--no-color` or `NO_COLOR` turns colour off. Output wraps at 60 columns, except fingerprints, long paths, passphrases and `--json`.
 
 ## Exit codes

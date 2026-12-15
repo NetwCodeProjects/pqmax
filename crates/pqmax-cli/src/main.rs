@@ -43,7 +43,8 @@ enum ProfileArg {
 
 #[derive(Subcommand)]
 enum Cmd {
-    /// Make a key pair: pqmax.pub (share it) and pqmax.key (keep it; encrypted to a passphrase).
+    /// Make a key pair: pqmax.pub (share it) and pqmax.key (keep it; encrypted to a passphrase);
+    /// with signing keys, pqmax-with-sig.pub and pqmax-with-sig.key.
     /// On a console it asks for the profile (default max) and whether to add signing keys
     /// (default no), unless --profile, --sign or --no-sign answer it.
     Keygen {
@@ -56,9 +57,9 @@ enum Cmd {
         /// No signing keys, without asking.
         #[arg(long)]
         no_sign: bool,
-        /// Base name of the two output files.
-        #[arg(short = 'o', long, default_value = "pqmax")]
-        out: PathBuf,
+        /// Base name of the two output files [default: pqmax, or pqmax-with-sig with signing keys].
+        #[arg(short = 'o', long)]
+        out: Option<PathBuf>,
         /// Read the new passphrase from this file instead of the console (Max: only with --keyfile).
         #[arg(long, value_name = "FILE")]
         passphrase_file: Option<PathBuf>,
@@ -208,6 +209,9 @@ fn wrap(first: &str, text: &str, indent: usize) -> String {
 
 impl Ui {
     fn line(&self, label: &str, value: impl std::fmt::Display) {
+        if STEP_SHOWN.swap(false, std::sync::atomic::Ordering::Relaxed) {
+            eprintln!();
+        }
         let first = format!("{label:<LABEL_COL$}");
         print!("{}", wrap(&first, &value.to_string(), LABEL_COL));
     }
@@ -340,7 +344,7 @@ fn real_main() -> ExitCode {
                     &ui,
                     profile,
                     sign,
-                    &out,
+                    &out.unwrap_or_else(|| default_key_base(sign)),
                     passphrase_file.as_deref(),
                     generate,
                     keyfile.as_deref(),
@@ -475,6 +479,12 @@ fn sign_answer(a: &str) -> Option<bool> {
     }
 }
 
+/// The base name of new key files when -o is not given: keys that can sign are
+/// named apart, so the file name shows which key signs.
+fn default_key_base(sign: bool) -> PathBuf {
+    PathBuf::from(if sign { "pqmax-with-sig" } else { "pqmax" })
+}
+
 /// The keygen choices the flags did not give: asked on a console, else the defaults
 /// (max, no signing keys).
 fn keygen_choices(
@@ -597,13 +607,75 @@ fn show_generated(profile: Profile) -> Result<Zeroizing<String>, CliError> {
     }
     let p = wordlist::generate(profile, wordlist::min_words(profile))?;
     let mut out = std::io::stdout().lock();
-    let _ = writeln!(out, "{:<11} {}", "passphrase", p.as_str());
-    let _ = writeln!(
-        out,
-        "{:<11} shown once: write it down now; pqmax stores it nowhere",
-        ""
-    );
+    let _ = write!(out, "{}", Zeroizing::new(passphrase_block(&p)).as_str());
+    let _ = out.flush();
     Ok(p)
+}
+
+/// The generated passphrase as shown on the console: set apart by blank lines,
+/// the words indented on lines of at most 5 (balanced: 10 words as 5 + 5,
+/// 8 as 4 + 4), with single spaces as in the passphrase itself.
+fn passphrase_block(p: &str) -> String {
+    let words: Vec<&str> = p.split(' ').collect();
+    let lines = words.len().div_ceil(5).max(1);
+    let per_line = words.len().div_ceil(lines).max(1);
+    // Sized up front so the string never reallocates (no stray copies to wipe).
+    let mut s = String::with_capacity(p.len() + 256);
+    s.push_str("\n  Your passphrase (shown once, stored nowhere):\n\n");
+    // Built word by word, so the only copy is `s`, which the caller wipes.
+    for chunk in words.chunks(per_line) {
+        s.push_str("     ");
+        for w in chunk {
+            s.push(' ');
+            s.push_str(w);
+        }
+        s.push('\n');
+    }
+    s.push_str("\n  Write it down now; type the words with single spaces.\n\n");
+    s
+}
+
+/// Set when a progress line was shown; the first result line after it is
+/// preceded by a blank line on the console (see `Ui::line`).
+static STEP_SHOWN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Runs one slow step (key generation, Argon2id, PBKDF2, a whole file). On a
+/// console it shows `label` on stderr with a dot every half second, then
+/// `done (N s)`; the dots stop at the 60-column line. With stderr redirected it
+/// prints nothing, so scripted and tested output is unchanged.
+fn step<T, E>(label: &str, f: impl FnOnce() -> Result<T, E>) -> Result<T, E> {
+    if !std::io::stderr().is_terminal() {
+        return f();
+    }
+    let start = std::time::Instant::now();
+    eprint!("{label}");
+    STEP_SHOWN.store(true, std::sync::atomic::Ordering::Relaxed);
+    let max_dots = WIDTH.saturating_sub(label.chars().count() + 1 + " done (99 s)".len());
+    let (tx, rx) = std::sync::mpsc::channel::<()>();
+    let r = std::thread::scope(|s| {
+        s.spawn(move || {
+            let mut dots = 0;
+            while let Err(std::sync::mpsc::RecvTimeoutError::Timeout) =
+                rx.recv_timeout(Duration::from_millis(500))
+            {
+                if dots < max_dots {
+                    // The first dot brings the space after the label.
+                    eprint!("{}", if dots == 0 { " ." } else { "." });
+                    dots += 1;
+                }
+            }
+        });
+        let r = f();
+        drop(tx);
+        r
+    });
+    let secs = start.elapsed().as_secs();
+    match (&r, secs) {
+        (Ok(_), 0) => eprintln!(" done"),
+        (Ok(_), n) => eprintln!(" done ({n} s)"),
+        (Err(_), _) => eprintln!(" stopped"),
+    }
+    r
 }
 
 /// A new Standard passphrase: typed (20+ characters) or generated (8 words).
@@ -709,9 +781,14 @@ fn keygen(
         }
     }
     let pass = new_standard_passphrase(pf, generate)?;
-    let iterations = calibrated()?;
-    let sb = SecretBundle::generate(Profile::Standard, sign)?;
-    payload::write_secret_key_file(&key_path, &sb, pass.as_bytes(), iterations)?;
+    let sb = step("Generating keys", || {
+        SecretBundle::generate(Profile::Standard, sign)
+    })?;
+    let iterations = step("Locking the key (PBKDF2)", || {
+        let n = calibrated()?;
+        payload::write_secret_key_file(&key_path, &sb, pass.as_bytes(), n)?;
+        Ok::<_, Error>(n)
+    })?;
     let mut f = fs::OpenOptions::new()
         .write(true)
         .create_new(true)
@@ -759,9 +836,11 @@ fn keygen_max(
         }
     }
     let (pass, kf) = new_max_factors(pf, keyfile, yubikey, generate, "keygen --profile max")?;
-    let sk = MaxSecret::generate(sign)?;
+    let sk = step("Generating keys", || MaxSecret::generate(sign))?;
     let params = PasswordParams::FLOOR;
-    max::write_secret_key_file(&key_path, &sk, factors(&pass, &kf), params)?;
+    step("Locking the key (Argon2id, 2 GiB)", || {
+        max::write_secret_key_file(&key_path, &sk, factors(&pass, &kf), params)
+    })?;
     let mut f = fs::OpenOptions::new()
         .write(true)
         .create_new(true)
@@ -885,7 +964,9 @@ fn encrypt(
                 ));
             }
             let pass = read_passphrase(spf, &format!("Passphrase for {}: ", k.display()), false)?;
-            Some(payload::read_secret_key_file(k, pass.as_bytes())?)
+            Some(step("Unlocking the key (PBKDF2)", || {
+                payload::read_secret_key_file(k, pass.as_bytes())
+            })?)
         }
         None => None,
     };
@@ -894,7 +975,11 @@ fn encrypt(
     } else {
         None
     };
-    let iterations = if password { calibrated()? } else { 0 };
+    let iterations = if password {
+        step("Measuring PBKDF2", calibrated)?
+    } else {
+        0
+    };
     let mut specs: Vec<RecipientSpec<'_>> = pubs.iter().map(RecipientSpec::Public).collect();
     if let Some(p) = &pass {
         specs.push(RecipientSpec::Passphrase {
@@ -907,7 +992,7 @@ fn encrypt(
         signer: signer.as_ref(),
         secret_key_file: false,
     };
-    payload::encrypt_file(input, output, &req)?;
+    step("Encrypting", || payload::encrypt_file(input, output, &req))?;
     ui.line(
         "encrypted",
         format!("{} -> {}", input.display(), output.display()),
@@ -980,7 +1065,9 @@ fn encrypt_max(
                 false,
                 &format!("Passphrase for {}: ", k.display()),
             )?;
-            Some(max::read_secret_key_file(k, factors(&pass, &kf))?)
+            Some(step("Unlocking the key (Argon2id, 2 GiB)", || {
+                max::read_secret_key_file(k, factors(&pass, &kf))
+            })?)
         }
         None => None,
     };
@@ -1008,7 +1095,7 @@ fn encrypt_max(
         signer: signer.as_ref(),
         secret_key_file: false,
     };
-    max::encrypt_file(input, output, &req)?;
+    step("Encrypting", || max::encrypt_file(input, output, &req))?;
     ui.line(
         "encrypted",
         format!("{} -> {}", input.display(), output.display()),
@@ -1088,17 +1175,23 @@ fn decrypt(
     let (path, d) = match (identity, password) {
         (Some(k), false) => {
             let pass = read_passphrase(pf, &format!("Passphrase for {}: ", k.display()), false)?;
-            let sb = payload::read_secret_key_file(k, pass.as_bytes())?;
-            payload::decrypt_file(input, &dest, &Identity::Secret(&sb), signer.as_ref())?
+            let sb = step("Unlocking the key (PBKDF2)", || {
+                payload::read_secret_key_file(k, pass.as_bytes())
+            })?;
+            step("Decrypting", || {
+                payload::decrypt_file(input, &dest, &Identity::Secret(&sb), signer.as_ref())
+            })?
         }
         (None, true) => {
             let pass = read_passphrase(pf, "Passphrase: ", false)?;
-            payload::decrypt_file(
-                input,
-                &dest,
-                &Identity::Passphrase(pass.as_bytes()),
-                signer.as_ref(),
-            )?
+            step("Decrypting", || {
+                payload::decrypt_file(
+                    input,
+                    &dest,
+                    &Identity::Passphrase(pass.as_bytes()),
+                    signer.as_ref(),
+                )
+            })?
         }
         _ => {
             return Err(
@@ -1155,13 +1248,19 @@ fn decrypt_max(
                 yubikey,
                 &format!("Passphrase for {}: ", k.display()),
             )?;
-            let sk = max::read_secret_key_file(k, factors(&pass, &kf))?;
-            max::decrypt_file(input, dest, &MaxIdentity::Secret(&sk), signer.as_ref())?
+            let sk = step("Unlocking the key (Argon2id, 2 GiB)", || {
+                max::read_secret_key_file(k, factors(&pass, &kf))
+            })?;
+            step("Decrypting", || {
+                max::decrypt_file(input, dest, &MaxIdentity::Secret(&sk), signer.as_ref())
+            })?
         }
         (None, true) => {
             let (pass, kf) = entered_max_factors(pf, keyfile, yubikey, "Passphrase: ")?;
             let id = MaxIdentity::Password(factors(&pass, &kf));
-            max::decrypt_file(input, dest, &id, signer.as_ref())?
+            step("Decrypting", || {
+                max::decrypt_file(input, dest, &id, signer.as_ref())
+            })?
         }
         _ => {
             return Err(
@@ -1405,6 +1504,36 @@ mod tests {
         assert_eq!(sign_answer("y"), Some(true));
         assert_eq!(sign_answer("yes"), Some(true));
         assert_eq!(sign_answer("sure"), None);
+    }
+
+    #[test]
+    fn signing_keys_get_their_own_default_name() {
+        assert_eq!(default_key_base(false), PathBuf::from("pqmax"));
+        assert_eq!(default_key_base(true), PathBuf::from("pqmax-with-sig"));
+    }
+
+    #[test]
+    fn passphrase_is_set_apart_on_balanced_lines() {
+        let max =
+            "declared mumps defrost matador monogamy implosive plasma evacuee single enviable";
+        let b = passphrase_block(max);
+        assert!(b.starts_with("\n  Your passphrase (shown once, stored nowhere):\n\n"));
+        assert!(b.contains("\n      declared mumps defrost matador monogamy\n"));
+        assert!(b.contains("\n      implosive plasma evacuee single enviable\n"));
+        assert!(b.ends_with("\n\n  Write it down now; type the words with single spaces.\n\n"));
+        // 8 words (Standard) as 4 + 4; every line fits 60 columns.
+        let std8 = "aaaa bbbb cccc dddd eeee ffff gggg hhhh";
+        let b = passphrase_block(std8);
+        assert!(b.contains("\n      aaaa bbbb cccc dddd\n      eeee ffff gggg hhhh\n"));
+        assert!(b.lines().all(|l| l.chars().count() <= WIDTH));
+        // The words, joined by single spaces, are exactly the passphrase.
+        let block = passphrase_block(max);
+        let shown: Vec<&str> = block
+            .lines()
+            .filter(|l| l.starts_with("      "))
+            .flat_map(str::split_whitespace)
+            .collect();
+        assert_eq!(shown.join(" "), max);
     }
 
     #[test]
