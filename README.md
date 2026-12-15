@@ -83,9 +83,7 @@ Download `pqmax-…-windows-x86_64.zip` from [Releases](https://github.com/NetwC
 <details>
 <summary><b>Walkthrough: make keys, encrypt, decrypt</b></summary>
 
-Open PowerShell in that folder. Here `report.pdf` stands for any file of yours.
-
-**1. Make your keys.** Press Enter twice to take the defaults (Max, no signing key).
+**1. Make your keys.** Press Enter twice to take the defaults (Max, no signing key). pqmax shows a 10-word passphrase once. Write it down: it unlocks your secret key. You now have `pqmax.pub` (share it) and `pqmax.key` (keep it).
 
 ```powershell
 .\pqmax.exe keygen
@@ -96,23 +94,17 @@ Profile: max or standard? [max]
 Add a signing key? [y/N]
 ```
 
-pqmax shows a 10-word passphrase once. Write it down: it unlocks your secret key. You now have `pqmax.pub` (share it) and `pqmax.key` (keep it).
-
-**2. Encrypt a file** to a public key: `-r <public key> <file>`.
+**2. Encrypt a file** to a public key: `-r <public key> <file>`. This writes `redacted.pqx`.
 
 ```powershell
 .\pqmax.exe encrypt -r .\pqmax.pub .\report.pdf
 ```
-
-This writes `redacted.pqx`. The name never shows what is inside, and nothing is overwritten: the next file is `redacted-2.pqx`.
 
 **3. Decrypt it** with the secret key: `-i <key file> <encrypted file>`. pqmax asks for the passphrase.
 
 ```powershell
 .\pqmax.exe decrypt -i .\pqmax.key .\redacted.pqx -o .\report-restored.pdf
 ```
-
-Without `-o`, pqmax restores the original name (`report.pdf`) in the current folder, and refuses if that file is already there.
 
 All commands and options: [docs/USAGE.md](docs/USAGE.md), or `.\pqmax.exe <command> --help`.
 
