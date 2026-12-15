@@ -329,7 +329,7 @@ Test: `cli.rs::normal_and_error_output_fit_60_columns`. Three tests that match l
 > 5. No clean clone (msg 289). In its place, at the final commit: git status --porcelain is empty, there are no untracked files, the README dependencies match Cargo.lock and cargo deny, and the external build paths are documented. Record the owner's decision; the last clean-clone proof is bf3f5d7.
 
 How they were applied:
-- **Logo:** one Codex `$imagegen` generation (of at most 4) was selected and committed unchanged as `docs/assets/pqmax-logo.png`. Its prompt, events and provenance are in `docs/assets/logo-generation/`.
+- **Logo:** one Codex `$imagegen` generation (of at most 4) was selected and committed unchanged as `docs/assets/pqmax-logo.png`. Its prompt, events and provenance are in `docs/assets/logo-generation/`. The owner then replaced it in the README with their own banner (`docs/assets/Post-Quantum Encryption Editorial Banner.png`, 7f3cbd4) and had the generated logo removed from the tree; it stays in the history at 193ac79.
 - **Benchmarks:** `evidence/m4/benchmarks.md` reuses the M2 (`da09347`, `cd06bee`) and M3 (`bf3f5d7`) figures, plus the 1 GiB round trips of part A at F. Only Max key generation is newly measured.
 - **Clean clone:** replaced by the checks of item 5 at the final commit (`evidence/m4/clean-clone-transcript.txt`). The last clean-clone proof is M3's, at `bf3f5d7` (`evidence/m3/clean-clone-transcript.txt`). This supersedes plan step 11 and validation item "clean clone of the final commit" (owner).
 - **Publishing:** seats never push. The Conductor pushes the "M4 docs:" commit. Publishing remains the owner's decision, with an export-control review first.

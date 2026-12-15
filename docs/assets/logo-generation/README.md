@@ -2,7 +2,7 @@
 
 | Item | Value |
 |---|---|
-| File | `../pqmax-logo.png`, committed unchanged (PNG 2172 × 724, RGB, no transparency; ivory field) |
+| File | `pqmax-logo.png` (PNG 2172 × 724, RGB, no transparency; ivory field). Removed from the tree at the owner's request after the owner's banner replaced it in the README; it is in the history at commit 193ac79 (`git show 193ac79:docs/assets/pqmax-logo.png`) |
 | SHA-256 | `2ab031dfcde6b42253f099ce09d898d58b60175685b5b4c643eaf7bce18f735c` |
 | Generator | Codex CLI 0.172.0, `$imagegen` (the only image generator the owner authorises), ChatGPT sign-in, `OPENAI_API_KEY` unset |
 | Decision | Owner, msg 285 (relayed in msg 290): logo by Codex `$imagegen` with the Graphic Design skill's logo prompt, at most 4 generations |
