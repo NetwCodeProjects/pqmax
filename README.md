@@ -25,19 +25,39 @@ Cryptographic module: AWS-LC FIPS-branch 4.3.0 in FIPS mode; not a CMVP-validate
 
 The Max-only algorithms claim no FIPS credit. HQC-256 is an extra layer that claims no security credit: CVE-2025-52473 is not fixed upstream ([THREAT_MODEL.md](THREAT_MODEL.md)). Extra algorithms protect against the break of one family; they do not raise the security level above NIST category 5.
 
-## Why it's strong
+## Questions
 
-pqmax never relies on one algorithm. Every layer is doubled or tripled, so breaking one is not enough to read your files.
+### Why four post-quantum algorithms?
 
-- **Different math, not just more algorithms.** ML-KEM-1024 is NIST's post-quantum standard. FrodoKEM and Classic McEliece rest on different math (plain lattices and error-correcting codes), and HQC is an extra layer. A break in one family of math does not open the file.
-- **Safe from "harvest now, decrypt later".** A file stolen today cannot be stored and opened years later when large quantum computers exist.
-- **Tampering is refused, not repaired.** Every piece of the file is authenticated. Change a single bit and pqmax refuses the whole file and writes nothing to disk.
-- **Signatures that are hard to forge.** Signed files carry two signatures (ML-DSA-87 and ECDSA). Max adds a third, SLH-DSA, which relies only on hash functions.
-- **Passwords that are expensive to guess (Max).** Your password goes through Argon2id with 2 GiB of memory, then PBKDF2-HMAC-SHA-512. Every single guess costs about 6 to 7 seconds and 2 GiB of memory on our test PC (measured). An optional key file adds a second factor.
-- **File sizes are hidden (Max).** Padmé padding rounds each file up, so its exact size does not show.
-- **Tested hard.** 134 tests, 10,845 known-answer cases from official test vectors, and 440 million fuzzing runs with 0 crashes (measured, M4).
+They rest on different math. ML-KEM-1024 is NIST's post-quantum standard. FrodoKEM and Classic McEliece use plain lattices and error-correcting codes, and HQC is an extra layer. A break in one family of math does not open the file.
 
-Strong encryption cannot protect a computer that is already compromised. See [Not protected against](#not-protected-against).
+### Can a file stolen today be opened later?
+
+That is what the post-quantum key exchanges are for. A file stolen today cannot be stored and opened years later, when large quantum computers exist.
+
+### What if someone changes the file?
+
+Every piece of the file is authenticated. Change one bit and pqmax refuses the whole file and writes nothing to disk.
+
+### How do I know who sent it?
+
+Sign it. A signed file carries two signatures (ML-DSA-87 and ECDSA). Max adds a third, SLH-DSA, which relies only on hash functions. Every signature must check out, or the file is refused.
+
+### How hard is my password to guess? (Max mode)
+
+Your password goes through Argon2id with 2 GiB of memory, then PBKDF2-HMAC-SHA-512. Every guess costs about 6 to 7 seconds and 2 GiB of memory on our test PC (measured). An optional key file adds a second factor.
+
+### Can someone tell how big my file is? (Max mode)
+
+Only roughly. Padmé padding rounds each file up (by at most 12 %), so its exact size does not show. Standard mode shows the size.
+
+### How was it tested?
+
+134 tests, 10,845 known-answer cases from official test vectors, and 440 million fuzzing runs with 0 crashes (measured).
+
+### What doesn't it protect against?
+
+A computer that is already compromised, for example by malware or a keylogger. See [Not protected against](#not-protected-against).
 
 ## Build
 
