@@ -28,7 +28,7 @@ The Max-only algorithms claim no FIPS credit (see "Claim wording for Max").
 | XChaCha20-Poly1305 | Max | chacha20poly1305 0.11.0 | pure Rust | Not FIPS | draft-irtf-cfrg-xchacha-03 A.3.1 |
 | Serpent-256 (CTR) | Max | serpent 0.6.0 + ctr 0.10.1 (`Ctr128BE`) | pure Rust | Not FIPS | NESSIE Serpent-256-128 (1284 vectors); CTR construction check |
 | SHA-384 / SHA-512 / SHA3-512 | both | aws-lc-rs 1.20.0 (`digest`) | AWS-LC FIPS-branch 4.3.0 | In the module; not validated here | ACVP SHA2 1.0, SHA3 2.0 (AFT, MCT, LDT) |
-| PBKDF2-HMAC-SHA-384 / SHA-512 | Standard / Max | aws-lc-rs 1.20.0 | AWS-LC FIPS-branch 4.3.0 | In the module (PBKDF on the certificates); not validated here | M1: official vectors missing; RFC 7914 SHA-256 vectors and a cross-check vs RustCrypto pbkdf2 0.13.0. **M2: Wycheproof PbkdfTest 58/58 (SHA-384) and 58/58 (SHA-512), 0 failures; the gap is closed** |
+| PBKDF2-HMAC-SHA-384 / SHA-512 | Standard / Max | aws-lc-rs 1.20.0 | AWS-LC FIPS-branch 4.3.0 | In the module (PBKDF on the certificates); not validated here | M1: ~~official vectors missing~~ *(superseded in M2: Wycheproof 58/58 + 58/58, see below)*; RFC 7914 SHA-256 vectors and a cross-check vs RustCrypto pbkdf2 0.13.0. **M2: Wycheproof PbkdfTest 58/58 (SHA-384) and 58/58 (SHA-512), 0 failures; the gap is closed** |
 | Argon2id | Max | argon2 0.6.0 | pure Rust | Not FIPS (not an SP 800-132 KDF; PBKDF2 stays the final approved step, SPEC §6.3) | RFC 9106 §5.3 (and §5.1, §5.2) |
 | Random numbers | both / Max | aws-lc-rs `rand`; Max adds the OS generator through `getrandom` 0.4.4 (`ProcessPrng`, the primitive behind BCryptGenRandom), mixed through SHA-512 (M3) | AWS-LC FIPS-branch 4.3.0 DRBG; Windows bcryptprimitives | DRBG in the module; not validated here. The mix claims no FIPS credit | No KAT (DRBG not reachable; not in SPEC §9.1). M3: two-source test `max_roundtrip.rs::rng_mixes_two_sources` |
 
@@ -224,7 +224,7 @@ There is still no serde and no network crate.
 
 **CLI worker thread.** liboqs Classic McEliece-8192128 key generation overflowed the 1 MiB Windows main-thread stack (STATUS_STACK_OVERFLOW, measured). `pqmax` now runs each command on a thread with a 64 MiB stack (`std::thread::Builder`; no unsafe code, no linker flag).
 
-**Measured work (A15).** One Max password-stanza derivation at the floor (Argon2id 2 GiB, t=4, p=4 → PBKDF2 600,000 → key file → KDF) took 6.91 s, with a peak working set of 2,054 MiB (whole process, PID recorded in `evidence/m3`). At M3 the exhaustive password-stanza flip run was estimated at about 2.5 h, under the 12 h threshold, and planned serialized at below-normal priority. **It was not run** (correction, M3-close: an earlier version of this line wrongly said that it had run). M3-close replaced it with the per-field run (part W).
+**Measured work (A15).** One Max password-stanza derivation at the floor (Argon2id 2 GiB, t=4, p=4 → PBKDF2 600,000 → key file → KDF) took 6.91 s, with a peak working set of 2,054 MiB (whole process, PID recorded in `evidence/m3`) (superseded: unsourced; record figure 6.38 s, see M4 records). At M3 the exhaustive password-stanza flip run was estimated at about 2.5 h, under the 12 h threshold, and planned serialized at below-normal priority. **It was not run** (correction, M3-close: an earlier version of this line wrongly said that it had run). M3-close replaced it with the per-field run (part W).
 
 **Evidence run in parts (M3; superseded).** At M3 the evidence was planned as parts A, S1–S2, P01–P12, W1–W3 and Z from one commit. Only part A (twice) and part Z ran; S1 was stopped twice by session teardowns (once by a Windows Update restart, msg 276); P and W never ran. That output is kept in `evidence/m3/superseded-8599e5f/` and `evidence/m3/superseded-0afd0a6/`. M3-close replaces the plan (see below).
 
@@ -268,7 +268,7 @@ What changed:
 
 M4 evidence: `evidence/m4/`. Final report: `reports/final-report.md`. Code commits: fuzz entry points `8b44a5d`, code freeze F `1ecc4ff`, and F2 `fb1ba29`. F2 fixes two CLI tests that matched a phrase the 60-column wrap now splits; it changes test files only. Every M4 evidence part comes from F2; the earlier part A at F, with its one failure, is kept in `evidence/m4/superseded-1ecc4ff/`.
 
-**The owner's words on the per-field rule (M4 authorization).** The M4 plan asks for the owner's own words, as quoted in the M4 authorization: the three quoted sentences, the Conductor's rule, and the statement that it replaces msg 280, including W1–W3. That text was not among the Engineer's M4 inputs. The plan carries only the summary "The Max per-field flip rule is the owner's decision (Conductor chat, 2026-12-14)". The exact wording has been requested from the Director. Until it arrives, the record is the rule as the M3-close plan gave it (quoted under "M3-close decisions" above). No owner wording is paraphrased here as a quotation.
+**The owner's words on the per-field rule (M4 authorization).** ~~That text was not among the Engineer's M4 inputs.~~ *Superseded in M4 records:* the owner's words are now quoted verbatim under "M4 records" (a), A20.
 
 **Fuzzing worker cap (owner, M4).** Fuzzing may use **at most 8 workers**, with workers × `-rss_limit_mb` ≤ 8 GiB. For fuzzing only, this replaces the 4-worker limit in SPEC §9.6 and in the mission rules. Every other heavy-job rule stays: below-normal priority, cargo `-j 4`, PIDs recorded, and only recorded PIDs stopped. No fuzz run overlapped a benchmark, an Argon2id derivation or a flip part.
 
@@ -335,6 +335,85 @@ How they were applied:
 - **Publishing:** seats never push. The Conductor pushes the "M4 docs:" commit. Publishing remains the owner's decision, with an export-control review first.
 
 **Repository SPEC.md.** Its LF content differs from the loading-dock SPEC.md (SHA-256 `1685a3ab…d981`) only by the labelled repository note at §9 item 4 (`diff --strip-trailing-cr`: one added line, 163a164; output in `evidence/m4/lint-deny-tree.txt`). The working copy has CRLF line endings from git's checkout.
+
+## M4 records
+
+Documentation-only close-out. It is one commit on top of `193ac79`, changing only this file and FORMAT.md; the final report sits outside the repository. No code changed. The test, KAT, fuzz and deny evidence at F2 `fb1ba29` is reused unchanged.
+
+**(a) A20: the owner's words on the per-field Max flip rule** (Conductor chat, 2026-12-14; quoted by the Director, verbatim):
+
+> "So if there's 9 fields that need to be tested, wouldn't that just be 9 flips in the field? And even if you wanted to double it and, pick 2 random places inside those fields, like that's only 18 flips."
+
+> "I don't have to flip 256 bits to know that my program is working."
+
+> "I've addressed my concerns. What would you do to achieve the same type of security and integrity?"
+
+The answer to the last question is the per-field rule quoted under "M3-close decisions":
+- every bit of each numeric, length, count, type, version, flag and factor field;
+- in every other field, 1 bit in its first byte, 1 in its last byte and 2 seeded positions.
+
+It replaces the msg 280 regions, including the planned W1–W3 password-stanza parts. These words replace the earlier note in "M4 decisions" that said the wording was unavailable.
+
+**(b) Owner messages in M4** (2026-12-14, through the Conductor):
+
+| Msg | Decision | Effect |
+|---|---|---|
+| 287 | Fetch the RustSec advisory database once into `E:\tools\cargo-home`, record its commit, then run `cargo deny check`; everything else offline | advisory-db `e38d1f9528843c0beafa140dfd9f646e74728dec`; all four deny checks clean |
+| 288 | Reuse the M2/M3 benchmark figures; measure only Max key generation (n = 3) and any SPEC item without a figure | `evidence/m4/benchmarks.md`; Max key generation 12.13 / 67.75 / 12.46 s at F2 |
+| 289 | No clean clone in M4; final-commit checks instead | the last clean-clone proof is `bf3f5d7` (133 passed, `evidence/m3/clean-clone-transcript.txt`); checks in `evidence/m4/clean-clone-transcript.txt` |
+| 290 | The M4 order: logo by Codex `$imagegen`, README and documents in one "M4 docs:" commit, audit, benchmarks, no clean clone | done at `193ac79` |
+| 293 | Use the owner's banner as the README image | **withdrawn**; no action taken in this repository |
+| 294 | The owner's banner (`7f3cbd4`) is the README image. The generated logo was removed from the tree at the owner's request (`62d4c7d`) and stays in history at `193ac79` | both commits are on GitHub **as reported by the Conductor**. This workspace does not hold them, so they are recorded, not verified |
+
+**(c) HQC (msg 274).**
+- HQC-256 stays in Max as an extra key-exchange layer that claims no security credit.
+- CVE-2025-52473 is not confirmed fixed (upstream recheck 2026-12-14): the M4 recheck found no fix (`docs/HQC-CVE-REVIEW.md`).
+- No `-O0` patch was added.
+- No algorithm is dropped: Classic McEliece-8192128 also stays (OI-4).
+
+**(d) Wycheproof as a vector origin.**
+- C2SP/wycheproof @ `c0cfeee0654850a5f407628a00381e6e685227cd`, 22 files with blob hashes in `tests/vectors/MANIFEST.md`.
+- Wycheproof is not one of MISSION §3's named origins (NIST, IETF, the algorithm teams). It was added in M2 (2026-12-14) after the owner authorized it as a vector source, through the owner's delegate and the Director; see the M2 "Wycheproof" entry and OI table above.
+- Result: PBKDF2-HMAC-SHA-384 58/58 and PBKDF2-HMAC-SHA-512 58/58, 0 failures; 27 Wycheproof rows, 3,846 cases passed at F2.
+- The M1 "official vectors missing" wording in the Algorithms table is marked **superseded** in place.
+
+**(e) Departures, with reason and authority:**
+
+| Departure | Reason | Authority |
+|---|---|---|
+| No `secrecy` crate (R13 lists "zeroize, secrecy, subtle"). `Cargo.lock` has no `secrecy` entry (checked at `193ac79`, workspace and fuzz lock files) | Secrets live in `zeroize::Zeroizing` types, which wipe on drop and cover SPEC §8's "Zeroizing/Secret types" rule. `secrecy` would only add a wrapper for redacted `Debug`; R13 also asks for the fewest crates that cover the table | Engineer choice, recorded as an R13 library departure; accepted by the Conductor (owner delegate), 2026-12-14 |
+| `--passphrase-file <F>` on keygen, encrypt and decrypt | Reads a passphrase from a file for automation and tests; never a command-line argument | SPEC §7 addition (Engineer; listed in "M4 decisions") |
+| `inspect --json` | Machine-readable output (CLI standard) | SPEC §7 addition (Engineer) |
+| Fuzzing ran 8 workers × 1 GiB (MISSION §5 and SPEC §9.6 say at most 4 workers) | Time box: five 30-minute targets | **Owner.** The owner said "Use 8 threads" (relayed as msg 277), and the Conductor's M3-accept decision carried it into M4 as "Heavy jobs: ... Fuzzing uses at most 8 workers." (This replaces the earlier wording here that msg 277 covered the flip-test threads only.) |
+| OS randomness via `ProcessPrng` (getrandom 0.4.4) instead of a direct BCryptGenRandom call | A direct call needs unsafe code, which every pqmax crate forbids; ProcessPrng is the primitive behind BCryptGenRandom | Engineer; FORMAT.md §10 choice 14; accepted by the Conductor (owner delegate), 2026-12-14 |
+| Static C runtime everywhere (the M3 plan preferred `/MD`) | liboqs hard-codes `/MT`; `/MD` would need a vendored CMake edit beyond the PR #52 patch scope | Engineer within the M3 plan; OI-7; accepted by the Conductor (owner delegate), 2026-12-14 |
+| `--signer <pub>` is mandatory to decrypt a signed file | The signature block holds only the signer's fingerprint (SPEC §6.6) | Director (confirmed M2/M3) |
+| At most 4 password stanzas per file | Bounds hostile key-derivation work | Director, msg 270 (FORMAT.md §10 choice 7) |
+
+**(f) A19: awaiting owner confirmation.**
+- The fuzz harness `pqmax/fuzz` is never shipped and never built by `cargo test`.
+- It carries `#![forbid(unsafe_code)]` in every target, and that compiles.
+- The `libfuzzer-sys` `fuzz_target!` macro still generates one `#[no_mangle] extern "C"` entry point (`rust_fuzzer_test_input`) inside the external macro.
+- The harness is unchanged. It is recorded as **awaiting owner confirmation**.
+
+**(g) Claim sentence**, used exactly: "AWS-LC FIPS-branch 4.3.0 in FIPS mode; not a CMVP-validated configuration on this PC; ML-DSA-87 is not an approved service."
+
+**Max unlock figure (one figure for the record).** One Max password-stanza derivation at the floor (Argon2id 2 GiB, t = 4, p = 4 → PBKDF2-HMAC-SHA-512 600,000 → key file → KDF) took **6.38 s, peak working set 2,054 MiB** (measured at F2 `fb1ba29`, test PID 24944, `evidence/m4/test-results.txt:63`). The other figures in these records:
+
+| Figure | Commit | Source |
+|---|---|---|
+| 6.07 s (the figure in owner msg 288) | M3 `bf3f5d7`, PID 6732 | `evidence/m3/test-results.txt:54` |
+| 6.89 s | `0afd0a6`, PID 33344 | `evidence/m3/superseded-0afd0a6/test-results.txt:55` |
+| 7.06 s | `8599e5f`, PID 32820 | `evidence/m3/superseded-8599e5f/test-results-part-A.txt:55` |
+| 6.91 s | — | quoted in A15 above and in FORMAT.md §16.3, but no tracked evidence line holds it. It is unsourced, and A15 is superseded by the F2 figure |
+
+The spread of 6.07–7.06 s is interpreted as run-to-run variation of the same derivation on this PC (an interpretation, not a measurement).
+
+**Owner-delegate facts (2026-12-14, amendment of the M4 records commit; recorded as written):**
+- **8 fuzz workers authorized.** The owner said "Use 8 threads" (relayed as msg 277), and the Conductor's M3-accept decision carried it into M4 as "Heavy jobs: ... Fuzzing uses at most 8 workers."
+- **Three departures accepted by the Conductor as delegated engineering choices:** `zeroize::Zeroizing` in place of `secrecy`; `ProcessPrng` (getrandom 0.4) in place of a direct BCryptGenRandom call; the static CRT (OI-7). The approver cells in (e) say so.
+- **GitHub (as stated by the owner's delegate, 2026-12-14; not verified from this workspace, which does not hold these commits):** `NetwCodeProjects/pqmax` is public, and the owner chose to keep it public. Release `v0.2.0-rc1` is a public pre-release tagged at `98ee606`, built from code `fb1ba29`. Owner and Conductor README commits sit on top: `7f3cbd4`, `62d4c7d`, `98ee606`, `f59fb33`, `f15cf70`, `e9e1364` and `4b61b45`.
+- **Awaiting the owner:** A19 (fuzz harness `forbid(unsafe_code)` and the macro-generated entry point); the repository licence; the 4 tracked user-path files (`evidence/m1/build-awslc-fips.log`, `docs/assets/logo-generation/README.md`, `events.jsonl`, `stderr.txt`); the export-control review.
 
 ## M3 corrections to earlier records
 

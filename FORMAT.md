@@ -2,7 +2,7 @@
 
 Byte-exact layout of pqmax files and keys (SPEC §5–§6). §1–§11 cover the **Standard** profile (milestone M2). §12–§16 cover the **Max** profile (milestone M3).
 
-**HQC-256 in Max (owner decision, msg 274):** HQC-256 is an extra key-exchange layer that claims no security credit. CVE-2025-52473 is not fixed in the pinned liboqs (secret-dependent branches; `docs/HQC-CVE-REVIEW.md`), and no `-O0` patch is applied. The Max layout below is frozen by the golden files in `tests/golden/max/` (M3-close).
+**HQC-256 in Max (owner decision, msg 274):** HQC-256 is an extra key-exchange layer that claims no security credit. CVE-2025-52473 is not confirmed fixed (upstream recheck 2026-12-14) in the pinned liboqs (secret-dependent branches; `docs/HQC-CVE-REVIEW.md`), and no `-O0` patch is applied. The Max layout below is frozen by the golden files in `tests/golden/max/` (M3-close).
 
 Implementation: `crates/pqmax-core` (`format.rs` §2–§4, `keys.rs` §5, `payload.rs` §6–§8, `max.rs` and `pqc.rs` §12–§16). Golden files that must keep decrypting byte-exactly: `tests/golden/standard/` (§11) and `tests/golden/max/` (§13–§15).
 
@@ -191,7 +191,7 @@ The **secret-key file** is an ordinary pqmax file (§2) with flag `0x02`, passwo
 
 ### 6.1 Metadata record and plaintext stream
 
-Plaintext stream = metadata record ‖ file contents. Max also appends Padmé padding (**M3**).
+Plaintext stream = metadata record ‖ file contents. Max also appends Padmé padding.
 
 Metadata record = `u32 record_length ‖ field ‖ field ‖ field`. Each field is `tag u8 ‖ length u16 ‖ value`. Version 1 has exactly these three fields, in this order:
 
@@ -489,7 +489,7 @@ KDF(salt, IKM, info) = HKDF-SHA-512(salt, IKM, info, 64) XOR KMAC256(K = IKM, X 
 - HKDF-SHA-512 is the two-step extract-then-expand derivation of SP 800-56C Rev. 2 §5.1, with the salt as the extraction salt.
 - KMAC256 is defined in SP 800-185 §4.3, with S as the customization string (§3.5).
 - The KMAC parameterisation is SPEC §6.2's and differs from SP 800-56C §4.1 Option 3 (choice 16).
-- XOR keeps the output as strong as the stronger term if one hash family fails. The XOR claims no FIPS credit.
+- That the XOR keeps the output as strong as the stronger term if one hash family fails is a design assumption of the SPEC: pqmax does not prove it and claims no credit for it, or for the KMAC term (THREAT_MODEL.md). The XOR claims no FIPS credit.
 
 Public-key KEK:
 
@@ -604,7 +604,7 @@ Refusals:
 
 ### 16.3 Work bounds
 
-One Max password-stanza derivation at the floor took 6.91 s with a peak working set of 2,054 MiB (measured, this PC). A hostile file can demand at most 4 stanzas × (Argon2id at m = 4 GiB, t = 16, plus PBKDF2 at 2^26). That is estimated at about 6 min: 4 × (6.9 s × 2 for the memory × 4 for the passes ≈ 55 s, plus about 39 s of PBKDF2 at 2^26 scaled from M2's measured 0.35 s at 600,000), at up to 4 GiB of memory per derivation, one derivation at a time. Every refusal happens before any allocation; measured times are in `evidence/m3`.
+One Max password-stanza derivation at the floor took 6.38 s, 2,054 MiB (measured, F2 fb1ba29, evidence/m4/test-results.txt:63). A hostile file can demand at most 4 stanzas × (Argon2id at m = 4 GiB, t = 16, plus PBKDF2 at 2^26). That is estimated at about 6 min: 4 × (6.38 s × 2 for the memory × 4 for the passes ≈ 51 s, plus about 39 s of PBKDF2 at 2^26 scaled from M2's measured 0.35 s at 600,000) ≈ 4 × 90 s ≈ 360 s (estimated), at up to 4 GiB of memory per derivation, one derivation at a time. Every refusal happens before any allocation. The former 6.91 s figure is superseded and unsourced: no tracked evidence line holds it (DECISIONS.md, "M4 records").
 
 ### 16.4 Randomness
 
