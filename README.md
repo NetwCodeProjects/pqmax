@@ -56,11 +56,12 @@ Only roughly. Padmé padding rounds each file up (by at most 12 %), so its exact
 <details>
 <summary><b>What doesn't it protect against?</b></summary>
 
-A computer that is already compromised, for example by malware or a keylogger. See [Not protected against](#not-protected-against).
+A computer that is already compromised, for example by malware or a keylogger. See [THREAT_MODEL.md](THREAT_MODEL.md#out-of-scope).
 
 </details>
 
----
+<details>
+<summary><b>What is Standard mode?</b></summary>
 
 Standard mode is lighter: one cipher (AES-256-GCM) and two key exchanges (ML-KEM-1024 and P-384). The table lists both modes in full.
 
@@ -73,138 +74,72 @@ Cryptographic module: AWS-LC FIPS-branch 4.3.0 in FIPS mode; not a CMVP-validate
 
 The Max-only algorithms claim no FIPS credit. HQC-256 is an extra layer that claims no security credit: CVE-2025-52473 is not fixed upstream ([THREAT_MODEL.md](THREAT_MODEL.md)). Extra algorithms protect against the break of one family; they do not raise the security level above NIST category 5.
 
-## Build
-
-Requirements: Windows 11 x86-64 and the build tools under [Dependencies](#dependencies).
-
-```powershell
-. .\scripts\bootstrap.ps1                       # vendors liboqs + PR #52, writes .cargo/config.toml
-cargo build --release -j 4 -p pqmax-cli
-cargo test --release -j 4 --workspace -- --test-threads=1
-.\scripts\package.ps1                            # dist\: pqmax.exe + its FIPS DLL + SHA-256 sums
-```
-
-`bootstrap.ps1` needs network access once, to GitHub, to clone liboqs-rust 7f4f8a7 and liboqs 2966c35. It checks every commit ID and patch hash, refuses any other existing tree, and never deletes. `--test-threads=1` keeps the 2 GiB Argon2id tests from running at the same time.
-
-The repository is about 209 MB (measured, tracked files), of which 194 MB are official test vectors (`tests/vectors/MANIFEST.md`).
-
-<details>
-<summary><b>External build paths</b></summary>
-
-Outside the repository, all on E:; `bootstrap.ps1` parameters and defaults:
-
-```text
--VendorPath   E:\tools\liboqs-rust-pr52     liboqs-rust 7f4f8a7 + liboqs 2966c35 + PR #52
--TargetDir    E:\tools\pqmax-target-mt      cargo target dir (static CRT); short paths avoid MAX_PATH
--CargoHome    E:\tools\cargo-home           CARGO_HOME: crates and the RustSec advisory-db
--NasmDir      E:\tools\nasm\nasm-3.02
--LibclangDir  E:\tools\llvm\clang+llvm-23.1.7-x86_64-pc-windows-msvc\bin
-```
-
-`bootstrap.ps1` writes `.cargo/config.toml` for the machine; git ignores it. Fuzzing also uses `E:\tools\rustup-nightly` (nightly toolchain) and `E:\tools\pqmax-fuzz*` (corpora, build).
-
 </details>
 
 ## Usage
 
-```text
-Key pair:    pqmax keygen --profile standard|max [--sign] [-o <base>] [--keyfile <F>] [--generate]
-Passphrase:  pqmax passphrase [--profile standard|max] [--words N]
-Encrypt:     pqmax encrypt -r <pub> [-r <pub>…] [--password [--generate]] [--keyfile <F>] [--sign <key>] <in> -o <out>
-Decrypt:     pqmax decrypt -i <key> | --password  [--keyfile <F>] [--signer <pub>] <in> [-o <dir|file>]
-Inspect:     pqmax inspect [--json] <file>
-Fingerprint: pqmax fingerprint <pub>
-Help:        pqmax --help | pqmax <command> --help
-```
+Download `pqmax-…-windows-x86_64.zip` from [Releases](https://github.com/NetwCodeProjects/pqmax/releases) and unzip it. Keep `pqmax.exe` and its DLL together.
 
 <details>
-<summary><b>Options, rules and exit codes</b></summary>
+<summary><b>Walkthrough: make keys, encrypt, decrypt</b></summary>
 
-- `keygen` writes `<base>.pub` and `<base>.key`. The secret key is always encrypted to a passphrase (Standard: 20+ characters or 8 generated words; Max: 10 generated words, or a typed 20+ character passphrase together with `--keyfile`).
-- The profile follows the recipients' keys. Mixing profiles is refused. A passphrase-only file is Standard unless `--profile max` is given.
-- `decrypt` restores the stored file name in the output folder (default: the current folder) unless `-o` names a file. It never overwrites, and it writes nothing unless every check passes.
-- A signed file needs `--signer <pub>`, and every signature must verify.
-- Passphrases are read from the console without echo. `--passphrase-file <F>` reads one from a file (automation). Never put a passphrase on the command line.
-- Generated passphrases are shown once on the interactive terminal. With redirected output pqmax refuses to generate one.
-- `--yubikey` is refused: the YubiKey factor exists only as a test double and is **untested on hardware**.
-- `--no-color` or `NO_COLOR` turns colour off. Output wraps at 60 columns, except fingerprints, long paths, passphrases and `--json`.
+Open PowerShell in that folder. Here `report.pdf` stands for any file of yours.
 
-Exit codes:
+**1. Make your keys.** Press Enter twice to take the defaults (Max, no signing key).
 
-```text
-0 ok          2 usage        3 I/O           4 malformed / refused
-5 KDF limits  6 wrong key    7 integrity     8 signature
-9 output exists              10 passphrase   11 crypto library
+```powershell
+.\pqmax.exe keygen
 ```
 
-Every error prints `pqmax: <operation> failed`, a `cause` and a `remedy` on stderr. No message contains a key, a passphrase or plaintext.
+```text
+Profile: max or standard? [max]
+Add a signing key? [y/N]
+```
+
+pqmax shows a 10-word passphrase once. Write it down: it unlocks your secret key. You now have `pqmax.pub` (share it) and `pqmax.key` (keep it).
+
+**2. Encrypt a file** to a public key: `-r <public key> <file>`.
+
+```powershell
+.\pqmax.exe encrypt -r .\pqmax.pub .\report.pdf
+```
+
+This writes `redacted.pqx`. The name never shows what is inside, and nothing is overwritten: the next file is `redacted-2.pqx`.
+
+**3. Decrypt it** with the secret key: `-i <key file> <encrypted file>`. pqmax asks for the passphrase.
+
+```powershell
+.\pqmax.exe decrypt -i .\pqmax.key .\redacted.pqx -o .\report-restored.pdf
+```
+
+Without `-o`, pqmax restores the original name (`report.pdf`) in the current folder, and refuses if that file is already there.
+
+All commands and options: [docs/USAGE.md](docs/USAGE.md), or `.\pqmax.exe <command> --help`.
 
 </details>
 
-## Deployment
-
-`pqmax.exe` needs the FIPS module `aws_lc_fips_0_14_5_crypto.dll` beside it. `scripts\package.ps1` puts the two together with SHA-256 sums, and from that folder Windows loads the DLL beside the exe even if a decoy is on PATH (tested). A developer build run from `target\release` without the DLL beside it searches PATH. pqmax makes no network access.
-
-## Not protected against
-
-Out of scope (SPEC §2, word for word): a compromised PC (malware, keyloggers), memory forensics while the tool is running, coercion, deniability (hiding that a file is encrypted), and local timing side channels beyond what the libraries already defend.
-
-Assets, adversaries and the remaining risks: [THREAT_MODEL.md](THREAT_MODEL.md).
-
-## Dependencies
-
-Two cryptographic libraries do the heavy lifting: AWS-LC FIPS 4.3.0 (through aws-lc-rs) and liboqs 2966c35 with PR #52 (through oqs). `cargo deny check` is clean.
+## Documents
 
 <details>
-<summary><b>All 18 direct crates, data and build tools</b></summary>
+<summary><b>All documents</b></summary>
 
-Direct crates, at their `Cargo.lock` versions. All come from crates.io except `oqs`, which resolves to the vendored path tree.
+| Document | What it covers |
+|---|---|
+| [SPEC.md](SPEC.md) | What pqmax must do, and why |
+| [docs/USAGE.md](docs/USAGE.md) | Every command, option, rule and exit code |
+| [docs/BUILD.md](docs/BUILD.md) | Building from source, build paths, dependencies and build tools |
+| [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) | Installing the release files; what pqmax does not protect against |
+| [FORMAT.md](FORMAT.md) | The `.pqx` byte format (version 1) |
+| [THREAT_MODEL.md](THREAT_MODEL.md) | Assets, adversaries and remaining risks |
+| [docs/DECISIONS.md](docs/DECISIONS.md) | Design decisions and their reasons |
+| [docs/HQC-CVE-REVIEW.md](docs/HQC-CVE-REVIEW.md) | The HQC-256 CVE review |
 
-| Crate | Version | Used by | Purpose |
-|---|---|---|---|
-| aws-lc-rs (`fips`, `alloc`) | 1.20.0 | core, kat | AWS-LC FIPS-branch 4.3.0 (aws-lc-fips-sys 0.14.5): ML-KEM-1024, ML-DSA-87, AES-256-GCM, HKDF, HMAC, PBKDF2, SHA-2/3, ECDH, ECDSA, RNG |
-| oqs | 0.11.0 | core, kat (dev) | liboqs 2966c35 (0.16.0 + 11) via liboqs-rust 7f4f8a7, patched with slhdsa-c PR #52: FrodoKEM-1344-SHAKE, Classic McEliece-8192128, HQC-256, SLH-DSA-SHAKE-256s |
-| serpent | 0.6.0 | core, kat (dev) | Serpent-256 |
-| ctr | 0.10.1 | core, kat (dev) | CTR mode around Serpent |
-| chacha20 | 0.10.2 | core, kat (dev) | XChaCha20 |
-| chacha20poly1305 | 0.11.0 | core, kat (dev) | XChaCha20-Poly1305 key wrap |
-| argon2 | 0.6.0 | core, kat (dev) | Argon2id |
-| tiny-keccak (`kmac`) | 2.0.2 | core, kat (dev) | KMAC256 |
-| getrandom | 0.4.4 | core | OS randomness (`ProcessPrng`) |
-| zeroize | 1.9.2 | core, cli | wiping secrets |
-| subtle | 2.6.1 | core | constant-time comparison |
-| sha2 | 0.11.3 | core (build), kat (build, dev) | build-script hash checks; test cross-checks |
-| clap | 4.6.10 | cli | command line |
-| rpassword | 7.5.5 | cli | passphrase prompt without echo |
-| serde_json | 1.0.157 | kat | reading ACVP and Wycheproof JSON (tests only) |
-| ml-kem | 0.3.8 | kat (dev) | ML-KEM cross-implementation check (tests only) |
-| pbkdf2 | 0.13.0 | kat (dev) | PBKDF2 cross-check (tests only) |
-| libfuzzer-sys | 0.4.13 | fuzz (separate workspace) | cargo-fuzz harness (never shipped) |
-
-**Data:** the EFF Large Wordlist, embedded unchanged (SHA-256 `addd3553…903e`, CC BY 3.0 US).
-
-**Audit:** `cargo deny check` is clean for licences, bans, sources and advisories (RustSec advisory-db `e38d1f9`); see `deny.toml`.
-
-Build tools (versions measured on the build PC):
-
-```text
-rustc / cargo   1.100.1 stable (MSVC); nightly 1.102.0 (a27f10be2) for fuzzing only
-MSVC            cl 19.52.37032 (Visual Studio 2026, toolset 14.52)
-CMake 4.4.4     Ninja 1.13.2     Go 1.27.4     NASM 3.02     LLVM/libclang 23.1.7
-Perl 5.44.0 (Git for Windows)    Git 2.56.1    PowerShell 7.7.1
-cargo-fuzz 0.13.2                cargo-deny 0.22.3
-```
+Test evidence: `evidence/m1` to `evidence/m4`.
 
 </details>
-
-## Documentation
-
-[FORMAT.md](FORMAT.md) (byte format v1) · [THREAT_MODEL.md](THREAT_MODEL.md) · [SPEC.md](SPEC.md) · [docs/DECISIONS.md](docs/DECISIONS.md) · [docs/HQC-CVE-REVIEW.md](docs/HQC-CVE-REVIEW.md) · evidence: `evidence/m1`–`m4`
 
 ## Credits and licence
 
 Generated passphrases use the EFF Large Wordlist by the Electronic Frontier Foundation (https://www.eff.org/dice), licensed CC BY 3.0 US. It is embedded unchanged and pinned by SHA-256.
 
-Licence: not yet chosen. The repository licence is the owner's decision.
-
-Publishing is the owner's decision; export-control review required first.
+Licence: not yet chosen.
