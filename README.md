@@ -6,6 +6,16 @@ Post-quantum file encryption for Windows: one file format, two profiles.
 
 ![Rust 1.100](https://img.shields.io/badge/Rust-1.100-orange) ![Windows x86-64 MSVC](https://img.shields.io/badge/platform-Windows%20x86--64%20MSVC-blue) ![AWS-LC FIPS 4.3.0](https://img.shields.io/badge/AWS--LC%20FIPS-4.3.0-lightgrey) ![liboqs 2966c35 + PR 52](https://img.shields.io/badge/liboqs-2966c35%20%2B%20PR%2052-lightgrey) ![licence not chosen](https://img.shields.io/badge/licence-not%20chosen-lightgrey)
 
+### How your file is encrypted (Max mode)
+
+Each file gets its own random key. Every byte goes through three quantum-resistant ciphers in a row (XChaCha20, Serpent-256, AES-256-GCM). Change one bit and the file is refused.
+
+### How that key is protected
+
+The file key is locked with five key exchanges at once: four post-quantum (ML-KEM-1024, FrodoKEM, Classic McEliece, HQC) and one classic (elliptic-curve P-521). An attacker has to break all five. Or it's locked with your password, where every guess costs 2 GiB of memory.
+
+Standard mode is lighter: one cipher (AES-256-GCM) and two key exchanges (ML-KEM-1024 and P-384). The table below lists both profiles in full.
+
 | Profile | Algorithms |
 |---|---|
 | Standard | ML-KEM-1024 + ECDH P-384, HKDF-SHA-384, AES-256-GCM, HMAC-SHA-384; signatures ML-DSA-87 + ECDSA P-384; passphrases PBKDF2-HMAC-SHA-384 |
@@ -19,8 +29,7 @@ The Max-only algorithms claim no FIPS credit. HQC-256 is an extra layer that cla
 
 pqmax never relies on one algorithm. Every layer is doubled or tripled, so breaking one is not enough to read your files.
 
-- **Three ciphers on every byte (Max).** Each byte goes through three ciphers in a row (XChaCha20, Serpent-256 and AES-256-GCM) instead of one. An attacker has to break all three.
-- **Built for quantum computers.** The key that unlocks your file is protected by ML-KEM-1024, NIST's post-quantum standard, together with classic elliptic-curve key exchange. Max adds FrodoKEM and Classic McEliece, which rest on different math (plain lattices and error-correcting codes), plus HQC as an extra layer. A break in one family of math does not open the file.
+- **Different math, not just more algorithms.** ML-KEM-1024 is NIST's post-quantum standard. FrodoKEM and Classic McEliece rest on different math (plain lattices and error-correcting codes), and HQC is an extra layer. A break in one family of math does not open the file.
 - **Safe from "harvest now, decrypt later".** A file stolen today cannot be stored and opened years later when large quantum computers exist.
 - **Tampering is refused, not repaired.** Every piece of the file is authenticated. Change a single bit and pqmax refuses the whole file and writes nothing to disk.
 - **Signatures that are hard to forge.** Signed files carry two signatures (ML-DSA-87 and ECDSA). Max adds a third, SLH-DSA, which relies only on hash functions.
