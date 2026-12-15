@@ -138,9 +138,9 @@ header MAC key(s), AES-256-GCM payload key, Serpent key (Max), XChaCha20 key (Ma
 
 | Command | Does |
 |---|---|
-| `pqmax keygen --profile standard\|max [--sign]` | Makes a key pair; asks for (or generates) the passphrase protecting the private key |
+| `pqmax keygen [--profile standard\|max] [--sign \| --no-sign]` | Makes a key pair; asks for (or generates) the passphrase protecting the private key. Without the flags, it asks for the profile (default max) and whether to add signing keys (default no) |
 | `pqmax passphrase [--words N]` | Generates a diceware passphrase (EFF large list, attribution in the README) |
-| `pqmax encrypt -r <pub> [-r <pub>…] [--password] [--keyfile F] [--yubikey] [--sign <key>] <in> -o <out>` | Encrypts. The profile follows the recipients; mixing profiles is refused |
+| `pqmax encrypt -r <pub> [-r <pub>…] [--password] [--keyfile F] [--yubikey] [--sign <key>] <in> [-o <out>]` | Encrypts. The profile follows the recipients; mixing profiles is refused. Without `-o` it writes `redacted.pqx` (then `redacted-2.pqx`, …), never a name taken from the input |
 | `pqmax decrypt -i <key> \| --password … <in> [-o <dir>]` | Decrypts and restores the original name unless `-o` names a file |
 | `pqmax inspect <file>` | Shows version, profile, algorithms, stanza types, sizes; never decrypts |
 | `pqmax fingerprint <pub>` | Prints the fingerprint |

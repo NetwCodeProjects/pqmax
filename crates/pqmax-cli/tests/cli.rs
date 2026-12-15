@@ -50,6 +50,18 @@ fn run(args: &[&str], env: &[(&str, &str)]) -> Output {
     c.output().unwrap()
 }
 
+/// Runs pqmax in `dir`, with standard input not a console (as in scripts).
+fn run_in(dir: &Path, args: &[&str]) -> Output {
+    Command::new(EXE)
+        .args(args)
+        .current_dir(dir)
+        .env_remove("NO_COLOR")
+        .env_remove("COLUMNS")
+        .stdin(Stdio::null())
+        .output()
+        .unwrap()
+}
+
 fn code(o: &Output) -> i32 {
     o.status.code().unwrap()
 }
@@ -101,6 +113,84 @@ fn help_version_and_usage_errors() {
     let o = run(&["decrypt", "-i", "k", "--password", "f"], &[]);
     assert_eq!(code(&o), 2, "-i and --password conflict");
     println!("CLI | --help, --version exit 0; usage errors exit 2 | ok");
+}
+
+/// Owner, 2026-12-15: `pqmax keygen` defaults to max and no signing; `encrypt` without -o
+/// writes redacted.pqx (then redacted-2.pqx, ...) and never names the output after the input.
+#[test]
+fn simple_flow_defaults() {
+    let d = scratch("flow");
+    // keygen with no --profile and no console takes Max: Max refuses a typed passphrase
+    // without a key file, which Standard would accept. Cheap proof of the default, no keys made.
+    let pass = d.join("pass.txt");
+    fs::write(&pass, "a passphrase that is long enough\n").unwrap();
+    let o = run_in(&d, &["keygen", "--passphrase-file", pass.to_str().unwrap()]);
+    expect_fail(&o, 4, "keygen", "keygen defaults to max");
+    assert!(text(&o.stderr).contains("Max"), "{}", text(&o.stderr));
+    assert!(!d.join("pqmax.pub").exists() && !d.join("pqmax.key").exists());
+    // --sign and --no-sign cannot both be given.
+    assert_eq!(code(&run_in(&d, &["keygen", "--sign", "--no-sign"])), 2);
+
+    // encrypt without -o: redacted.pqx, then redacted-2.pqx; the input name appears nowhere.
+    let src = d.join("secret-plans.txt");
+    fs::write(&src, b"the redacted name hides this file's name\n").unwrap();
+    for want in ["redacted.pqx", "redacted-2.pqx"] {
+        let o = run_in(
+            &d,
+            &["encrypt", "-r", &g("recipient.pub"), "secret-plans.txt"],
+        );
+        assert_eq!(code(&o), 0, "{}", text(&o.stderr));
+        assert!(
+            text(&o.stdout).contains(want),
+            "prints {want}:\n{}",
+            text(&o.stdout)
+        );
+        assert!(d.join(want).exists(), "{want} written");
+    }
+    let names = entries(&d);
+    assert_eq!(
+        names,
+        [
+            "pass.txt",
+            "redacted-2.pqx",
+            "redacted.pqx",
+            "secret-plans.txt"
+        ],
+        "nothing else written, nothing overwritten"
+    );
+    // The redacted file decrypts and restores the original name in a fresh folder.
+    let out = d.join("out");
+    fs::create_dir(&out).unwrap();
+    let o = run_in(
+        &d,
+        &[
+            "decrypt",
+            "-i",
+            &g("recipient.key"),
+            "--passphrase-file",
+            &g("recipient.passphrase"),
+            "redacted-2.pqx",
+            "-o",
+            out.to_str().unwrap(),
+        ],
+    );
+    assert_eq!(code(&o), 0, "{}", text(&o.stderr));
+    assert_eq!(
+        fs::read(out.join("secret-plans.txt")).unwrap(),
+        fs::read(&src).unwrap()
+    );
+    // Help names the arguments plainly.
+    let h = text(&run(&["decrypt", "--help"], &[]).stdout);
+    assert!(
+        h.contains("<ENCRYPTED FILE>") && h.contains("<KEY FILE>"),
+        "{h}"
+    );
+    let h = text(&run(&["encrypt", "--help"], &[]).stdout);
+    assert!(
+        h.contains("<FILE>") && h.contains("<PUBLIC KEY>") && h.contains("redacted.pqx"),
+        "{h}"
+    );
+    println!("CLI | keygen defaults to max; encrypt writes redacted.pqx, redacted-2.pqx | ok");
 }
 
 #[test]

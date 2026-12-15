@@ -415,6 +415,17 @@ The spread of 6.07–7.06 s is interpreted as run-to-run variation of the same d
 - **GitHub (as stated by the owner's delegate, 2026-12-14; not verified from this workspace, which does not hold these commits):** `NetwCodeProjects/pqmax` is public, and the owner chose to keep it public. Release `v0.2.0-rc1` is a public pre-release tagged at `98ee606`, built from code `fb1ba29`. Owner and Conductor README commits sit on top: `7f3cbd4`, `62d4c7d`, `98ee606`, `f59fb33`, `f15cf70`, `e9e1364` and `4b61b45`.
 - **Awaiting the owner:** A19 (fuzz harness `forbid(unsafe_code)` and the macro-generated entry point); the repository licence; the 4 tracked user-path files (`evidence/m1/build-awslc-fips.log`, `docs/assets/logo-generation/README.md`, `events.jsonl`, `stderr.txt`); the export-control review.
 
+## Post-M4 usability changes (owner, 2026-12-15)
+
+The owner asked for a simpler first run. No cryptography and no byte format changed; the golden files still decrypt (CLI tests).
+
+| Change | Why | Test |
+|---|---|---|
+| `keygen` without `--profile` asks "Profile: max or standard? [max]"; without `--sign` or `--no-sign` it asks "Add a signing key? [y/N]". With no console on standard input it uses Max and no signing keys. | `.\pqmax.exe keygen` is enough to start. Max is the default because it is the strongest profile. | `simple_flow_defaults`, `keygen_answers_and_their_defaults`, `flags_answer_the_keygen_questions` |
+| `encrypt` without `-o` writes `redacted.pqx` in the current folder, then `redacted-2.pqx`, `redacted-3.pqx` … It never overwrites. | A name taken from the input would show on disk what the encrypted file holds. | `simple_flow_defaults` |
+| Help names the arguments plainly: `<KEY FILE>`, `<ENCRYPTED FILE>`, `<PUBLIC KEY>`, `<FILE>`. | The owner found `<in>` and `<pub>` unclear. | `simple_flow_defaults` |
+| The README keeps the questions, a three-step walkthrough and a list of documents. Build, usage, deployment and dependency details moved to `docs/BUILD.md`, `docs/USAGE.md` and `docs/DEPLOYMENT.md`. | A shorter README. | — |
+
 ## M3 corrections to earlier records
 
 - **M1 KAT totals.** M1 reported 72 KAT rows / 5,124 cases. That included the pqmax SLH-DSA 29,792-byte length-gate row (4 cases), a construction check rather than a KAT. After the reclassification (commit ca1ec4a): 71 KAT rows / 5,120 cases plus 1 construction row / 4 cases, the same 72 / 5,124 in total. M2 reproduced 71 / 5,120 exactly.

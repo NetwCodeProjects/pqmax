@@ -43,13 +43,19 @@ enum ProfileArg {
 
 #[derive(Subcommand)]
 enum Cmd {
-    /// Make a key pair: <out>.pub and <out>.key (the secret key, encrypted to a passphrase).
+    /// Make a key pair: pqmax.pub (share it) and pqmax.key (keep it; encrypted to a passphrase).
+    /// On a console it asks for the profile (default max) and whether to add signing keys
+    /// (default no), unless --profile, --sign or --no-sign answer it.
     Keygen {
+        /// max (default) or standard.
         #[arg(long, value_enum)]
-        profile: ProfileArg,
+        profile: Option<ProfileArg>,
         /// Also make signing keys (Standard: ML-DSA-87 + ECDSA P-384; Max: + SLH-DSA-SHAKE-256s, ECDSA P-521).
-        #[arg(long)]
+        #[arg(long, conflicts_with = "no_sign")]
         sign: bool,
+        /// No signing keys, without asking.
+        #[arg(long)]
+        no_sign: bool,
         /// Base name of the two output files.
         #[arg(short = 'o', long, default_value = "pqmax")]
         out: PathBuf,
@@ -75,13 +81,13 @@ enum Cmd {
         #[arg(long)]
         words: Option<usize>,
     },
-    /// Encrypt a file to public keys and/or a passphrase.
+    /// Encrypt a file to public keys and/or a passphrase. Writes redacted.pqx unless -o names the output.
     Encrypt {
         /// Profile; by default taken from the recipients' keys (Standard if only --password).
         #[arg(long, value_enum)]
         profile: Option<ProfileArg>,
-        /// Recipient public key (.pub). Repeat for several recipients.
-        #[arg(short = 'r', long = "recipient", value_name = "PUB")]
+        /// Recipient's public key (.pub). Repeat for several recipients.
+        #[arg(short = 'r', long = "recipient", value_name = "PUBLIC KEY")]
         recipients: Vec<PathBuf>,
         /// Also encrypt to a passphrase (typed, 20+ characters, or --generate; Max without --keyfile: always generated).
         #[arg(long)]
@@ -98,9 +104,14 @@ enum Cmd {
         /// Sign with this secret key (.key from `keygen --sign`).
         #[arg(long, value_name = "KEY")]
         sign: Option<PathBuf>,
+        /// The file to encrypt.
+        #[arg(value_name = "FILE")]
         input: PathBuf,
-        #[arg(short = 'o', long, value_name = "OUT")]
-        output: PathBuf,
+        /// Output file (default: redacted.pqx in the current folder, then redacted-2.pqx, ...;
+        /// never named after the input, never overwritten).
+        #[arg(short = 'o', long, value_name = "OUTPUT")]
+        output: Option<PathBuf>,
+        /// Read the new passphrase from this file instead of the console.
         #[arg(long, value_name = "FILE")]
         passphrase_file: Option<PathBuf>,
         /// Passphrase of the --sign key, from a file.
@@ -116,20 +127,23 @@ enum Cmd {
         #[arg(
             short = 'i',
             long = "identity",
-            value_name = "KEY",
+            value_name = "KEY FILE",
             conflicts_with = "password"
         )]
         identity: Option<PathBuf>,
-        /// Decrypt with a passphrase.
+        /// Decrypt with a passphrase instead of a key file.
         #[arg(long)]
         password: bool,
+        /// The encrypted file (.pqx).
+        #[arg(value_name = "ENCRYPTED FILE")]
         input: PathBuf,
-        /// Output folder (default: current folder) or output file.
-        #[arg(short = 'o', long, value_name = "DIR|FILE")]
+        /// Output folder (default: current folder, original name restored) or output file.
+        #[arg(short = 'o', long, value_name = "FOLDER OR FILE")]
         output: Option<PathBuf>,
         /// Signer's public key; required to decrypt a signed file.
-        #[arg(long, value_name = "PUB")]
+        #[arg(long, value_name = "PUBLIC KEY")]
         signer: Option<PathBuf>,
+        /// Read the passphrase from this file instead of the console.
         #[arg(long, value_name = "FILE")]
         passphrase_file: Option<PathBuf>,
         /// Max: key file of the -i key or of the --password stanza.
@@ -141,6 +155,8 @@ enum Cmd {
     },
     /// Show a file's header (version, profile, stanzas, sizes). Never decrypts.
     Inspect {
+        /// The encrypted file (.pqx).
+        #[arg(value_name = "ENCRYPTED FILE")]
         file: PathBuf,
         /// Print JSON.
         #[arg(long)]
@@ -148,7 +164,7 @@ enum Cmd {
     },
     /// Print a public key's fingerprint.
     Fingerprint {
-        #[arg(value_name = "PUB")]
+        #[arg(value_name = "PUBLIC KEY")]
         public_key: PathBuf,
     },
 }
@@ -159,7 +175,7 @@ struct Ui {
 
 /// Normal and error output fits in this many columns. A single word longer than
 /// the space left (a 128-hex fingerprint, a long path) stays whole on its line;
-/// passphrases and JSON are never wrapped (README, "Output width").
+/// passphrases and JSON are never wrapped (docs/USAGE.md, "Rules").
 const WIDTH: usize = 60;
 /// Width of the label column in `label value` lines, including its trailing space.
 const LABEL_COL: usize = 12;
@@ -311,6 +327,7 @@ fn real_main() -> ExitCode {
         Cmd::Keygen {
             profile,
             sign,
+            no_sign,
             out,
             passphrase_file,
             generate,
@@ -318,16 +335,18 @@ fn real_main() -> ExitCode {
             yubikey,
         } => (
             "keygen",
-            keygen(
-                &ui,
-                profile,
-                sign,
-                &out,
-                passphrase_file.as_deref(),
-                generate,
-                keyfile.as_deref(),
-                yubikey,
-            ),
+            keygen_choices(profile, sign, no_sign).and_then(|(profile, sign)| {
+                keygen(
+                    &ui,
+                    profile,
+                    sign,
+                    &out,
+                    passphrase_file.as_deref(),
+                    generate,
+                    keyfile.as_deref(),
+                    yubikey,
+                )
+            }),
         ),
         Cmd::Passphrase { profile, words } => ("passphrase", passphrase(profile, words)),
         Cmd::Encrypt {
@@ -345,21 +364,23 @@ fn real_main() -> ExitCode {
             sign_keyfile,
         } => (
             "encrypt",
-            encrypt(
-                &ui,
-                profile,
-                &recipients,
-                password,
-                generate,
-                keyfile.as_deref(),
-                yubikey,
-                sign.as_deref(),
-                &input,
-                &output,
-                passphrase_file.as_deref(),
-                sign_passphrase_file.as_deref(),
-                sign_keyfile.as_deref(),
-            ),
+            output.map_or_else(default_output, Ok).and_then(|output| {
+                encrypt(
+                    &ui,
+                    profile,
+                    &recipients,
+                    password,
+                    generate,
+                    keyfile.as_deref(),
+                    yubikey,
+                    sign.as_deref(),
+                    &input,
+                    &output,
+                    passphrase_file.as_deref(),
+                    sign_passphrase_file.as_deref(),
+                    sign_keyfile.as_deref(),
+                )
+            }),
         ),
         Cmd::Decrypt {
             identity,
@@ -397,6 +418,105 @@ fn real_main() -> ExitCode {
 }
 
 type Res = Result<(), CliError>;
+
+/// Asks one question on the console and returns the answer, trimmed and in lower case.
+/// Returns None when standard input is not a console (scripts, tests): the default applies.
+fn ask(question: &str) -> Result<Option<String>, CliError> {
+    if !std::io::stdin().is_terminal() {
+        return Ok(None);
+    }
+    let mut err = std::io::stderr().lock();
+    let _ = write!(err, "{question} ");
+    let _ = err.flush();
+    let mut line = String::new();
+    std::io::stdin()
+        .read_line(&mut line)
+        .map_err(|e| Error::Io("reading an answer from the console".into(), e))?;
+    Ok(Some(line.trim().to_ascii_lowercase()))
+}
+
+/// Asks until `parse` accepts the answer (three tries); no console means `default`.
+fn ask_until<T>(
+    question: &str,
+    default: T,
+    parse: impl Fn(&str) -> Option<T>,
+) -> Result<T, CliError> {
+    for _ in 0..3 {
+        match ask(question)? {
+            None => return Ok(default),
+            Some(a) => {
+                if let Some(v) = parse(&a) {
+                    return Ok(v);
+                }
+            }
+        }
+    }
+    Err(refuse(
+        "no valid answer after three tries",
+        "answer with one of the choices shown, or give the choice as a flag (see pqmax keygen --help)",
+    ))
+}
+
+/// `max` is the default profile; an empty answer takes it.
+fn profile_answer(a: &str) -> Option<ProfileArg> {
+    match a {
+        "" | "m" | "max" => Some(ProfileArg::Max),
+        "s" | "std" | "standard" => Some(ProfileArg::Standard),
+        _ => None,
+    }
+}
+
+/// No signing keys is the default; an empty answer takes it.
+fn sign_answer(a: &str) -> Option<bool> {
+    match a {
+        "" | "n" | "no" => Some(false),
+        "y" | "yes" => Some(true),
+        _ => None,
+    }
+}
+
+/// The keygen choices the flags did not give: asked on a console, else the defaults
+/// (max, no signing keys).
+fn keygen_choices(
+    profile: Option<ProfileArg>,
+    sign: bool,
+    no_sign: bool,
+) -> Result<(ProfileArg, bool), CliError> {
+    let profile = match profile {
+        Some(p) => p,
+        None => ask_until(
+            "Profile: max or standard? [max]",
+            ProfileArg::Max,
+            profile_answer,
+        )?,
+    };
+    let sign = if sign || no_sign {
+        sign
+    } else {
+        ask_until("Add a signing key? [y/N]", false, sign_answer)?
+    };
+    Ok((profile, sign))
+}
+
+/// The output of `encrypt` without -o: redacted.pqx in the current folder, then
+/// redacted-2.pqx, redacted-3.pqx, ... It is never derived from the input name, which
+/// would show on disk what the encrypted file holds; an existing file is never overwritten.
+fn default_output() -> Result<PathBuf, CliError> {
+    for n in 1..=9999u32 {
+        let p = if n == 1 {
+            PathBuf::from("redacted.pqx")
+        } else {
+            PathBuf::from(format!("redacted-{n}.pqx"))
+        };
+        if fs::symlink_metadata(&p).is_err() {
+            return Ok(p);
+        }
+    }
+    Err(refuse(
+        "redacted.pqx through redacted-9999.pqx all exist in this folder",
+        "name the output with -o, or move the old files",
+    ))
+}
 
 /// Reads a passphrase from a file (one trailing newline removed) or the console.
 fn read_passphrase(
@@ -1257,4 +1377,46 @@ fn group(n: u64) -> String {
         out.push(c);
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn keygen_answers_and_their_defaults() {
+        // An empty answer (Enter) takes the default: max, no signing keys.
+        assert!(matches!(profile_answer(""), Some(ProfileArg::Max)));
+        for a in ["m", "max"] {
+            assert!(matches!(profile_answer(a), Some(ProfileArg::Max)), "{a}");
+        }
+        for a in ["s", "std", "standard"] {
+            assert!(
+                matches!(profile_answer(a), Some(ProfileArg::Standard)),
+                "{a}"
+            );
+        }
+        for a in ["maximum", "x", "1"] {
+            assert!(profile_answer(a).is_none(), "{a} is asked again");
+        }
+        assert_eq!(sign_answer(""), Some(false));
+        assert_eq!(sign_answer("n"), Some(false));
+        assert_eq!(sign_answer("no"), Some(false));
+        assert_eq!(sign_answer("y"), Some(true));
+        assert_eq!(sign_answer("yes"), Some(true));
+        assert_eq!(sign_answer("sure"), None);
+    }
+
+    #[test]
+    fn flags_answer_the_keygen_questions() {
+        // The flags decide without a question (tests run without a console as well).
+        let (p, s) = keygen_choices(Some(ProfileArg::Standard), true, false)
+            .ok()
+            .unwrap();
+        assert!(matches!(p, ProfileArg::Standard) && s);
+        let (p, s) = keygen_choices(Some(ProfileArg::Max), false, true)
+            .ok()
+            .unwrap();
+        assert!(matches!(p, ProfileArg::Max) && !s);
+    }
 }
