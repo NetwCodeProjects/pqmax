@@ -14,7 +14,17 @@ Each file gets its own random key. Every byte goes through three quantum-resista
 
 The file key is locked with five key exchanges at once: four post-quantum (ML-KEM-1024, FrodoKEM, Classic McEliece, HQC) and one classic (elliptic-curve P-521). An attacker has to break all five. Or it's locked with your password, where every guess costs 2 GiB of memory.
 
-Standard mode is lighter: one cipher (AES-256-GCM) and two key exchanges (ML-KEM-1024 and P-384). The table below lists both profiles in full.
+### How was it tested?
+
+134 tests, 10,845 known-answer cases from official test vectors, and 440 million fuzzing runs with 0 crashes (measured).
+
+### What doesn't it protect against?
+
+A computer that is already compromised, for example by malware or a keylogger. See [Not protected against](#not-protected-against).
+
+---
+
+Standard mode is lighter: one cipher (AES-256-GCM) and two key exchanges (ML-KEM-1024 and P-384). The table lists both modes in full.
 
 | Profile | Algorithms |
 |---|---|
@@ -24,40 +34,6 @@ Standard mode is lighter: one cipher (AES-256-GCM) and two key exchanges (ML-KEM
 Cryptographic module: AWS-LC FIPS-branch 4.3.0 in FIPS mode; not a CMVP-validated configuration on this PC; ML-DSA-87 is not an approved service.
 
 The Max-only algorithms claim no FIPS credit. HQC-256 is an extra layer that claims no security credit: CVE-2025-52473 is not fixed upstream ([THREAT_MODEL.md](THREAT_MODEL.md)). Extra algorithms protect against the break of one family; they do not raise the security level above NIST category 5.
-
-## Questions
-
-### Why four post-quantum algorithms?
-
-They rest on different math. ML-KEM-1024 is NIST's post-quantum standard. FrodoKEM and Classic McEliece use plain lattices and error-correcting codes, and HQC is an extra layer. A break in one family of math does not open the file.
-
-### Can a file stolen today be opened later?
-
-That is what the post-quantum key exchanges are for. A file stolen today cannot be stored and opened years later, when large quantum computers exist.
-
-### What if someone changes the file?
-
-Every piece of the file is authenticated. Change one bit and pqmax refuses the whole file and writes nothing to disk.
-
-### How do I know who sent it?
-
-Sign it. A signed file carries two signatures (ML-DSA-87 and ECDSA). Max adds a third, SLH-DSA, which relies only on hash functions. Every signature must check out, or the file is refused.
-
-### How hard is my password to guess? (Max mode)
-
-Your password goes through Argon2id with 2 GiB of memory, then PBKDF2-HMAC-SHA-512. Every guess costs about 6 to 7 seconds and 2 GiB of memory on our test PC (measured). An optional key file adds a second factor.
-
-### Can someone tell how big my file is? (Max mode)
-
-Only roughly. Padmé padding rounds each file up (by at most 12 %), so its exact size does not show. Standard mode shows the size.
-
-### How was it tested?
-
-134 tests, 10,845 known-answer cases from official test vectors, and 440 million fuzzing runs with 0 crashes (measured).
-
-### What doesn't it protect against?
-
-A computer that is already compromised, for example by malware or a keylogger. See [Not protected against](#not-protected-against).
 
 ## Build
 
