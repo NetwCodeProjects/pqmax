@@ -82,6 +82,7 @@ Download `pqmax-…-windows-x86_64.zip` from [Releases](https://github.com/NetwC
 
 <details>
 <summary><b>Walkthrough: make keys, encrypt, decrypt</b></summary>
+<br>
 
 **1. Make your keys.** Press Enter twice to take the defaults (Max, no signing key).
 
@@ -104,8 +105,10 @@ Add a signing key? [y/N]
 
 **3. Decrypt it** with the secret key: `-i <key file> <encrypted file>`. pqmax asks for the passphrase.
 
+Files are restored to their original name. If a file with that name already exists, pqmax stops with an error and writes nothing.
+
 ```powershell
-.\pqmax.exe decrypt -i .\pqmax.key .\redacted.pqx -o .\report-restored.pdf
+.\pqmax.exe decrypt -i .\pqmax.key .\redacted.pqx
 ```
 
 All commands and options: [docs/USAGE.md](docs/USAGE.md), or `.\pqmax.exe <command> --help`.
