@@ -1,0 +1,2 @@
+$imagegen github readme logo for "pqmax", a post-quantum file encryption tool.
+style Editorial Graphic Design

@@ -1,0 +1,346 @@
+# pqmax M4 lint, deny, dependency tree and unsafe checks (part Z) at code commit F
+
+# ===== Part Z: rustfmt, clippy (workspace, fuzzing feature, pqmax/fuzz), cargo deny, shipped dependency tree, forbid(unsafe_code) and unsafe checks, SPEC.md diff
+# code commit: fb1ba29497104ea687ed5e9f1fcf0aa6acc09282
+# date: 2026-12-14T19:09:44-08:00
+# machine: Windows 11 Pro 10.0.26300, x86-64, 16 logical CPUs, 16 GB RAM; rustc 1.100.1 (20ddd0171 2026-11-25); MSVC cl 19.52
+# C runtime: static for every component (+crt-static; AWS-LC MultiThreaded; liboqs /MT); target dir E:\tools\pqmax-target-mt
+# caps: cargo -j 4; --test-threads=1; priority BelowNormal (inherited); script PID 5180
+
+## cargo fmt --all --check (workspace: pqmax-core, pqmax-cli, pqmax-kat)
+exit status: 0
+
+## cargo clippy --release -j 4 --workspace --all-targets -- -D warnings (pqmax-core, pqmax-cli, pqmax-kat; lib, bin, tests, examples, benches)
+    Finished `release` profile [optimized] target(s) in 4.01s
+exit status: 0
+
+## cargo clippy --release -j 4 -p pqmax-core --features fuzzing --all-targets -- -D warnings (fuzz entry points, fuzz_replay)
+    Finished `release` profile [optimized] target(s) in 2.02s
+exit status: 0
+
+## pqmax/fuzz (separate cargo workspace; nightly toolchain from E:\tools\rustup-nightly): cargo fmt --check; cargo clippy --release --bins -- -D warnings
+toolchain: rustc 1.102.0-nightly (a27f10be2 2026-12-13); clippy 0.1.102 (a27f10be26 2026-12-13)
+fmt exit status: 0
+    Finished `release` profile [optimized + partial debuginfo] target(s) in 2.98s
+clippy exit status: 0
+
+## cargo deny --offline check licenses bans sources (cargo-deny 0.22.3, deny.toml)
+cargo-deny 0.22.3
+warning[duplicate]: found 2 duplicate entries for crate 'bindgen'
+   ┌─ E:\CAD-FILES\orchestra\runtime\workspaces\08ba808e-d466-420c-8af4-c725f9cbf063\engineer\16939465-a180-5356-ac71-4aad7af208df\pqmax/Cargo.lock:9:1
+   │  
+ 9 │ ╭ bindgen 0.72.1 registry+https://github.com/rust-lang/crates.io-index
+10 │ │ bindgen 0.73.2 registry+https://github.com/rust-lang/crates.io-index
+   │ ╰────────────────────────────────────────────────────────────────────┘ lock entries
+   │  
+   ├ bindgen v0.72.1
+     └── (build) oqs-sys v0.11.0+liboqs-0.16.0-rc1
+         └── oqs v0.11.0
+             ├── pqmax-core v0.2.0
+             │   └── pqmax-cli v0.2.0
+             └── (dev) pqmax-kat v0.1.0
+   ├ bindgen v0.73.2
+     └── (build) aws-lc-fips-sys v0.14.5
+         └── aws-lc-rs v1.20.0
+             ├── pqmax-core v0.2.0
+             │   └── pqmax-cli v0.2.0
+             └── pqmax-kat v0.1.0
+
+warning[duplicate]: found 2 duplicate entries for crate 'prettyplease'
+   ┌─ E:\CAD-FILES\orchestra\runtime\workspaces\08ba808e-d466-420c-8af4-c725f9cbf063\engineer\16939465-a180-5356-ac71-4aad7af208df\pqmax/Cargo.lock:69:1
+   │  
+69 │ ╭ prettyplease 0.2.37 registry+https://github.com/rust-lang/crates.io-index
+70 │ │ prettyplease 0.3.0 registry+https://github.com/rust-lang/crates.io-index
+   │ ╰────────────────────────────────────────────────────────────────────────┘ lock entries
+   │  
+   ├ prettyplease v0.2.37
+     └── bindgen v0.72.1
+         └── (build) oqs-sys v0.11.0+liboqs-0.16.0-rc1
+             └── oqs v0.11.0
+                 ├── pqmax-core v0.2.0
+                 │   └── pqmax-cli v0.2.0
+                 └── (dev) pqmax-kat v0.1.0
+   ├ prettyplease v0.3.0
+     └── bindgen v0.73.2
+         └── (build) aws-lc-fips-sys v0.14.5
+             └── aws-lc-rs v1.20.0
+                 ├── pqmax-core v0.2.0
+                 │   └── pqmax-cli v0.2.0
+                 └── pqmax-kat v0.1.0
+
+warning[duplicate]: found 2 duplicate entries for crate 'shlex'
+   ┌─ E:\CAD-FILES\orchestra\runtime\workspaces\08ba808e-d466-420c-8af4-c725f9cbf063\engineer\16939465-a180-5356-ac71-4aad7af208df\pqmax/Cargo.lock:86:1
+   │  
+86 │ ╭ shlex 1.3.0 registry+https://github.com/rust-lang/crates.io-index
+87 │ │ shlex 2.0.1 registry+https://github.com/rust-lang/crates.io-index
+   │ ╰─────────────────────────────────────────────────────────────────┘ lock entries
+   │  
+   ├ shlex v1.3.0
+     └── bindgen v0.72.1
+         └── (build) oqs-sys v0.11.0+liboqs-0.16.0-rc1
+             └── oqs v0.11.0
+                 ├── pqmax-core v0.2.0
+                 │   └── pqmax-cli v0.2.0
+                 └── (dev) pqmax-kat v0.1.0
+   ├ shlex v2.0.1
+     ├── bindgen v0.73.2
+     │   └── (build) aws-lc-fips-sys v0.14.5
+     │       └── aws-lc-rs v1.20.0
+     │           ├── pqmax-core v0.2.0
+     │           │   └── pqmax-cli v0.2.0
+     │           └── pqmax-kat v0.1.0
+     └── cc v1.14.0
+         ├── (build) aws-lc-fips-sys v0.14.5 (*)
+         └── cmake v0.1.58
+             ├── (build) aws-lc-fips-sys v0.14.5 (*)
+             └── (build) oqs-sys v0.11.0+liboqs-0.16.0-rc1
+                 └── oqs v0.11.0
+                     ├── pqmax-core v0.2.0 (*)
+                     └── (dev) pqmax-kat v0.1.0 (*)
+
+warning[duplicate]: found 2 duplicate entries for crate 'syn'
+   ┌─ E:\CAD-FILES\orchestra\runtime\workspaces\08ba808e-d466-420c-8af4-c725f9cbf063\engineer\16939465-a180-5356-ac71-4aad7af208df\pqmax/Cargo.lock:90:1
+   │  
+90 │ ╭ syn 2.0.119 registry+https://github.com/rust-lang/crates.io-index
+91 │ │ syn 3.0.10 registry+https://github.com/rust-lang/crates.io-index
+   │ ╰────────────────────────────────────────────────────────────────┘ lock entries
+   │  
+   ├ syn v2.0.119
+     ├── bindgen v0.72.1
+     │   └── (build) oqs-sys v0.11.0+liboqs-0.16.0-rc1
+     │       └── oqs v0.11.0
+     │           ├── pqmax-core v0.2.0
+     │           │   └── pqmax-cli v0.2.0
+     │           └── (dev) pqmax-kat v0.1.0
+     └── prettyplease v0.2.37
+         └── bindgen v0.72.1 (*)
+   ├ syn v3.0.10
+     ├── bindgen v0.73.2
+     │   └── (build) aws-lc-fips-sys v0.14.5
+     │       └── aws-lc-rs v1.20.0
+     │           ├── pqmax-core v0.2.0
+     │           │   └── pqmax-cli v0.2.0
+     │           └── pqmax-kat v0.1.0
+     ├── clap_derive v4.6.9
+     │   └── clap v4.6.10
+     │       └── pqmax-cli v0.2.0 (*)
+     └── prettyplease v0.3.0
+         └── bindgen v0.73.2 (*)
+
+bans ok, licenses ok, sources ok
+exit status: 0
+## cargo deny check advisories: NOT RUN. The RustSec advisory-db is a GitHub download outside the mission download list; pending the Director's decision (question sent with the M4 report).
+
+## shipped dependency tree: cargo tree -p pqmax-cli -e normal,build --charset ascii
+pqmax-cli v0.2.0 (E:\CAD-FILES\orchestra\runtime\workspaces\08ba808e-d466-420c-8af4-c725f9cbf063\engineer\16939465-a180-5356-ac71-4aad7af208df\pqmax\crates\pqmax-cli)
+|-- clap v4.6.10
+|   |-- clap_builder v4.6.10
+|   |   |-- anstyle v1.0.15
+|   |   |-- clap_lex v1.1.2
+|   |   `-- terminal_size v0.4.4
+|   |       `-- windows-sys v0.61.2
+|   |           `-- windows-link v0.2.1
+|   `-- clap_derive v4.6.9 (proc-macro)
+|       |-- heck v0.5.0
+|       |-- proc-macro2 v1.0.107
+|       |   `-- unicode-ident v1.0.27
+|       |-- quote v1.0.47
+|       |   `-- proc-macro2 v1.0.107 (*)
+|       `-- syn v3.0.10
+|           |-- proc-macro2 v1.0.107 (*)
+|           |-- quote v1.0.47 (*)
+|           `-- unicode-ident v1.0.27
+|-- pqmax-core v0.2.0 (E:\CAD-FILES\orchestra\runtime\workspaces\08ba808e-d466-420c-8af4-c725f9cbf063\engineer\16939465-a180-5356-ac71-4aad7af208df\pqmax\crates\pqmax-core)
+|   |-- argon2 v0.6.0
+|   |   |-- base64ct v1.8.3
+|   |   |-- blake2 v0.11.0
+|   |   |   `-- digest v0.11.3
+|   |   |       |-- block-buffer v0.12.2
+|   |   |       |   `-- hybrid-array v0.4.16
+|   |   |       |       `-- typenum v1.20.1
+|   |   |       |-- crypto-common v0.2.2
+|   |   |       |   `-- hybrid-array v0.4.16 (*)
+|   |   |       `-- ctutils v0.4.9
+|   |   |           `-- cmov v0.5.4
+|   |   |-- cpufeatures v0.3.2
+|   |   `-- password-hash v0.6.1
+|   |       |-- getrandom v0.4.4
+|   |       |   `-- cfg-if v1.0.5
+|   |       `-- phc v0.6.1
+|   |           |-- base64ct v1.8.3
+|   |           |-- ctutils v0.4.9 (*)
+|   |           `-- getrandom v0.4.4 (*)
+|   |-- aws-lc-rs v1.20.0
+|   |   |-- aws-lc-fips-sys v0.14.5
+|   |   |   [build-dependencies]
+|   |   |   |-- bindgen v0.73.2
+|   |   |   |   |-- bitflags v2.13.2
+|   |   |   |   |-- cexpr v0.6.0
+|   |   |   |   |   `-- nom v7.1.3
+|   |   |   |   |       |-- memchr v2.8.4
+|   |   |   |   |       `-- minimal-lexical v0.2.1
+|   |   |   |   |-- clang-sys v1.9.1
+|   |   |   |   |   |-- glob v0.3.4
+|   |   |   |   |   |-- libc v0.2.191
+|   |   |   |   |   `-- libloading v0.8.9
+|   |   |   |   |       `-- windows-link v0.2.1
+|   |   |   |   |   [build-dependencies]
+|   |   |   |   |   `-- glob v0.3.4
+|   |   |   |   |-- log v0.4.35
+|   |   |   |   |-- prettyplease v0.3.0
+|   |   |   |   |   |-- proc-macro2 v1.0.107 (*)
+|   |   |   |   |   `-- syn v3.0.10 (*)
+|   |   |   |   |-- proc-macro2 v1.0.107 (*)
+|   |   |   |   |-- quote v1.0.47 (*)
+|   |   |   |   |-- regex v1.13.2
+|   |   |   |   |   |-- aho-corasick v1.1.5
+|   |   |   |   |   |   `-- memchr v2.8.4
+|   |   |   |   |   |-- memchr v2.8.4
+|   |   |   |   |   |-- regex-automata v0.4.19
+|   |   |   |   |   |   |-- aho-corasick v1.1.5 (*)
+|   |   |   |   |   |   |-- memchr v2.8.4
+|   |   |   |   |   |   `-- regex-syntax v0.8.12
+|   |   |   |   |   `-- regex-syntax v0.8.12
+|   |   |   |   |-- rustc-hash v2.1.4
+|   |   |   |   |-- shlex v2.0.1
+|   |   |   |   `-- syn v3.0.10 (*)
+|   |   |   |-- cc v1.14.0
+|   |   |   |   |-- find-msvc-tools v0.1.18
+|   |   |   |   `-- shlex v2.0.1
+|   |   |   |-- cmake v0.1.58
+|   |   |   |   `-- cc v1.14.0 (*)
+|   |   |   |-- dunce v1.0.5
+|   |   |   `-- regex v1.13.2 (*)
+|   |   `-- zeroize v1.9.2
+|   |-- chacha20 v0.10.2
+|   |   |-- cfg-if v1.0.5
+|   |   |-- cipher v0.5.2
+|   |   |   |-- block-buffer v0.12.2 (*)
+|   |   |   |-- crypto-common v0.2.2 (*)
+|   |   |   `-- inout v0.2.6
+|   |   |       `-- hybrid-array v0.4.16 (*)
+|   |   `-- cpufeatures v0.3.2
+|   |-- chacha20poly1305 v0.11.0
+|   |   |-- aead v0.6.1
+|   |   |   |-- crypto-common v0.2.2 (*)
+|   |   |   `-- inout v0.2.6 (*)
+|   |   |-- chacha20 v0.10.2 (*)
+|   |   |-- cipher v0.5.2 (*)
+|   |   `-- poly1305 v0.9.1
+|   |       |-- cpufeatures v0.3.2
+|   |       `-- universal-hash v0.6.1
+|   |           |-- crypto-common v0.2.2 (*)
+|   |           `-- ctutils v0.4.9 (*)
+|   |-- ctr v0.10.1
+|   |   `-- cipher v0.5.2 (*)
+|   |-- getrandom v0.4.4 (*)
+|   |-- oqs v0.11.0 (E:\tools\liboqs-rust-pr52\oqs)
+|   |   |-- cstr_core v0.2.6
+|   |   |   |-- cty v0.2.2
+|   |   |   `-- memchr v2.8.4
+|   |   |-- libc v0.2.191
+|   |   `-- oqs-sys v0.11.0+liboqs-0.16.0-rc1 (E:\tools\liboqs-rust-pr52\oqs-sys)
+|   |       `-- libc v0.2.191
+|   |       [build-dependencies]
+|   |       |-- bindgen v0.72.1
+|   |       |   |-- bitflags v2.13.2
+|   |       |   |-- cexpr v0.6.0 (*)
+|   |       |   |-- clang-sys v1.9.1 (*)
+|   |       |   |-- itertools v0.13.0
+|   |       |   |   `-- either v1.19.0
+|   |       |   |-- log v0.4.35
+|   |       |   |-- prettyplease v0.2.37
+|   |       |   |   |-- proc-macro2 v1.0.107 (*)
+|   |       |   |   `-- syn v2.0.119
+|   |       |   |       |-- proc-macro2 v1.0.107 (*)
+|   |       |   |       |-- quote v1.0.47 (*)
+|   |       |   |       `-- unicode-ident v1.0.27
+|   |       |   |-- proc-macro2 v1.0.107 (*)
+|   |       |   |-- quote v1.0.47 (*)
+|   |       |   |-- regex v1.13.2 (*)
+|   |       |   |-- rustc-hash v2.1.4
+|   |       |   |-- shlex v1.3.0
+|   |       |   `-- syn v2.0.119 (*)
+|   |       |-- build-deps v0.1.4
+|   |       |   `-- glob v0.3.4
+|   |       |-- cmake v0.1.58 (*)
+|   |       `-- pkg-config v0.3.34
+|   |-- serpent v0.6.0
+|   |   `-- cipher v0.5.2 (*)
+|   |-- subtle v2.6.1
+|   |-- tiny-keccak v2.0.2
+|   |   `-- crunchy v0.2.4
+|   `-- zeroize v1.9.2
+|   [build-dependencies]
+|   `-- sha2 v0.11.3
+|       |-- cfg-if v1.0.5
+|       |-- cpufeatures v0.3.2
+|       `-- digest v0.11.3
+|           |-- block-buffer v0.12.2 (*)
+|           |-- const-oid v0.10.3
+|           `-- crypto-common v0.2.2 (*)
+|-- rpassword v7.5.5
+|   |-- rtoolbox v0.0.6
+|   |   `-- windows-sys v0.61.2 (*)
+|   `-- windows-sys v0.61.2 (*)
+`-- zeroize v1.9.2
+
+## forbidden crates in the shipped tree (serde*, network crates, aws-lc-sys)
+none found among 79 crates
+
+## aws-lc-rs features in the shipped tree (must be fips + alloc, no unstable)
+aws-lc-rs v1.20.0
+|-- aws-lc-rs feature "alloc"
+|   `-- pqmax-core v0.2.0 (E:\CAD-FILES\orchestra\runtime\workspaces\08ba808e-d466-420c-8af4-c725f9cbf063\engineer\16939465-a180-5356-ac71-4aad7af208df\pqmax\crates\pqmax-core)
+|       `-- pqmax-core feature "default"
+|           `-- pqmax-cli v0.2.0 (E:\CAD-FILES\orchestra\runtime\workspaces\08ba808e-d466-420c-8af4-c725f9cbf063\engineer\16939465-a180-5356-ac71-4aad7af208df\pqmax\crates\pqmax-cli)
+|               `-- pqmax-cli feature "default" (command-line)
+`-- aws-lc-rs feature "fips"
+    `-- pqmax-core v0.2.0 (E:\CAD-FILES\orchestra\runtime\workspaces\08ba808e-d466-420c-8af4-c725f9cbf063\engineer\16939465-a180-5356-ac71-4aad7af208df\pqmax\crates\pqmax-core) (*)
+aws-lc-rs "unstable" feature in the shipped tree: none
+
+## #![forbid(unsafe_code)] in every crate root (lib, bin, tests, examples, benches, build scripts, fuzz targets)
+True   .\crates\pqmax-core\src\lib.rs
+True   .\crates\pqmax-kat\src\lib.rs
+True   .\crates\pqmax-cli\src\main.rs
+True   .\crates\pqmax-cli\tests\cli.rs
+True   .\crates\pqmax-core\tests\max_roundtrip.rs
+True   .\crates\pqmax-core\tests\max_tamper.rs
+True   .\crates\pqmax-core\tests\passphrase.rs
+True   .\crates\pqmax-core\tests\runtime_boundary.rs
+True   .\crates\pqmax-core\tests\standard_roundtrip.rs
+True   .\crates\pqmax-core\tests\standard_tamper.rs
+True   .\crates\pqmax-kat\tests\api_probe.rs
+True   .\crates\pqmax-kat\tests\cross_checks.rs
+True   .\crates\pqmax-kat\tests\kat_awslc.rs
+True   .\crates\pqmax-kat\tests\kat_oqs.rs
+True   .\crates\pqmax-kat\tests\kat_rustcrypto.rs
+True   .\crates\pqmax-kat\tests\m2_wycheproof_mldsa.rs
+True   .\crates\pqmax-core\examples\fuzz_replay.rs
+True   .\crates\pqmax-core\examples\make_fuzz_seeds.rs
+True   .\crates\pqmax-core\examples\make_golden_max.rs
+True   .\crates\pqmax-core\examples\make_golden.rs
+True   .\crates\pqmax-kat\examples\slh_probe.rs
+True   .\crates\pqmax-core\benches\pqmax_bench.rs
+True   .\crates\pqmax-core\build.rs
+True   .\crates\pqmax-kat\build.rs
+True   .\fuzz\fuzz_targets\decrypt.rs
+True   .\fuzz\fuzz_targets\header.rs
+True   .\fuzz\fuzz_targets\keyfile.rs
+True   .\fuzz\fuzz_targets\metadata.rs
+True   .\fuzz\fuzz_targets\stanza.rs
+crate roots: 29; without forbid(unsafe_code): 0
+
+## the word "unsafe" in our Rust sources (crates/, fuzz/), excluding the forbid attribute
+.\crates\pqmax-core\tests\runtime_boundary.rs:20: //! No unsafe code: everything goes through the safe `oqs` API.
+.\crates\pqmax-core\tests\standard_roundtrip.rs:469: println!("RULE | unknown metadata field, trailing bytes, unsafe stored names refused | ok");
+Every match above is prose in a comment or a test message, not an unsafe block, fn, impl or attribute.
+pqmax/fuzz (A19): #![forbid(unsafe_code)] compiles in every fuzz target; no deny/allow exception. The libfuzzer-sys fuzz_target! macro expands to a #[no_mangle] extern "C" entry point inside the external macro (not reported by the lint); no hand-written unsafe. Departure recorded for owner confirmation (DECISIONS.md, M4).
+
+## SPEC.md against the loading-dock SPEC.md (owner original, SHA-256 1685a3ab...d981), line endings ignored
+loading dock SHA-256: 1685a3abc824dd73afd78ae93144652c0867c6b42086353517618cd9078ed981
+repository SPEC.md at HEAD: git blob 0ad86eeffd86a7d1a2c763ee39d9d9451f123df6
+163a164
+>    - *Repository note (M3-close, 2026-12-14; not part of the owner's original text, which is kept unchanged in the mission loading dock, SHA-256 `1685a3ab…d981`):* for the **Max** file only, the owner changed the single-bit flip test. First, msg 280 replaced "every bit" with regions: every bit outside the FrodoKEM and HQC ciphertexts, every bit of their first and last 64 bytes, and every 7th bit of the rest. Then the owner's later rule (via the Conductor, 2026-12-14) replaced those regions with a per-field rule: every bit of each numeric, length, count, type, version, flag and factor field; and in every other field (salt, nonce, KEM ciphertext, EC point, wrapped key, signature, tag, MAC, chunk) 1 bit in its first byte, 1 in its last byte and 2 at positions from a recorded fixed seed, with exact counts per field. The Max run is per-field, not exhaustive. The Standard file stays exhaustive (M2). See `docs/DECISIONS.md`, "M3-close decisions".
+diff exit status: 1 (1 = differences listed above)
+wall time: 23 s (measured)

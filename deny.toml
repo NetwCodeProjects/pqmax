@@ -1,8 +1,9 @@
 # cargo-deny 0.22.3 policy for the pqmax workspace (SPEC §8; M4).
-#   cargo deny --offline check licenses bans sources
-# Advisories need the RustSec advisory-db from GitHub, which is outside the
-# mission's download list; `cargo deny check advisories` waits for the
-# Director's decision (reports/final-report.md).
+#   cargo deny --offline check
+# Advisories use the RustSec advisory-db fetched once into CARGO_HOME
+# (E:/tools/cargo-home/advisory-dbs) by `cargo deny fetch db`, as the owner
+# directed (msg 287); recorded commit e38d1f9528843c0beafa140dfd9f646e74728dec.
+# Default advisory policy (any vulnerability, unmaintained or yanked crate fails).
 
 [graph]
 # pqmax ships for Windows x86-64 (MSVC) only.

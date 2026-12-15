@@ -1,0 +1,57 @@
+# Owner decision msg 289 (relayed in msg 290): no clean clone in M4; these checks replace it. The last clean-clone proof is bf3f5d7 (evidence/m3/clean-clone-transcript.txt).
+# commit checked: 416d9f55248b455a5c51b762baa2451b59b48e71 (M4 docs: README (logo, badges, dependencies, build paths), THREAT_MODEL, documentation fixes, M4 evidence at F2)
+# code commit F2: fb1ba29497104ea687ed5e9f1fcf0aa6acc09282 (every M4 evidence part); source, test and manifest files changed since F2: none
+
+## 1. git status --porcelain --untracked-files=all
+(empty)
+result: PASS
+## 2. untracked files (git ls-files --others --exclude-standard)
+(none)
+result: PASS
+ignored by .gitignore (machine-generated, not part of the repository): .cargo/
+
+## 3. README Dependencies table against Cargo.lock (cargo metadata --offline --locked) and the fuzz crate's Cargo.lock
+  argon2             Cargo.lock 0.6.0      README 0.6.0  ok
+  aws-lc-rs          Cargo.lock 1.20.0     README 1.20.0  ok
+  chacha20           Cargo.lock 0.10.2     README 0.10.2  ok
+  chacha20poly1305   Cargo.lock 0.11.0     README 0.11.0  ok
+  clap               Cargo.lock 4.6.10     README 4.6.10  ok
+  ctr                Cargo.lock 0.10.1     README 0.10.1  ok
+  getrandom          Cargo.lock 0.4.4      README 0.4.4  ok
+  libfuzzer-sys      Cargo.lock 0.4.13     README 0.4.13  ok
+  ml-kem             Cargo.lock 0.3.8      README 0.3.8  ok
+  oqs                Cargo.lock 0.11.0     README 0.11.0  ok
+  pbkdf2             Cargo.lock 0.13.0     README 0.13.0  ok
+  rpassword          Cargo.lock 7.5.5      README 7.5.5  ok
+  serde_json         Cargo.lock 1.0.157    README 1.0.157  ok
+  serpent            Cargo.lock 0.6.0      README 0.6.0  ok
+  sha2               Cargo.lock 0.11.3     README 0.11.3  ok
+  subtle             Cargo.lock 2.6.1      README 2.6.1  ok
+  tiny-keccak        Cargo.lock 2.0.2      README 2.0.2  ok
+  zeroize            Cargo.lock 1.9.2      README 1.9.2  ok
+direct crates: 18; README rows: 18; result: PASS
+
+## 4. cargo deny --offline check (advisories against the advisory-db fetched once, owner msg 287)
+advisory-db commit: e38d1f9528843c0beafa140dfd9f646e74728dec 2026-12-14T17:45:40-07:00
+advisories ok, bans ok, licenses ok, sources ok
+warning[duplicate]: found 2 duplicate entries for crate 'bindgen'
+warning[duplicate]: found 2 duplicate entries for crate 'prettyplease'
+warning[duplicate]: found 2 duplicate entries for crate 'shlex'
+warning[duplicate]: found 2 duplicate entries for crate 'syn'
+exit 0; result: PASS
+
+## 5. external build paths documented in README.md
+  E:\tools\liboqs-rust-pr52: documented
+  E:\tools\pqmax-target-mt: documented
+  E:\tools\cargo-home: documented
+  E:\tools\nasm\nasm-3.02: documented
+  E:\tools\llvm\clang+llvm-23.1.7-x86_64-pc-windows-msvc\bin: documented
+  E:\tools\rustup-nightly: documented
+  bootstrap.ps1 parameter -VendorPath: in README; default in script: E:\tools\liboqs-rust-pr52
+  bootstrap.ps1 parameter -TargetDir: in README; default in script: E:\tools\pqmax-target-mt
+  bootstrap.ps1 parameter -CargoHome: in README; default in script: E:\tools\cargo-home
+  bootstrap.ps1 parameter -NasmDir: in README; default in script: E:\tools\nasm\nasm-3.02
+  bootstrap.ps1 parameter -LibclangDir: in README; default in script: E:\tools\llvm\clang+llvm-23.1.7-x86_64-pc-windows-msvc\bin
+
+## Note
+The checks above ran on commit 416d9f5 with a clean tree. This transcript was then added to that same "M4 docs:" commit by amend (the owner asked for one docs commit); the amended commit differs from 416d9f5 only by this file. The amended commit is re-checked in reports/final-report.md.

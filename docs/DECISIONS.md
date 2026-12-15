@@ -266,7 +266,7 @@ What changed:
 
 ## M4 decisions
 
-M4 evidence: `evidence/m4/`. Final report: `reports/final-report.md`.
+M4 evidence: `evidence/m4/`. Final report: `reports/final-report.md`. Code commits: fuzz entry points `8b44a5d`, code freeze F `1ecc4ff`, and F2 `fb1ba29`. F2 fixes two CLI tests that matched a phrase the 60-column wrap now splits; it changes test files only. Every M4 evidence part comes from F2; the earlier part A at F, with its one failure, is kept in `evidence/m4/superseded-1ecc4ff/`.
 
 **The owner's words on the per-field rule (M4 authorization).** The M4 plan asks for the owner's own words, as quoted in the M4 authorization: the three quoted sentences, the Conductor's rule, and the statement that it replaces msg 280, including W1–W3. That text was not among the Engineer's M4 inputs. The plan carries only the summary "The Max per-field flip rule is the owner's decision (Conductor chat, 2026-12-14)". The exact wording has been requested from the Director. Until it arrives, the record is the rule as the M3-close plan gave it (quoted under "M3-close decisions" above). No owner wording is paraphrased here as a quotation.
 
@@ -290,7 +290,7 @@ M4 evidence: `evidence/m4/`. Final report: `reports/final-report.md`.
 - Duplicate versions warn, with no skips. They are all build-time tools: bindgen, prettyplease, syn and shlex.
 - Network crates, `serde`, `serde_derive` and `aws-lc-sys` are banned. `serde_json` and `serde_core` are allowed only under pqmax-kat.
 - Sources: crates.io only. `oqs`/`oqs-sys` resolve to the vendored path tree (OI-6).
-- **Advisories:** not run. The RustSec advisory-db is a GitHub download outside the mission's list, and the question went to the Director. It is reported as pending, not passed.
+- **Advisories (owner, msg 287):** the RustSec advisory database was fetched once, with `cargo deny fetch db`, into `E:\tools\cargo-home\advisory-dbs\advisory-db-3157b0e258782691`, at commit `e38d1f9528843c0beafa140dfd9f646e74728dec` (2026-12-14T17:45:40-07:00). `cargo deny --offline check` (all four checks) then reports `advisories ok, bans ok, licenses ok, sources ok` (exit 0). Nothing else was downloaded again.
 
 **CLI output width (60 columns).** Normal and error output wrap at 60 columns: values have a 12-space hanging indent, and the cause and remedy a 10-space indent. Help wraps to `COLUMNS` if it is set, to the console width (clap, at most 100) on a terminal, and to 60 columns when redirected. These lines are never wrapped, because copying them must stay exact:
 - the 128-hex fingerprint;
@@ -319,6 +319,20 @@ Test: `cli.rs::normal_and_error_output_fit_60_columns`. Three tests that match l
 | (all) | `--no-color` (and `NO_COLOR`) | Colour control (CLI standard) |
 
 **HQC upstream recheck (OI-5, M4).** No upstream fix is confirmed. liboqs 0.17.0 moved HQC to v5.1.0, which is not interoperable with the pinned v5.0. `hqc.yml` on main still has `no-secret-dependent-branching-checked-by-valgrind: false`. Open issue #2727 tracks further, unpublished constant-time findings. The pin is unchanged and no `-O0` patch was added. Details: `docs/HQC-CVE-REVIEW.md`, "M4 upstream recheck".
+
+**Owner decisions for the rest of M4 (msg 290, relaying msgs 285–289; the owner's words, through the Conductor, 2026-12-14):**
+
+> 1. Logo (msg 285): do not use the owner's banner file. Make the README logo with Codex $imagegen, as the Graphic Design skill's "Logo prompt" section says, using its prompt verbatim, line break included: … At most 4 generations, with OPENAI_API_KEY unset. Keep the prompt file, events.jsonl and every original. Commit the selected image unchanged under docs/assets/ and put it first in README.md. If generation fails in the worker, report exactly what failed. Do not draw a logo instead.
+> 2. Order (msg 286): fuzzing is done. Next come README.md (logo, title, purpose, static Shields badges, a Dependencies section listing every direct crate with its locked version, AWS-LC FIPS 4.3.0, liboqs at the pinned revision with the PR 52 patch, the EFF wordlist and the build tools with versions), THREAT_MODEL.md and the documentation fixes. Commit them as one commit whose message starts with "M4 docs:". The Conductor pushes it; seats never push.
+> 3. Audit (msg 287): fetch the RustSec advisory database once, into E:\tools\cargo-home, and record its commit. Then run cargo deny check; everything else runs --offline. Download no toolchain, crate or source again.
+> 4. Benchmarks (msg 288): reuse the measured figures already in evidence/m2 and evidence/m3, each labelled with its commit. Measure only Max key generation (3 runs, below-normal priority) and any SPEC item that has no figure.
+> 5. No clean clone (msg 289). In its place, at the final commit: git status --porcelain is empty, there are no untracked files, the README dependencies match Cargo.lock and cargo deny, and the external build paths are documented. Record the owner's decision; the last clean-clone proof is bf3f5d7.
+
+How they were applied:
+- **Logo:** one Codex `$imagegen` generation (of at most 4) was selected and committed unchanged as `docs/assets/pqmax-logo.png`. Its prompt, events and provenance are in `docs/assets/logo-generation/`.
+- **Benchmarks:** `evidence/m4/benchmarks.md` reuses the M2 (`da09347`, `cd06bee`) and M3 (`bf3f5d7`) figures, plus the 1 GiB round trips of part A at F. Only Max key generation is newly measured.
+- **Clean clone:** replaced by the checks of item 5 at the final commit (`evidence/m4/clean-clone-transcript.txt`). The last clean-clone proof is M3's, at `bf3f5d7` (`evidence/m3/clean-clone-transcript.txt`). This supersedes plan step 11 and validation item "clean clone of the final commit" (owner).
+- **Publishing:** seats never push. The Conductor pushes the "M4 docs:" commit. Publishing remains the owner's decision, with an export-control review first.
 
 **Repository SPEC.md.** Its LF content differs from the loading-dock SPEC.md (SHA-256 `1685a3ab…d981`) only by the labelled repository note at §9 item 4 (`diff --strip-trailing-cr`: one added line, 163a164; output in `evidence/m4/lint-deny-tree.txt`). The working copy has CRLF line endings from git's checkout.
 

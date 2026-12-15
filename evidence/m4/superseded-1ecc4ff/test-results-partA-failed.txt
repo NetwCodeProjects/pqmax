@@ -1,0 +1,119 @@
+# pqmax M4 evidence: every test in the workspace from one code commit F, run in parts so each fits one 2 h background run (A, S, P, W). The union of the parts is the whole workspace test set. Lint, deny, tree and unsafe checks (part Z) are in evidence/m4/lint-deny-tree.txt.
+
+# ===== Part A: every test in the workspace except the per-field Max flip parts S, P and W (Standard and Max round trips, golden files, passphrases, tamper suites, OI-7 runtime and FIPS-DLL boundary and DLL-load tests, CLI, M1 KATs and Wycheproof on the static-CRT build)
+# code commit: 1ecc4ffca46b9a249193e12f992d1b8082227f4d
+# date: 2026-12-14T18:02:23-08:00
+# machine: Windows 11 Pro 10.0.26300, x86-64, 16 logical CPUs, 16 GB RAM; rustc 1.100.1 (20ddd0171 2026-11-25); MSVC cl 19.52
+# C runtime: static for every component (+crt-static; AWS-LC MultiThreaded; liboqs /MT); target dir E:\tools\pqmax-target-mt
+# caps: cargo -j 4; --test-threads=1; priority BelowNormal (inherited); script PID 22620
+# command: cargo test --release -j 4 --workspace -- --test-threads=1 --nocapture --skip per_field_flips_max_
+
+     Running unittests src\main.rs (E:\tools\pqmax-target-mt\release\build\pqmax-cli/bf8340a0fd307024\out\pqmax-bf8340a0fd307024.exe)
+running 0 tests
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests\cli.rs (E:\tools\pqmax-target-mt\release\build\pqmax-cli/4dbba3f616f58d52\out\cli-4dbba3f616f58d52.exe)
+running 8 tests
+test colour_rules_and_column_width ... CLI | encrypt --help at COLUMNS=120 | longest line 118 | ok
+CLI | encrypt --help at COLUMNS=60 | longest line 59 | ok
+ok
+test ctrl_c_and_kill_during_large_decrypt_leave_nothing ... CLI | Ctrl+C during a 1 GiB decrypt | temp_seen=True ctrl_c_sent=True exit=-1073741510 | output folder empty: no output, no temp file | 2.7 s
+CLI | hard kill (TerminateProcess) during a 1 GiB decrypt | temp seen, killed, output folder empty | ok
+ok
+test exit_codes_by_failure_class ... CLI | missing input (Io) | exit 3 | cause   opening E:\tools\pqmax-target-mt\tmp\cli-codes-a163d414d13f\missing.pqx: The system cannot find the file specified. (os error 2)
+CLI | not a pqmax file (Malformed) | exit 4 | cause   malformed input: magic: not a pqmax file
+CLI | iterations below the floor (KdfParams) | exit 5 | cause   password stanza refused: stanza 0: iterations 1 below the floor 600000
+CLI | wrong passphrase (NoKey) | exit 6 | cause   key: no recipient stanza opens with the supplied key or passphrase
+CLI | modified chunk (integrity) | exit 7 | cause   chunk 1: authentication failed (file modified, reordered, truncated or extended)
+CLI | modified file tag (integrity) | exit 7 | cause   file tag: authentication failed (chunks modified, dropped or reordered)
+CLI | modified signature block (Signature) | exit 8 | cause   signature: signature block authentication failed
+CLI | passphrase under 20 characters | exit 10 | cause   passphrase: at least 20 characters are required
+CLI | wrong passphrase for the secret-key file | exit 6 | cause   key: no recipient stanza opens with the supplied key or passphrase
+CLI | secret-key file given as input | exit 4 | cause   malformed input: this is a pqmax secret-key file; it is never decrypted to disk
+ok
+test golden_files_decrypt_through_the_cli ... CLI | signed file without --signer | exit 8 | cause   signature: the file is signed: pass the signer's public key (--signer <pub>) to verify it
+CLI | existing output file | exit 9 | cause   output exists: E:\tools\pqmax-target-mt\tmp\cli-golden-cf1914cc9778\pk.bin
+CLI | golden public-key (-i), password, signed (--signer) decrypt byte-exactly; missing --signer and existing output refused | ok
+ok
+test help_version_and_usage_errors ... CLI | --help, --version exit 0; usage errors exit 2 | ok
+ok
+test keygen_encrypt_decrypt_roundtrip ... CLI | keygen over existing keys | exit 9 | cause   output exists: E:\tools\pqmax-target-mt\tmp\cli-rt-6c43da982cc3\alice.pub
+CLI | keygen --sign, encrypt to 2 keys + passphrase + --sign, decrypt by each, inspect, fingerprint | ok
+ok
+test max_only_factors_and_profiles_refused ... CLI | --keyfile (Max, M3) | exit 4 | cause   unsupported: --keyfile is a Max-profile factor; Standard files do not use it
+CLI | --yubikey (Max, M3) | exit 4 | cause   unsupported: --yubikey is a Max-profile factor; Standard files do not use it
+CLI | keygen --profile max (M3) | exit 4 | cause   unsupported: a generated passphrase is shown only once, on an interactive terminal, and standard output is redirected
+CLI | Standard and Max keys mixed | exit 4 | cause   malformed input: public key length 1677 (expected 1388294)
+CLI | Max file inspected | exit 4 | cause   malformed input: chunk size 3255120621; version 1 requires 65536
+ok
+test normal_and_error_output_fit_60_columns ... CLI | width | help (redirected) | exit 0 | longest line 60 | ok
+CLI | width | encrypt --help (redirected) | exit 0 | longest line 59 | ok
+CLI | width | inspect public-key | exit 0 | longest line 52 | ok
+CLI | width | inspect signed | exit 0 | longest line 55 | ok
+CLI | width | fingerprint | exit 0 | longest line 140 | ok
+CLI | width | decrypt signed | exit 0 | longest line 198 | ok
+CLI | width | error: --yubikey | exit 4 | longest line 57 | ok
+CLI | width | error: signed without --signer | exit 8 | longest line 60 | ok
+ok
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 20.96s
+     Running unittests src\lib.rs (E:\tools\pqmax-target-mt\release\build\pqmax-core/67a0e4f9576d28bd\out\pqmax_core-67a0e4f9576d28bd.exe)
+running 0 tests
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests\max_roundtrip.rs (E:\tools\pqmax-target-mt\release\build\pqmax-core/d84a3248e36efea7\out\max_roundtrip-d84a3248e36efea7.exe)
+running 15 tests
+test argon2id_floor_derivation_alone ... MAX | Argon2id floor (2,097,152 KiB, t=4, p=4) + PBKDF2-HMAC-SHA-512 600,000 + key file + HKDF-SHA-512 XOR KMAC256 | one derivation 6.17 s (measured) | test process PID 13340 | peak working set 2054 MiB (measured, whole process)
+ok
+test cli_max_refusals ... FAILED
+thread 'cli_max_refusals' (29264) panicked at crates\pqmax-core\tests\max_roundtrip.rs:787:9:
+Max keygen, typed passphrase without --keyfile (A17): pqmax: keygen failed
+  cause   unsupported: keygen --profile max: in Max a typed
+          passphrase is accepted only together with
+          --keyfile; without a key file pqmax generates a
+          passphrase of 10 EFF words
+  remedy  omit --passphrase-file and let pqmax generate a
+          10-word passphrase (shown once on the terminal),
+          or add --keyfile <FILE> to use your own passphrase
+          of at least 20 characters
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test cli_max_round_trip ... MAX | CLI | keygen --profile max --sign (passphrase + key file), fingerprint, encrypt -r --sign, inspect, decrypt -i --signer | exit 0 each, content identical | ok
+ok
+test golden_max_files_decrypt_byte_exactly ... MAX | golden public-key.pqx | decrypts byte-exactly to plaintext.bin (70,000 bytes) | ok
+MAX | golden signed.pqx | decrypts byte-exactly to plaintext.bin (70,000 bytes) | ok
+MAX | golden password-keyfile.pqx | decrypts byte-exactly to plaintext.bin (70,000 bytes) | ok
+MAX | golden password-generated.pqx | decrypts byte-exactly to plaintext.bin (70,000 bytes) | ok
+ok
+test golden_max_layout_matches_format_md ... MAX | golden layout | public-key.pqx 110153 bytes = header 38,377 + Padmé stream 71680 + 2 tags + file tag 64; signed.pqx adds 34,631; password stanzas 169 bytes with factors 0x00 / 0x01 and floor parameters | matches FORMAT.md §13-§15
+ok
+test key_bundles_fingerprint_and_secret_file_layout ... MAX | key bundles | public 1388294 bytes (signing 1391083), secret 1459098 bytes (signing); fingerprint SHA3-512; mismatched HQC secret refused on load | ok
+ok
+test multiple_recipients_each_open ... MAX | 3 public keys + passphrase with key file | each of the 4 recipients opens the file; password open 6.0 s (measured) | ok
+ok
+test one_gib_file_round_trip ... MAX | 1 GiB (1,073,741,824 bytes) | file 1107605033 bytes | encrypt 16.6 s (62 MiB/s), decrypt 17.2 s (59 MiB/s) (measured, below-normal priority, XChaCha20 -> Serpent-256-CTR -> AES-256-GCM) | round trip ok
+ok
+test padme_lengths ... MAX | Padmé | 11 hand-computed lengths; worst overhead 5.81 % over 2,006 lengths up to 2 MB (measured) | ok
+ok
+test password_with_key_file ... MAX | passphrase + key file | Argon2id 2,097,152 KiB t=4 p=4 -> PBKDF2-HMAC-SHA-512 600,000 -> HMAC-SHA-512 key file | encrypt 6.2 s, decrypt 5.9 s (measured) | round trip ok
+ok
+test password_with_key_file_and_yubikey_test_double ... MAX | passphrase + key file + YubiKey (test double, untested on hardware) | factors byte 0x03 | round trip ok
+ok
+test rng_mixes_two_sources ... MAX | RNG | output depends on both sources and the counter; layout matches SHA-512(label || counter || AWS-LC || OS); 64 live blocks distinct | ok
+ok
+test serpent_key_size_guard ... MAX | Serpent-256 | the KeyIvInit path refuses a 32-byte key, so the shipped path (new_from_slice + InnerIvInit) is the only one in use | ok
+ok
+test signed_file_and_secret_key_file ... MAX | signed (ML-DSA-87 + SLH-DSA-SHAKE-256s + ECDSA P-521) | signer key from a secret-key file (passphrase + key file; write 5.9 s, read 6.6 s, measured); wrong passphrase refused | round trip ok, all three signatures verified
+ok
+test sizes_to_a_public_key ... MAX | size 0 | public key | header 38377 bytes, 1 chunk(s), padded stream 44 bytes, file 38501 bytes | round trip ok
+MAX | size 1 | public key | header 38377 bytes, 1 chunk(s), padded stream 44 bytes, file 38501 bytes | round trip ok
+MAX | size 65535 | public key | header 38377 bytes, 2 chunk(s), padded stream 67584 bytes, file 106057 bytes | round trip ok
+MAX | size 65536 | public key | header 38377 bytes, 2 chunk(s), padded stream 67584 bytes, file 106057 bytes | round trip ok
+MAX | size 65537 | public key | header 38377 bytes, 2 chunk(s), padded stream 67584 bytes, file 106057 bytes | round trip ok
+MAX | size 196608 | public key | header 38377 bytes, 4 chunk(s), padded stream 200704 bytes, file 239209 bytes | round trip ok
+ok
+failures:
+failures:
+    cli_max_refusals
+test result: FAILED. 14 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 478.97s
+error: test failed, to rerun pass `-p pqmax-core --test max_roundtrip`
+
+LNK4098 lines in the unfiltered output of this part: 0
+wall time: 538 s (measured)
+exit status: 101

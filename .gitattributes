@@ -10,3 +10,5 @@ tests/golden/** -text
 crates/pqmax-core/data/** -text
 # Fuzz identities and seeds (test data only) are bytes, never text.
 tests/fuzz/** -text
+# Logo and its generation record are kept byte-exact (SHA-256 in docs/assets/logo-generation/README.md).
+docs/assets/** -text
