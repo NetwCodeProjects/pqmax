@@ -1,4 +1,4 @@
-<p align="center"><img src="docs/assets/pqmax-logo.png" width="360" alt="pqmax"></p>
+<p align="center"><img src="docs/assets/Post-Quantum%20Encryption%20Editorial%20Banner.png" width="100%" alt="pqmax: post-quantum file encryption tool"></p>
 
 # pqmax
 
