@@ -16,7 +16,7 @@ The file key is locked with five key exchanges at once: four post-quantum (ML-KE
 
 ### How was it tested?
 
-144 tests, 10,845 known-answer cases from official test vectors, and 440 million fuzzing runs with 0 crashes on the RC 1 decrypt code (measured; this branch changes decrypt, so a new fuzz run is due before release).
+144 tests, 10,845 known-answer cases from official test vectors, and 440 million fuzzing runs with 0 crashes on the RC 1 decrypt code (measured; decrypt changed after RC 3, so a new fuzz run is due before the next release).
 
 <details>
 <summary><b>Why four post-quantum algorithms?</b></summary>
