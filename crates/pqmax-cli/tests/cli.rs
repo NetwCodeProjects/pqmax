@@ -339,6 +339,17 @@ fn keys_folder_detection_without_a_console() {
         text(&o.stdout).contains("public key  keys\\pqmax.pub\n            standard, "),
         "{out}"
     );
+    // The details line keeps the whole short fingerprint (8 groups) on one line.
+    let details = text(&o.stdout)
+        .lines()
+        .find(|l| l.starts_with("            standard, "))
+        .map(str::to_owned)
+        .unwrap_or_default();
+    assert_eq!(
+        details.rsplit(", ").next().unwrap().split(' ').count(),
+        8,
+        "{details}"
+    );
     assert!(out.contains("signed      no"), "{out}");
 
     // Decrypt: no secret key in .\keys yet (it lies beside the file): refused.

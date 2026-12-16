@@ -309,6 +309,20 @@ impl Ui {
         }
         print!("{out}");
     }
+    /// A `label value` line that is never wrapped, so a short fingerprint stays on
+    /// one line (fingerprints are exempt from the 60-column rule).
+    fn line_unwrapped(&self, label: &str, value: impl std::fmt::Display) {
+        if STEP_SHOWN.swap(false, std::sync::atomic::Ordering::Relaxed) {
+            eprintln!();
+        }
+        let first = format!("{label:<LABEL_COL$}");
+        let first = if label.is_empty() {
+            first
+        } else {
+            paint(color_out(), GREY, &first)
+        };
+        println!("{first}{value}");
+    }
     fn error(&self, op: &str, e: &CliError) {
         let mut err = std::io::stderr().lock();
         let _ = writeln!(
@@ -791,7 +805,7 @@ fn detect_recipient(ui: &Ui) -> Result<PathBuf, CliError> {
     };
     let pp = pubs[i].path.display().to_string();
     ui.line_marked("public key", &pp, &[(&pp, BLUE)]);
-    ui.line("", pubs[i].details());
+    ui.line_unwrapped("", pubs[i].details());
     Ok(pubs[i].path.clone())
 }
 
