@@ -80,9 +80,11 @@ The Max-only algorithms claim no FIPS credit. HQC-256 is an extra layer that cla
 
 Download `pqmax-…-windows-x86_64.zip` from [Releases](https://github.com/NetwCodeProjects/pqmax/releases) and unzip it. Keep `pqmax.exe` and its DLL together.
 
-**Whose public key?** Encrypt with the public key of the person who will open the file: only their secret key can decrypt it. A file encrypted with your own `pqmax.pub` opens only for you. Share your `pqmax.pub`; never share your `pqmax.key`.
+> [!IMPORTANT]
+> **Whose public key?** Encrypt with the public key of the person who will open the file: only their secret key can decrypt it. A file encrypted with your own `pqmax.pub` opens only for you. Share your `pqmax.pub`; never share your `pqmax.key`.
 
-**Keys are detected automatically:** pqmax looks in the `keys` folder for `.pub` and `.key` files. You can also give a path with `-r`, `-i`, `--sign` or `--signer`. pqmax always prints the path of every key it uses.
+> [!NOTE]
+> **Keys are detected automatically:** pqmax looks in the `keys` folder for `.pub` and `.key` files. You can also give a path with `-r`, `-i`, `--sign` or `--signer`. pqmax always prints the path of every key it uses.
 
 <details>
 <summary><b>Walkthrough: make keys, encrypt, decrypt</b></summary>
