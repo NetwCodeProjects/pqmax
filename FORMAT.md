@@ -589,7 +589,7 @@ The order is as in §7, with these differences:
 
 ### 16.2 CLI
 
-- `pqmax keygen [--profile max] [--sign | --no-sign] [--keyfile <file>] [--generate]` writes the `.pub` and `.key` files. Without `--profile`, `--sign` or `--no-sign`, it asks on the console; with no console it uses Max and no signing keys. Without `--keyfile` the passphrase is generated (choice 12).
+- `pqmax keygen [--profile max] [--sign | --no-sign] [--keyfile <file>] [--generate]` writes the `.pub` and `.key` files. Without `--profile`, `--sign` or `--no-sign`, it asks on the console; with no console it uses Max and no signing keys. Without `--keyfile` the passphrase is generated (choice 12). With no option at all the files go into `.\keys`. Key detection reads keys only; it changes no byte format.
 - `pqmax encrypt` takes the profile from the recipients' keys, from `--profile`, or Standard if neither applies. `--password` adds a passphrase recipient; `--keyfile` makes it a passphrase + key-file stanza; `--generate` asks for a generated passphrase (Standard 8 words, Max 10). `--sign-keyfile` opens a Max signing key that has one.
 - `pqmax decrypt` takes the profile from the file. `--keyfile` is the key-file factor of `-i <key>` or of `--password`, when the key or stanza has one.
 - `pqmax passphrase [--profile standard|max] [--words N]` prints a generated passphrase (choice 9).

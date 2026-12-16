@@ -16,7 +16,7 @@ The file key is locked with five key exchanges at once: four post-quantum (ML-KE
 
 ### How was it tested?
 
-140 tests, 10,845 known-answer cases from official test vectors, and 440 million fuzzing runs with 0 crashes (measured).
+140 tests, 10,845 known-answer cases from official test vectors, and 440 million fuzzing runs with 0 crashes on the RC 1 decrypt code (measured; this branch changes decrypt, so a new fuzz run is due before release).
 
 <details>
 <summary><b>Why four post-quantum algorithms?</b></summary>
@@ -82,13 +82,15 @@ Download `pqmax-…-windows-x86_64.zip` from [Releases](https://github.com/NetwC
 
 **Whose public key?** Encrypt with the public key of the person who will open the file: only their secret key can decrypt it. A file encrypted with your own `pqmax.pub` opens only for you. Share your `pqmax.pub`; never share your `pqmax.key`.
 
+**Keys are detected automatically:** pqmax looks in the `keys` folder for `.pub` and `.key` files. You can also give a path with `-r`, `-i`, `--sign` or `--signer`. pqmax always prints the path of every key it uses.
+
 <details>
 <summary><b>Walkthrough: make keys, encrypt, decrypt</b></summary>
 <br>
 
 **1. Make your keys.** Press Enter twice to take the defaults (Max, no signing key).
 
-pqmax shows a 10-word passphrase once. Write it down: it unlocks your secret key. You now have `pqmax.pub` (share it) and `pqmax.key` (keep it).
+pqmax shows a 10-word passphrase once, in green on one line. Write it down: it unlocks your secret key. Type it back with single spaces between the words. You now have `keys\pqmax.pub` (share it) and `keys\pqmax.key` (keep it).
 
 ```powershell
 .\pqmax.exe keygen
@@ -99,18 +101,34 @@ Profile: max or standard? [max]
 Add a signing key? [y/N]
 ```
 
-**2. Encrypt a file** to a public key: `-r <public key> <file>`. This writes `redacted.pqx`.
+**2. Encrypt a file.** pqmax uses the public key in `keys`. This writes `redacted.pqx`.
 
 ```powershell
-.\pqmax.exe encrypt -r .\pqmax.pub .\report.pdf
+Use [e or encrypt]
+.\pqmax.exe encrypt .\report.pdf
 ```
 
-**3. Decrypt it** with the secret key: `-i <key file> <encrypted file>`. pqmax asks for the passphrase.
+```powershell
+# or name the key path
+.\pqmax.exe encrypt -r .\keys\pqmax.pub .\report.pdf
+```
+
+**3. Decrypt it.** pqmax offers the secret key in `keys`, then asks for the passphrase.
 
 Files are restored to their original name. If a file with that name already exists, pqmax stops with an error and writes nothing.
 
 ```powershell
-.\pqmax.exe decrypt -i .\pqmax.key .\redacted.pqx
+Use [d or decrypt]
+.\pqmax.exe decrypt .\redacted.pqx
+```
+
+```text
+Use keys found at keys\pqmax.key? [Y/n]
+```
+
+```powershell
+# or name the key path
+.\pqmax.exe decrypt -i .\keys\pqmax.key .\redacted.pqx
 ```
 
 </details>
@@ -123,7 +141,7 @@ Signing proves who sent a file and that nobody changed it. Your secret key adds 
 
 **1. Make keys with signing.** Answer `y`.
 
-You now have `pqmax-with-sig.key`, which also signs, and `pqmax-with-sig.pub`, which lets others check your signature.
+You now have `keys\pqmax-with-sig.key`, which also signs, and `keys\pqmax-with-sig.pub`, which lets others check your signature.
 
 ```powershell
 .\pqmax.exe keygen
@@ -134,20 +152,36 @@ Profile: max or standard? [max]
 Add a signing key? [y/N] y
 ```
 
-**2. Encrypt and sign.**
+**2. Encrypt and sign.** Answer `y` when pqmax asks to sign.
 
 To send a file to someone else, put their public key after `-r`.
 
 ```powershell
-.\pqmax.exe encrypt -r .\pqmax-with-sig.pub --sign .\pqmax-with-sig.key .\report.pdf
+Use [e or encrypt]
+.\pqmax.exe encrypt .\report.pdf
+```
+
+```text
+Sign with keys\pqmax-with-sig.key? [y/N] y
+```
+
+```powershell
+# or name the key path
+.\pqmax.exe encrypt -r .\keys\pqmax-with-sig.pub --sign .\keys\pqmax-with-sig.key .\report.pdf
 ```
 
 **3. Decrypt and check the signature.**
 
-The file is written only if every signature checks out. A signed file cannot be decrypted without `--signer`.
+The file is written only if every signature checks out. pqmax checks it against the signing public keys in `keys`: put the sender's `.pub` there, or name it with `--signer`.
 
 ```powershell
-.\pqmax.exe decrypt -i .\pqmax-with-sig.key --signer .\pqmax-with-sig.pub .\redacted.pqx
+Use [d or decrypt]
+.\pqmax.exe decrypt .\redacted.pqx
+```
+
+```powershell
+# or name the key path
+.\pqmax.exe decrypt -i .\keys\pqmax-with-sig.key --signer .\keys\pqmax-with-sig.pub .\redacted.pqx
 ```
 
 </details>

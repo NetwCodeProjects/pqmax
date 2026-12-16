@@ -285,6 +285,282 @@ fn signing_keys_default_to_pqmax_with_sig() {
     println!("CLI | keygen --sign writes pqmax-with-sig.*; --no-sign writes pqmax.* | ok");
 }
 
+/// Key detection in .\keys (docs/plans/key-detection.md), as scripts see it: no
+/// console, so nothing is asked, a single key is used and printed, several keys
+/// are refused, and nothing is ever signed without --sign.
+#[test]
+fn keys_folder_detection_without_a_console() {
+    let d = scratch("detect");
+    let pass = d.join("pass.txt");
+    fs::write(&pass, "a passphrase that is long enough\n").unwrap();
+    let p = pass.to_str().unwrap();
+    fs::write(d.join("report.pdf"), b"detected keys round trip\n").unwrap();
+    let flat = |b: &[u8]| {
+        text(b)
+            .replace("\n          ", " ")
+            .replace("\n            ", " ")
+    };
+    let keygen = |base: &str, sign: bool| {
+        let s = if sign { "--sign" } else { "--no-sign" };
+        let o = run_in(
+            &d,
+            &[
+                "keygen",
+                "--profile",
+                "standard",
+                s,
+                "--passphrase-file",
+                p,
+                "-o",
+                base,
+            ],
+        );
+        assert_eq!(code(&o), 0, "keygen {base}: {}", text(&o.stderr));
+    };
+
+    // No keys folder, and a key lying next to the file: not used.
+    keygen("pqmax", false);
+    let o = run_in(&d, &["encrypt", "report.pdf"]);
+    expect_fail(
+        &o,
+        4,
+        "encrypt",
+        "encrypt, no .\\keys (a .pub beside the file is ignored)",
+    );
+    assert!(flat(&o.stderr).contains("no public key found in .\\keys"));
+    fs::create_dir(d.join("keys")).unwrap();
+    fs::rename(d.join("pqmax.pub"), d.join("keys").join("pqmax.pub")).unwrap();
+
+    // One public key: used and printed; the output is redacted.pqx.
+    let o = run_in(&d, &["encrypt", "report.pdf"]);
+    assert_eq!(code(&o), 0, "{}", text(&o.stderr));
+    let out = flat(&o.stdout);
+    assert!(
+        text(&o.stdout).contains("public key  keys\\pqmax.pub\n            standard, "),
+        "{out}"
+    );
+    assert!(out.contains("signed      no"), "{out}");
+
+    // Decrypt: no secret key in .\keys yet (it lies beside the file): refused.
+    let o = run_in(
+        &d,
+        &[
+            "decrypt",
+            "--passphrase-file",
+            p,
+            "redacted.pqx",
+            "-o",
+            "out",
+        ],
+    );
+    expect_fail(&o, 4, "decrypt", "decrypt, no secret key in .\\keys");
+    assert!(flat(&o.stderr).contains("no secret key found in .\\keys"));
+    fs::rename(d.join("pqmax.key"), d.join("keys").join("pqmax.key")).unwrap();
+
+    // One secret key: used and printed. A Max-profile file in .\keys is not a
+    // candidate for a Standard file, and an unreadable .pub is skipped with a note.
+    let mut fake_max = b"PQMAX-xx\x00\x00".to_vec();
+    fake_max.extend_from_slice(&[2u8; 32]);
+    fs::write(d.join("keys").join("other-max.key"), &fake_max).unwrap();
+    fs::write(d.join("keys").join("junk.pub"), b"not a key").unwrap();
+    fs::create_dir(d.join("out")).unwrap();
+    let o = run_in(
+        &d,
+        &[
+            "decrypt",
+            "--passphrase-file",
+            p,
+            "redacted.pqx",
+            "-o",
+            "out",
+        ],
+    );
+    assert_eq!(code(&o), 0, "{}", text(&o.stderr));
+    assert!(
+        flat(&o.stdout).contains("key         keys\\pqmax.key"),
+        "{}",
+        text(&o.stdout)
+    );
+    assert!(
+        flat(&o.stderr).contains("note        skipped keys\\junk.pub"),
+        "{}",
+        text(&o.stderr)
+    );
+    assert_eq!(
+        fs::read(d.join("out").join("report.pdf")).unwrap(),
+        b"detected keys round trip\n"
+    );
+    fs::remove_file(d.join("keys").join("junk.pub")).unwrap();
+
+    // A signing key in .\keys: without a console encrypt does not ask and does not sign.
+    keygen("keys/pqmax-with-sig", true);
+    let o = run_in(&d, &["encrypt", "-r", "keys/pqmax.pub", "report.pdf"]);
+    assert_eq!(code(&o), 0, "{}", text(&o.stderr));
+    assert!(
+        flat(&o.stdout).contains("signed      no"),
+        "{}",
+        text(&o.stdout)
+    );
+
+    // Two public keys and two Standard secret keys: refused without a console.
+    let o = run_in(&d, &["encrypt", "report.pdf"]);
+    expect_fail(&o, 4, "encrypt", "encrypt, several public keys in .\\keys");
+    assert!(flat(&o.stderr).contains("several public keys in .\\keys"));
+    let o = run_in(
+        &d,
+        &[
+            "decrypt",
+            "--passphrase-file",
+            p,
+            "redacted.pqx",
+            "-o",
+            "out",
+        ],
+    );
+    expect_fail(&o, 4, "decrypt", "decrypt, several secret keys in .\\keys");
+    assert!(flat(&o.stderr).contains("several secret keys in .\\keys"));
+
+    // A signed file: the signer is found among the signing public keys in .\keys.
+    let o = run_in(
+        &d,
+        &[
+            "encrypt",
+            "-r",
+            "keys/pqmax.pub",
+            "--sign",
+            "keys/pqmax-with-sig.key",
+            "--sign-passphrase-file",
+            p,
+            "report.pdf",
+            "-o",
+            "signed.pqx",
+        ],
+    );
+    assert_eq!(code(&o), 0, "{}", text(&o.stderr));
+    keygen("keys/zz-other-signer", true);
+    fs::create_dir(d.join("out2")).unwrap();
+    let o = run_in(
+        &d,
+        &[
+            "decrypt",
+            "-i",
+            "keys/pqmax.key",
+            "--passphrase-file",
+            p,
+            "signed.pqx",
+            "-o",
+            "out2",
+        ],
+    );
+    assert_eq!(code(&o), 0, "{}", text(&o.stderr));
+    let out = flat(&o.stdout);
+    assert!(out.contains("signature   verified"), "{out}");
+    assert!(
+        out.contains("signed by   keys\\pqmax-with-sig.pub"),
+        "{out}"
+    );
+
+    // The signer's public key is not in .\keys: refused, nothing written.
+    fs::rename(
+        d.join("keys").join("pqmax-with-sig.pub"),
+        d.join("pqmax-with-sig.pub"),
+    )
+    .unwrap();
+    fs::create_dir(d.join("out3")).unwrap();
+    let o = run_in(
+        &d,
+        &[
+            "decrypt",
+            "-i",
+            "keys/pqmax.key",
+            "--passphrase-file",
+            p,
+            "signed.pqx",
+            "-o",
+            "out3",
+        ],
+    );
+    expect_fail(
+        &o,
+        8,
+        "decrypt",
+        "decrypt signed file, signer not in .\\keys",
+    );
+    assert!(
+        flat(&o.stderr).contains("not by the supplied signer key"),
+        "{}",
+        text(&o.stderr)
+    );
+    assert!(flat(&o.stderr).contains("in .\\keys, or name it with --signer"));
+    assert!(entries(&d.join("out3")).is_empty());
+    // --signer still names the key explicitly.
+    let o = run_in(
+        &d,
+        &[
+            "decrypt",
+            "-i",
+            "keys/pqmax.key",
+            "--passphrase-file",
+            p,
+            "--signer",
+            "pqmax-with-sig.pub",
+            "signed.pqx",
+            "-o",
+            "out3",
+        ],
+    );
+    assert_eq!(code(&o), 0, "{}", text(&o.stderr));
+    assert!(
+        !flat(&o.stdout).contains("signed by"),
+        "explicit --signer: no detection line"
+    );
+    // Short names e and d; a wrong passphrase names the key (exit 6).
+    let bad = d.join("bad.txt");
+    fs::write(&bad, "this is not the right passphrase\n").unwrap();
+    let o = run_in(
+        &d,
+        &["e", "-r", "keys/pqmax.pub", "report.pdf", "-o", "short.pqx"],
+    );
+    assert_eq!(code(&o), 0, "{}", text(&o.stderr));
+    fs::create_dir(d.join("out4")).unwrap();
+    let o = run_in(
+        &d,
+        &[
+            "d",
+            "-i",
+            "keys/pqmax.key",
+            "--passphrase-file",
+            bad.to_str().unwrap(),
+            "short.pqx",
+            "-o",
+            "out4",
+        ],
+    );
+    expect_fail(&o, 6, "decrypt", "decrypt, wrong passphrase for the key");
+    assert!(
+        flat(&o.stderr).contains("wrong passphrase for keys/pqmax.key"),
+        "{}",
+        text(&o.stderr)
+    );
+    let o = run_in(
+        &d,
+        &[
+            "D",
+            "-i",
+            "keys/pqmax.key",
+            "--passphrase-file",
+            p,
+            "short.pqx",
+            "-o",
+            "out4",
+        ],
+    );
+    assert_eq!(code(&o), 0, "{}", text(&o.stderr));
+    println!(
+        "CLI | keys folder detection (no console) | one key used and printed; none or several refused; beside-the-file keys ignored; signer found in .\\keys | ok"
+    );
+}
+
 #[test]
 fn golden_files_decrypt_through_the_cli() {
     let want = fs::read(golden().join("plaintext.bin")).unwrap();

@@ -429,6 +429,25 @@ The owner asked for a simpler first run. No cryptography and no byte format chan
 | Without `-o`, keys with signing keys are named `pqmax-with-sig.pub` / `.key`; keys without, `pqmax.pub` / `.key`. | The name shows which key signs. | `signing_keys_default_to_pqmax_with_sig`, `signing_keys_get_their_own_default_name` |
 | The README keeps the questions, a three-step walkthrough and a list of documents. Build, usage, deployment and dependency details moved to `docs/BUILD.md`, `docs/USAGE.md` and `docs/DEPLOYMENT.md`. | A shorter README. | — |
 
+## Key detection in .\keys (owner, 2026-12-15; development/key-detection)
+
+Plan: [docs/plans/key-detection.md](plans/key-detection.md). No byte format changed; the golden files still decrypt (CLI tests).
+
+| Change | Why | Test |
+|---|---|---|
+| Plain `pqmax keygen` writes `keys\pqmax.*` (or `keys\pqmax-with-sig.*`), creating `keys`. Any option keeps the old behaviour (current folder or `-o`). | One place for your keys; encrypt and decrypt find them there. | console check by hand (a Max keygen needs a console) |
+| encrypt without `-r`/`--password` uses the public key in `.\keys`; decrypt without `-i`/`--password` offers the secret key there (`[Y/n]`, then a path, Enter cancels). Several keys: a numbered list on a console, a refusal in a script. Every key used is printed with its path. | The owner's flow: `encrypt <file>`, `decrypt <file>`. Never silent. | `keys_folder_detection_without_a_console`; prompts checked by hand |
+| Only `.\keys` is read: not subfolders, not the input file's folder; links are skipped. | A key that arrives next to a file must not be picked up. | `keys_folder_detection_without_a_console` |
+| On a console, encrypt asks `Sign with keys\…key? [y/N]` when `.\keys` holds a signing key of the file's profile and `--sign` is not given. Scripts never sign without `--sign`. | Signing is the owner's choice per file; the default is no. | `keys_folder_detection_without_a_console` (no console, no signing) |
+| **Core:** `decrypt_file_signers` / `decrypt_stream_signers` take several candidate signer keys and verify with the one whose fingerprint the (encrypted) signature block names; none matching is refused. `decrypt_file` / `decrypt_stream` are unchanged wrappers. The mismatch message no longer names `--signer`. | decrypt without `--signer` checks the signing keys in `.\keys`. | `signed_file_with_several_candidate_signers` (Standard and Max) |
+| `e` and `d` are short names for `encrypt` and `decrypt` (also `E`, `D`). | Owner's request. | `keys_folder_detection_without_a_console` |
+| The generated passphrase is one line from the left edge, then "Write it down now. Type the words with single spaces." | The two-line, indented display let a copied passphrase pick up extra spaces; a typed-back passphrase then failed (owner's test, exit 6). | `passphrase_is_one_line_set_apart` |
+| Finished progress lines are rewritten so every `done` starts in the same column. | Owner asked for aligned output. | console checked by hand |
+| A secret key that does not open says "wrong passphrase for <key>" (or "or key file"), still exit 6. | The old text spoke of recipient stanzas while unlocking a key. | `keys_folder_detection_without_a_console` |
+| Colour on a console only (stdout and stderr each checked), off with `--no-color`/`NO_COLOR`: questions cyan, passphrase bold green (owner's choice), labels and dots grey, key paths blue, done/verified green, failures red, error causes yellow. Colour codes never change the words, spacing or wrapping. | Owner asked for colour. | `colour_rules_and_column_width`, `colour_marks_and_blocks_keep_the_text`, `passphrase_is_one_line_set_apart` |
+
+The core decrypt path changed, so the 440-million-run fuzz result of RC 1 no longer covers this branch; a fuzz run is due before it reaches `main`.
+
 ## M3 corrections to earlier records
 
 - **M1 KAT totals.** M1 reported 72 KAT rows / 5,124 cases. That included the pqmax SLH-DSA 29,792-byte length-gate row (4 cases), a construction check rather than a KAT. After the reclassification (commit ca1ec4a): 71 KAT rows / 5,120 cases plus 1 construction row / 4 cases, the same 72 / 5,124 in total. M2 reproduced 71 / 5,120 exactly.

@@ -1,6 +1,6 @@
 # pqmax: automatic key detection (planned, not built)
 
-Agreed with the owner on 2026-12-15. The owner will decide later whether to build it. Discuss before any code change.
+Agreed with the owner on 2026-12-15. **Built on `development/key-detection`** (2026-12-15) for the owner to test and refine before it goes to `main`; what was built is recorded in docs/DECISIONS.md, "Key detection in .\keys".
 
 ## Intended workflow
 
@@ -34,4 +34,4 @@ SPEC.md §7, FORMAT.md §16.2, docs/USAGE.md, a docs/DECISIONS.md entry, and the
 
 ## Since this plan was written
 
-RC 3 (2026-12-15) names keys with signing keys `pqmax-with-sig.pub` / `.key`. When this is built, decide whether plain keygen with signing writes `keys\pqmax-with-sig.*` and update the prompts above to match.
+RC 3 (2026-12-15) names keys with signing keys `pqmax-with-sig.pub` / `.key`. As built, plain keygen with signing writes `keys\pqmax-with-sig.*`, and the prompts name that file (`Sign with keys\pqmax-with-sig.key? [y/N]`).

@@ -198,6 +198,67 @@ fn signed_files() {
     ));
 }
 
+/// Key detection (docs/plans/key-detection.md): several candidate signer keys; the
+/// one the signature block names is used, none matching is refused, and an
+/// unsigned file must get no candidates.
+#[test]
+fn signed_file_with_several_candidate_signers() {
+    let (to, signer, other, third) = (key(false), key(true), key(true), key(true));
+    let req = EncryptRequest {
+        recipients: vec![RecipientSpec::Public(&to.public)],
+        signer: Some(&signer),
+        secret_key_file: false,
+    };
+    let data = content(70_000, 9);
+    let ct = encrypt_mem(&req, &meta("signed.bin", data.len()), &data);
+    let open = |cands: &[&PublicBundle]| {
+        let mut out = Vec::new();
+        payload::decrypt_stream_signers(
+            &mut &ct[..],
+            ct.len() as u64,
+            &Identity::Secret(&to),
+            cands,
+            false,
+            &mut out,
+        )
+        .map(|d| (out, d.signer_fingerprint))
+    };
+    for cands in [
+        vec![&other.public, &signer.public],
+        vec![&signer.public, &other.public, &third.public],
+    ] {
+        let (out, fp) = open(&cands).unwrap();
+        assert_eq!(out, data);
+        assert_eq!(fp, Some(signer.public.fingerprint()));
+    }
+    match open(&[&other.public, &third.public]) {
+        Err(Error::Signature(m)) => assert!(m.contains("any of the supplied signer keys"), "{m}"),
+        r => panic!("expected a signature refusal, got {:?}", r.map(|x| x.1)),
+    }
+    assert!(matches!(open(&[]), Err(Error::Signature(_))));
+    let unsigned_key = key(false);
+    assert!(matches!(
+        open(&[&signer.public, &unsigned_key.public]),
+        Err(Error::Signature(_))
+    ));
+    let plain = encrypt_mem(&pub_req(&to), &meta("u.bin", 3), b"abc");
+    let mut out = Vec::new();
+    assert!(matches!(
+        payload::decrypt_stream_signers(
+            &mut &plain[..],
+            plain.len() as u64,
+            &Identity::Secret(&to),
+            &[&signer.public, &other.public],
+            false,
+            &mut out,
+        ),
+        Err(Error::Signature(_))
+    ));
+    println!(
+        "RT | signed, several candidate signers | matching one used (any position); none matching, none given, an unsigning candidate, and candidates for an unsigned file refused | ok"
+    );
+}
+
 #[test]
 fn secret_key_file_roundtrip() {
     let dir = scratch("rt-keyfile");

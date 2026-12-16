@@ -461,6 +461,27 @@ pub fn decrypt_stream<R: Read, W: Write>(
     secret_key_file: bool,
     out: &mut W,
 ) -> Result<Decrypted> {
+    decrypt_stream_signers(
+        src,
+        total_len,
+        identity,
+        signer.as_slice(),
+        secret_key_file,
+        out,
+    )
+}
+
+/// [`decrypt_stream`] with any number of candidate signer keys: a signed file is
+/// verified with the candidate whose fingerprint the signature block names, and
+/// refused when none matches. An unsigned file must get no candidates.
+pub fn decrypt_stream_signers<R: Read, W: Write>(
+    src: &mut R,
+    total_len: u64,
+    identity: &Identity<'_>,
+    signers: &[&PublicBundle],
+    secret_key_file: bool,
+    out: &mut W,
+) -> Result<Decrypted> {
     crate::require_fips()?;
     let header = format::parse_header(src)?;
     if header.is_secret_key() && !secret_key_file {
@@ -471,19 +492,19 @@ pub fn decrypt_stream<R: Read, W: Write>(
     if !header.is_secret_key() && secret_key_file {
         return Err(Error::Malformed("not a pqmax secret-key file".into()));
     }
-    match (header.signed(), signer) {
-        (true, None) => {
+    match (header.signed(), signers.is_empty()) {
+        (true, true) => {
             return Err(Error::Signature(
                 "the file is signed: pass the signer's public key (--signer <pub>) to verify it"
                     .into(),
             ));
         }
-        (false, Some(_)) => {
+        (false, false) => {
             return Err(Error::Signature(
                 "--signer was given but the file is not signed".into(),
             ));
         }
-        (true, Some(p)) if p.signing.is_none() => {
+        (true, false) if signers.iter().any(|p| p.signing.is_none()) => {
             return Err(Error::Signature(
                 "the --signer public key has no signature keys".into(),
             ));
@@ -531,7 +552,7 @@ pub fn decrypt_stream<R: Read, W: Write>(
         return Err(Error::FileTag);
     }
     let mut signer_fingerprint = None;
-    if let Some(p) = signer {
+    if !signers.is_empty() {
         let mut block = Zeroizing::new(vec![0u8; SIG_BLOCK_LEN]);
         src.read_exact(&mut block).map_err(|_| Error::Truncated)?;
         let plain = sig_key(&keys)?
@@ -541,17 +562,11 @@ pub fn decrypt_stream<R: Read, W: Write>(
                 &mut block,
             )
             .map_err(|_| Error::Signature("signature block authentication failed".into()))?;
+        let got: [u8; 64] = plain[..64]
+            .try_into()
+            .map_err(|_| Error::Crypto("fingerprint"))?;
+        let p = match_signer(signers, &got, PublicBundle::fingerprint)?;
         let fp = p.fingerprint();
-        if !bool::from(plain[..64].ct_eq(&fp[..])) {
-            return Err(Error::Signature(format!(
-                "signed by {}, not by the supplied --signer key",
-                crate::keys::fingerprint_short(
-                    plain[..64]
-                        .try_into()
-                        .map_err(|_| Error::Crypto("fingerprint"))?
-                )
-            )));
-        }
         let sp = p
             .signing
             .as_ref()
@@ -590,6 +605,31 @@ pub fn decrypt_stream<R: Read, W: Write>(
         meta,
         signer_fingerprint,
     })
+}
+
+/// The signer among `signers` whose fingerprint is `got` (fingerprints are public;
+/// each comparison is constant-time anyway). None of them: a signature error that
+/// names the actual signer, so nothing is verified against the wrong key.
+pub(crate) fn match_signer<'a, P>(
+    signers: &[&'a P],
+    got: &[u8; 64],
+    fingerprint: impl Fn(&P) -> [u8; 64],
+) -> Result<&'a P> {
+    signers
+        .iter()
+        .copied()
+        .find(|p| bool::from(fingerprint(p)[..].ct_eq(&got[..])))
+        .ok_or_else(|| {
+            Error::Signature(format!(
+                "signed by {}, not by {}",
+                crate::keys::fingerprint_short(got),
+                if signers.len() == 1 {
+                    "the supplied signer key"
+                } else {
+                    "any of the supplied signer keys"
+                }
+            ))
+        })
 }
 
 fn ok(b: bool) -> &'static str {
@@ -751,6 +791,16 @@ pub fn decrypt_file(
     identity: &Identity<'_>,
     signer: Option<&PublicBundle>,
 ) -> Result<(PathBuf, Decrypted)> {
+    decrypt_file_signers(input, dest, identity, signer.as_slice())
+}
+
+/// [`decrypt_file`] with any number of candidate signer keys ([`decrypt_stream_signers`]).
+pub fn decrypt_file_signers(
+    input: &Path,
+    dest: &Destination,
+    identity: &Identity<'_>,
+    signers: &[&PublicBundle],
+) -> Result<(PathBuf, Decrypted)> {
     let f = File::open(input).map_err(Error::io(format!("opening {}", input.display())))?;
     let total = f.metadata().map_err(Error::io("reading input size"))?.len();
     let mut src = BufReader::with_capacity(1 << 20, f);
@@ -764,7 +814,7 @@ pub fn decrypt_file(
         }
     };
     let mut out = SafeOutput::create(&dir)?;
-    let d = decrypt_stream(&mut src, total, identity, signer, false, &mut out)?;
+    let d = decrypt_stream_signers(&mut src, total, identity, signers, false, &mut out)?;
     let final_path = match dest {
         Destination::Dir(d2) => d2.join(&d.meta.name),
         Destination::File(p) => p.clone(),

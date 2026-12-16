@@ -385,6 +385,43 @@ fn signed_file_and_secret_key_file() {
     );
 }
 
+/// Key detection (docs/plans/key-detection.md): Max with several candidate signers.
+#[test]
+fn signed_file_with_several_candidate_signers() {
+    let r = MaxSecret::generate(false).unwrap();
+    let s = MaxSecret::generate(true).unwrap();
+    let other = MaxSecret::generate(true).unwrap();
+    let data = content(100_000, 4);
+    let req = MaxEncryptRequest {
+        recipients: vec![MaxRecipient::Public(&r.public)],
+        signer: Some(&s),
+        secret_key_file: false,
+    };
+    let file = enc(&req, &meta("signed.bin", data.len()), &data);
+    let open = |cands: &[&MaxPublic]| {
+        let mut out = Vec::new();
+        max::decrypt_stream_signers(
+            &mut &file[..],
+            file.len() as u64,
+            &MaxIdentity::Secret(&r),
+            cands,
+            false,
+            &mut out,
+        )
+        .map(|d| (out, d.signer_fingerprint))
+    };
+    let (out, fp) = open(&[&other.public, &s.public]).unwrap();
+    assert_eq!(out, data);
+    assert_eq!(fp, Some(s.public.fingerprint()));
+    match open(&[&other.public]) {
+        Err(Error::Signature(m)) => assert!(m.contains("not by the supplied signer key"), "{m}"),
+        r => panic!("expected a signature refusal, got {:?}", r.map(|x| x.1)),
+    }
+    println!(
+        "MAX | signed, several candidate signers | matching one used; a non-matching one refused | ok"
+    );
+}
+
 /// Argon2id at the 2 GiB floor, alone, with the process ID and peak working set.
 #[test]
 fn argon2id_floor_derivation_alone() {

@@ -4,6 +4,8 @@
 //! documented (owner decision, msg 274; docs/HQC-CVE-REVIEW.md).
 #![forbid(unsafe_code)]
 
+mod detect;
+
 use std::fs;
 use std::io::{IsTerminal, Write};
 use std::path::{Path, PathBuf};
@@ -11,7 +13,8 @@ use std::process::ExitCode;
 use std::time::Duration;
 
 use clap::{CommandFactory, FromArgMatches, Parser, Subcommand, ValueEnum};
-use pqmax_core::keys::{SecretBundle, fingerprint_hex, fingerprint_short};
+use detect::{KEYS_DIR, profile_of};
+use pqmax_core::keys::{PublicBundle, SecretBundle, fingerprint_hex, fingerprint_short};
 use pqmax_core::max::{
     self, AnyPublic, MaxEncryptRequest, MaxIdentity, MaxPublic, MaxRecipient, MaxSecret,
     PasswordFactors, PasswordParams,
@@ -45,6 +48,8 @@ enum ProfileArg {
 enum Cmd {
     /// Make a key pair: pqmax.pub (share it) and pqmax.key (keep it; encrypted to a passphrase);
     /// with signing keys, pqmax-with-sig.pub and pqmax-with-sig.key.
+    /// Plain `pqmax keygen` puts them in a keys folder here, where encrypt and decrypt find
+    /// them; with any option they go where -o says (default: this folder).
     /// On a console it asks for the profile (default max) and whether to add signing keys
     /// (default no), unless --profile, --sign or --no-sign answer it.
     Keygen {
@@ -83,11 +88,14 @@ enum Cmd {
         words: Option<usize>,
     },
     /// Encrypt a file to public keys and/or a passphrase. Writes redacted.pqx unless -o names the output.
+    /// Without -r or --password it uses the public key in .\keys; on a console it asks
+    /// whether to sign when .\keys holds a signing key.
+    #[command(visible_alias = "e", alias = "E")]
     Encrypt {
         /// Profile; by default taken from the recipients' keys (Standard if only --password).
         #[arg(long, value_enum)]
         profile: Option<ProfileArg>,
-        /// Recipient's public key (.pub). Repeat for several recipients.
+        /// Recipient's public key (.pub). Repeat for several recipients. Default: the one in .\keys.
         #[arg(short = 'r', long = "recipient", value_name = "PUBLIC KEY")]
         recipients: Vec<PathBuf>,
         /// Also encrypt to a passphrase (typed, 20+ characters, or --generate; Max without --keyfile: always generated).
@@ -102,7 +110,8 @@ enum Cmd {
         /// Max: YubiKey factor (refused: untested on hardware).
         #[arg(long)]
         yubikey: bool,
-        /// Sign with this secret key (.key from `keygen --sign`).
+        /// Sign with this secret key (.key from `keygen --sign`). Without it, on a console,
+        /// pqmax asks whether to sign with the signing key in .\keys.
         #[arg(long, value_name = "KEY")]
         sign: Option<PathBuf>,
         /// The file to encrypt.
@@ -123,8 +132,11 @@ enum Cmd {
         sign_keyfile: Option<PathBuf>,
     },
     /// Decrypt a file. Restores the original name unless -o names a file.
+    /// Without -i or --password it offers the secret key in .\keys; a signed file is
+    /// checked against the signing public keys in .\keys unless --signer names one.
+    #[command(visible_alias = "d", alias = "D")]
     Decrypt {
-        /// Your secret key (.key).
+        /// Your secret key (.key). Default: the one in .\keys.
         #[arg(
             short = 'i',
             long = "identity",
@@ -141,7 +153,7 @@ enum Cmd {
         /// Output folder (default: current folder, original name restored) or output file.
         #[arg(short = 'o', long, value_name = "FOLDER OR FILE")]
         output: Option<PathBuf>,
-        /// Signer's public key; required to decrypt a signed file.
+        /// Signer's public key. Default for a signed file: the signing public keys in .\keys.
         #[arg(long, value_name = "PUBLIC KEY")]
         signer: Option<PathBuf>,
         /// Read the passphrase from this file instead of the console.
@@ -172,6 +184,68 @@ enum Cmd {
 
 struct Ui {
     color: bool,
+}
+
+/// Colour on standard output / standard error: only on a console, and never with
+/// --no-color or NO_COLOR. Colour never changes the words, spacing or wrapping.
+static COLOR_OUT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+static COLOR_ERR: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+const GREY: &str = "90";
+const RED: &str = "91";
+const GREEN: &str = "92";
+const YELLOW: &str = "93";
+const BLUE: &str = "94";
+const CYAN: &str = "96";
+const HEADING: &str = "1;97";
+const PASSPHRASE: &str = "1;92";
+
+fn color_out() -> bool {
+    COLOR_OUT.load(std::sync::atomic::Ordering::Relaxed)
+}
+fn color_err() -> bool {
+    COLOR_ERR.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+/// `text` in colour `code` when `on`, else unchanged.
+fn paint(on: bool, code: &str, text: &str) -> String {
+    if on && !text.is_empty() {
+        format!("\x1b[{code}m{text}\x1b[0m")
+    } else {
+        text.to_string()
+    }
+}
+
+/// Colours a wrapped block: the first `label_w` columns of each line grey (the
+/// label or its indent), the rest in `code` (none when `code` is empty).
+fn tint_block(on: bool, block: &str, label_w: usize, code: &str) -> String {
+    if !on {
+        return block.to_string();
+    }
+    let mut out = String::with_capacity(block.len() + 32);
+    for line in block.split_inclusive('\n') {
+        let (body, nl) = match line.strip_suffix('\n') {
+            Some(b) => (b, "\n"),
+            None => (line, ""),
+        };
+        let cut = body
+            .char_indices()
+            .nth(label_w)
+            .map_or(body.len(), |(i, _)| i);
+        let (label, rest) = body.split_at(cut);
+        out.push_str(&if label.trim().is_empty() {
+            label.to_string()
+        } else {
+            paint(true, GREY, label)
+        });
+        out.push_str(&if code.is_empty() {
+            rest.to_string()
+        } else {
+            paint(true, code, rest)
+        });
+        out.push_str(nl);
+    }
+    out
 }
 
 /// Normal and error output fits in this many columns. A single word longer than
@@ -209,25 +283,54 @@ fn wrap(first: &str, text: &str, indent: usize) -> String {
 
 impl Ui {
     fn line(&self, label: &str, value: impl std::fmt::Display) {
+        self.line_marked(label, value, &[]);
+    }
+    /// A `label value` line; on a console the label is grey and each `(text, colour)`
+    /// mark is coloured where it appears whole on one line (a key path, "verified").
+    fn line_marked(&self, label: &str, value: impl std::fmt::Display, marks: &[(&str, &str)]) {
         if STEP_SHOWN.swap(false, std::sync::atomic::Ordering::Relaxed) {
             eprintln!();
         }
         let first = format!("{label:<LABEL_COL$}");
-        print!("{}", wrap(&first, &value.to_string(), LABEL_COL));
+        let mut out = wrap(&first, &value.to_string(), LABEL_COL);
+        if color_out() {
+            for (text, code) in marks {
+                if text.is_empty() {
+                    continue;
+                }
+                if let Some(i) = out[first.len()..].find(text) {
+                    let i = i + first.len();
+                    out.replace_range(i..i + text.len(), &paint(true, code, text));
+                }
+            }
+            if !label.is_empty() {
+                out.replace_range(0..first.len(), &paint(true, GREY, &first));
+            }
+        }
+        print!("{out}");
     }
     fn error(&self, op: &str, e: &CliError) {
-        let (red, reset) = if self.color {
-            ("\x1b[31m", "\x1b[0m")
-        } else {
-            ("", "")
-        };
         let mut err = std::io::stderr().lock();
-        let _ = writeln!(err, "{red}pqmax: {op} failed{reset}");
-        let _ = write!(err, "{}", wrap("  cause   ", &e.err.to_string(), 10));
+        let _ = writeln!(
+            err,
+            "{}",
+            paint(self.color, RED, &format!("pqmax: {op} failed"))
+        );
+        let cause = e.cause.clone().unwrap_or_else(|| e.err.to_string());
         let _ = write!(
             err,
             "{}",
-            wrap("  remedy  ", e.remedy.unwrap_or_else(|| remedy(&e.err)), 10)
+            tint_block(self.color, &wrap("  cause   ", &cause, 10), 10, YELLOW)
+        );
+        let _ = write!(
+            err,
+            "{}",
+            tint_block(
+                self.color,
+                &wrap("  remedy  ", e.remedy.unwrap_or_else(|| remedy(&e.err)), 10),
+                10,
+                ""
+            )
         );
     }
 }
@@ -235,12 +338,18 @@ impl Ui {
 /// An error plus, for CLI refusals, a remedy more specific than the class default.
 struct CliError {
     err: Error,
+    /// Shown instead of the error's own text, when the CLI knows more (which key).
+    cause: Option<String>,
     remedy: Option<&'static str>,
 }
 
 impl From<Error> for CliError {
     fn from(err: Error) -> Self {
-        CliError { err, remedy: None }
+        CliError {
+            err,
+            cause: None,
+            remedy: None,
+        }
     }
 }
 
@@ -248,7 +357,32 @@ impl From<Error> for CliError {
 fn refuse(cause: impl Into<String>, remedy: &'static str) -> CliError {
     CliError {
         err: Error::Unsupported(cause.into()),
+        cause: None,
         remedy: Some(remedy),
+    }
+}
+
+const MAX_PASS_REMEDY: &str =
+    "type the passphrase shown when the key was made, with single spaces between the words";
+const STD_PASS_REMEDY: &str = "type the passphrase set when the key was made";
+
+/// A secret key that does not open (exit 6) says which key and what to check.
+fn wrong_passphrase(key: &Path, max: bool, keyfile: bool) -> impl Fn(Error) -> CliError + '_ {
+    move |e| match e {
+        Error::NoKey => CliError {
+            err: e,
+            cause: Some(format!(
+                "wrong passphrase{} for {}",
+                if keyfile { " or key file" } else { "" },
+                key.display()
+            )),
+            remedy: Some(if max {
+                MAX_PASS_REMEDY
+            } else {
+                STD_PASS_REMEDY
+            }),
+        },
+        e => e.into(),
     }
 }
 
@@ -324,8 +458,13 @@ fn real_main() -> ExitCode {
             return ExitCode::from(if e.use_stderr() { 2 } else { 0 });
         }
     };
-    let color =
-        !cli.no_color && std::env::var_os("NO_COLOR").is_none() && std::io::stderr().is_terminal();
+    let allowed = !cli.no_color && std::env::var_os("NO_COLOR").is_none();
+    let color = allowed && std::io::stderr().is_terminal();
+    COLOR_ERR.store(color, std::sync::atomic::Ordering::Relaxed);
+    COLOR_OUT.store(
+        allowed && std::io::stdout().is_terminal(),
+        std::sync::atomic::Ordering::Relaxed,
+    );
     let ui = Ui { color };
     let (op, result) = match cli.cmd {
         Cmd::Keygen {
@@ -339,12 +478,31 @@ fn real_main() -> ExitCode {
             yubikey,
         } => (
             "keygen",
-            keygen_choices(profile, sign, no_sign).and_then(|(profile, sign)| {
+            {
+                // Plain `pqmax keygen` (no option at all) writes into .\keys.
+                let plain = profile.is_none()
+                    && !sign
+                    && !no_sign
+                    && out.is_none()
+                    && passphrase_file.is_none()
+                    && !generate
+                    && keyfile.is_none()
+                    && !yubikey;
+                keygen_choices(profile, sign, no_sign).map(|(profile, sign)| {
+                    let base = match out {
+                        Some(o) => o,
+                        None if plain => Path::new(KEYS_DIR).join(default_key_base(sign)),
+                        None => default_key_base(sign),
+                    };
+                    (profile, sign, base)
+                })
+            }
+            .and_then(|(profile, sign, base)| {
                 keygen(
                     &ui,
                     profile,
                     sign,
-                    &out.unwrap_or_else(|| default_key_base(sign)),
+                    &base,
                     passphrase_file.as_deref(),
                     generate,
                     keyfile.as_deref(),
@@ -369,6 +527,15 @@ fn real_main() -> ExitCode {
         } => (
             "encrypt",
             output.map_or_else(default_output, Ok).and_then(|output| {
+                let recipients = if recipients.is_empty() && !password {
+                    vec![detect_recipient(&ui)?]
+                } else {
+                    recipients
+                };
+                let sign = match sign {
+                    Some(k) => Some(k),
+                    None => ask_sign(profile, &recipients)?,
+                };
                 encrypt(
                     &ui,
                     profile,
@@ -397,17 +564,28 @@ fn real_main() -> ExitCode {
             yubikey,
         } => (
             "decrypt",
-            decrypt(
-                &ui,
-                identity.as_deref(),
-                password,
-                &input,
-                output.as_deref(),
-                signer.as_deref(),
-                passphrase_file.as_deref(),
-                keyfile.as_deref(),
-                yubikey,
-            ),
+            (|| {
+                let identity = match (identity, password) {
+                    (None, false) => Some(detect_identity(&ui, &input)?),
+                    (i, _) => i,
+                };
+                let (signers, auto) = match signer {
+                    Some(s) => (vec![s], false),
+                    None => (detect_signers(&input)?, true),
+                };
+                decrypt(
+                    &ui,
+                    identity.as_deref(),
+                    password,
+                    &input,
+                    output.as_deref(),
+                    &signers,
+                    auto,
+                    passphrase_file.as_deref(),
+                    keyfile.as_deref(),
+                    yubikey,
+                )
+            })(),
         ),
         Cmd::Inspect { file, json } => ("inspect", inspect(&ui, &file, json)),
         Cmd::Fingerprint { public_key } => ("fingerprint", fingerprint(&ui, &public_key)),
@@ -426,17 +604,22 @@ type Res = Result<(), CliError>;
 /// Asks one question on the console and returns the answer, trimmed and in lower case.
 /// Returns None when standard input is not a console (scripts, tests): the default applies.
 fn ask(question: &str) -> Result<Option<String>, CliError> {
+    Ok(ask_raw(question)?.map(|a| a.to_ascii_lowercase()))
+}
+
+/// [`ask`] keeping the answer's case (a path).
+fn ask_raw(question: &str) -> Result<Option<String>, CliError> {
     if !std::io::stdin().is_terminal() {
         return Ok(None);
     }
     let mut err = std::io::stderr().lock();
-    let _ = write!(err, "{question} ");
+    let _ = write!(err, "{} ", paint(color_err(), CYAN, question));
     let _ = err.flush();
     let mut line = String::new();
     std::io::stdin()
         .read_line(&mut line)
         .map_err(|e| Error::Io("reading an answer from the console".into(), e))?;
-    Ok(Some(line.trim().to_ascii_lowercase()))
+    Ok(Some(line.trim().to_string()))
 }
 
 /// Asks until `parse` accepts the answer (three tries); no console means `default`.
@@ -457,7 +640,7 @@ fn ask_until<T>(
     }
     Err(refuse(
         "no valid answer after three tries",
-        "answer with one of the choices shown, or give the choice as a flag (see pqmax keygen --help)",
+        "answer with one of the choices shown, or give the choice as an option (see the command's --help)",
     ))
 }
 
@@ -477,6 +660,284 @@ fn sign_answer(a: &str) -> Option<bool> {
         "y" | "yes" => Some(true),
         _ => None,
     }
+}
+
+/// Yes is the default; an empty answer takes it.
+fn yes_answer(a: &str) -> Option<bool> {
+    match a {
+        "" | "y" | "yes" => Some(true),
+        "n" | "no" => Some(false),
+        _ => None,
+    }
+}
+
+const NO_PUB_CAUSE: &str = "no -r or --password given, and no public key found in .\\keys";
+const NO_PUB_REMEDY: &str = "run pqmax keygen (it puts its keys in .\\keys), move your keys into a keys folder here, or name a public key with -r";
+const NO_KEY_CAUSE: &str = "no -i or --password given, and no secret key found in .\\keys";
+const NO_KEY_REMEDY: &str =
+    "name your secret key with -i, or use --password for a file encrypted to a passphrase";
+const CANCELLED_REMEDY: &str =
+    "run the command again and choose a key, or name it with -i; nothing was written";
+const AUTO_SIGNER_REMEDY: &str = "put the sender's public key (with signing keys) in .\\keys, or name it with --signer; nothing was written";
+
+/// Prints the files in .\keys that look like keys but were not read.
+fn note_skipped(found: &detect::Found) {
+    for (p, why) in &found.skipped {
+        let block = wrap(
+            &format!("{:<LABEL_COL$}", "note"),
+            &format!("skipped {}: {why}", p.display()),
+            LABEL_COL,
+        );
+        eprint!("{}", tint_block(color_err(), &block, LABEL_COL, YELLOW));
+    }
+}
+
+fn scan_keys() -> Result<detect::Found, CliError> {
+    let found = detect::scan(Path::new(KEYS_DIR))?;
+    note_skipped(&found);
+    Ok(found)
+}
+
+/// The answer to a numbered list.
+enum Pick {
+    NoConsole,
+    Nothing,
+    Item(usize),
+}
+
+/// Shows a numbered list on stderr and asks for a number (three tries). With
+/// `allow_none`, 0 or Enter means none of them.
+fn pick(
+    heading: &str,
+    items: &[String],
+    question: &str,
+    allow_none: bool,
+) -> Result<Pick, CliError> {
+    if !std::io::stdin().is_terminal() {
+        return Ok(Pick::NoConsole);
+    }
+    {
+        let mut err = std::io::stderr().lock();
+        let _ = writeln!(err, "{heading}");
+        if allow_none {
+            let _ = writeln!(err, "  0  none");
+        }
+        for (i, item) in items.iter().enumerate() {
+            let _ = writeln!(err, "  {}  {item}", i + 1);
+        }
+    }
+    let range = if allow_none {
+        format!("[0-{}, Enter = 0]", items.len())
+    } else {
+        format!("[1-{}]", items.len())
+    };
+    for _ in 0..3 {
+        let Some(a) = ask(&format!("{question} {range}"))? else {
+            return Ok(Pick::NoConsole);
+        };
+        if allow_none && (a.is_empty() || a == "0") {
+            return Ok(Pick::Nothing);
+        }
+        if let Ok(n) = a.parse::<usize>() {
+            if (1..=items.len()).contains(&n) {
+                return Ok(Pick::Item(n - 1));
+            }
+        }
+    }
+    Err(refuse(
+        "no valid answer after three tries",
+        "answer with one of the numbers shown",
+    ))
+}
+
+/// Asks for a key file path; Enter cancels. Quotes from "Copy as path" are removed.
+fn ask_key_path(question: &str) -> Result<PathBuf, CliError> {
+    let a = ask_raw(question)?.unwrap_or_default();
+    let a = a.trim().trim_matches('"').trim();
+    if a.is_empty() {
+        return Err(refuse(
+            "cancelled: no key file was chosen",
+            CANCELLED_REMEDY,
+        ));
+    }
+    Ok(PathBuf::from(a))
+}
+
+/// encrypt without -r or --password: the public key in .\keys, printed with its
+/// path and fingerprint. Several: a numbered list on a console, else a refusal.
+fn detect_recipient(ui: &Ui) -> Result<PathBuf, CliError> {
+    let found = scan_keys()?;
+    let pubs = &found.public;
+    let i = match pubs.len() {
+        0 => return Err(refuse(NO_PUB_CAUSE, NO_PUB_REMEDY)),
+        1 => 0,
+        _ => {
+            let items: Vec<String> = pubs.iter().map(detect::PubKey::describe).collect();
+            match pick(
+                "Public keys in .\\keys:",
+                &items,
+                "Encrypt to which key?",
+                false,
+            )? {
+                Pick::Item(i) => i,
+                _ => {
+                    return Err(refuse(
+                        "several public keys in .\\keys, and no console to choose one",
+                        "name the public key to encrypt to with -r",
+                    ));
+                }
+            }
+        }
+    };
+    let pp = pubs[i].path.display().to_string();
+    ui.line_marked("public key", &pp, &[(&pp, BLUE)]);
+    ui.line("", pubs[i].details());
+    Ok(pubs[i].path.clone())
+}
+
+/// encrypt without --sign, on a console only: when .\keys holds a signing key of
+/// the file's profile, asks whether to sign (default no). Scripts never sign
+/// unless --sign is given.
+fn ask_sign(
+    profile: Option<ProfileArg>,
+    recipients: &[PathBuf],
+) -> Result<Option<PathBuf>, CliError> {
+    if !std::io::stdin().is_terminal() {
+        return Ok(None);
+    }
+    let target = match recipients.first() {
+        Some(r) => profile_of(max::peek_profile(r)?),
+        None => Some(match profile {
+            Some(ProfileArg::Max) => Profile::Max,
+            _ => Profile::Standard,
+        }),
+    };
+    let found = scan_keys()?;
+    let cands: Vec<&detect::SecretKey> = found
+        .secret
+        .iter()
+        .filter(|s| Some(s.profile) == target && s.can_sign == Some(true))
+        .collect();
+    match cands.as_slice() {
+        [] => Ok(None),
+        [one] => {
+            let yes = ask_until(
+                &format!("Sign with {}? [y/N]", one.path.display()),
+                false,
+                sign_answer,
+            )?;
+            Ok(yes.then(|| one.path.clone()))
+        }
+        _ => {
+            let items: Vec<String> = cands.iter().map(|s| s.describe()).collect();
+            match pick(
+                "Signing keys in .\\keys:",
+                &items,
+                "Sign with which key?",
+                true,
+            )? {
+                Pick::Item(i) => Ok(Some(cands[i].path.clone())),
+                _ => Ok(None),
+            }
+        }
+    }
+}
+
+/// decrypt without -i or --password: offers the secret key in .\keys of the
+/// file's profile ("Use keys found at …? [Y/n]"); no answers "Key file path".
+/// Without a console a single key is used, and it is always printed.
+fn detect_identity(ui: &Ui, input: &Path) -> Result<PathBuf, CliError> {
+    let Some(file_profile) = profile_of(max::peek_profile(input)?) else {
+        return Err(Error::Malformed("not a pqmax encrypted file".into()).into());
+    };
+    let found = scan_keys()?;
+    let cands: Vec<&detect::SecretKey> = found
+        .secret
+        .iter()
+        .filter(|s| s.profile == file_profile)
+        .collect();
+    let console = std::io::stdin().is_terminal();
+    let path = match cands.as_slice() {
+        [] if console => ask_key_path("No key found in .\\keys. Key file path (Enter to cancel):")?,
+        [] => return Err(refuse(NO_KEY_CAUSE, NO_KEY_REMEDY)),
+        [one] => {
+            let use_it = ask_until(
+                &format!("Use keys found at {}? [Y/n]", one.path.display()),
+                true,
+                yes_answer,
+            )?;
+            if use_it {
+                one.path.clone()
+            } else {
+                ask_key_path("Key file path (Enter to cancel):")?
+            }
+        }
+        _ => {
+            let items: Vec<String> = cands.iter().map(|s| s.describe()).collect();
+            match pick(
+                "Secret keys in .\\keys:",
+                &items,
+                "Decrypt with which key?",
+                false,
+            )? {
+                Pick::Item(i) => cands[i].path.clone(),
+                _ => {
+                    return Err(refuse(
+                        "several secret keys in .\\keys, and no console to choose one",
+                        "name your secret key with -i",
+                    ));
+                }
+            }
+        }
+    };
+    let kp = path.display().to_string();
+    ui.line_marked("key", &kp, &[(&kp, BLUE)]);
+    Ok(path)
+}
+
+/// decrypt without --signer: for a signed file, every signing public key in
+/// .\keys of the file's profile. The core uses the one the signature names.
+fn detect_signers(input: &Path) -> Result<Vec<PathBuf>, CliError> {
+    let code = max::peek_profile(input)?;
+    let signed = if code == Profile::Max.code() {
+        max::inspect(input)?.header.signed()
+    } else {
+        payload::inspect(input)?.header.signed()
+    };
+    if !signed {
+        return Ok(Vec::new());
+    }
+    let file_profile = profile_of(code);
+    Ok(scan_keys()?
+        .public
+        .into_iter()
+        .filter(|p| Some(p.profile()) == file_profile && p.can_sign())
+        .map(|p| p.path)
+        .collect())
+}
+
+/// A signature failure while the signer keys came from .\keys gets a remedy that says so.
+fn signer_error(auto: bool) -> impl Fn(Error) -> CliError {
+    move |e| match e {
+        Error::Signature(_) if auto => CliError {
+            err: e,
+            cause: None,
+            remedy: Some(AUTO_SIGNER_REMEDY),
+        },
+        e => e.into(),
+    }
+}
+
+/// Creates .\keys for plain `keygen` when the keys go there.
+fn make_keys_dir(key_path: &Path) -> Res {
+    if key_path.parent() == Some(Path::new(KEYS_DIR)) {
+        match fs::create_dir(KEYS_DIR) {
+            Ok(()) => {}
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
+            Err(e) => return Err(Error::Io(format!("creating {KEYS_DIR}"), e).into()),
+        }
+    }
+    Ok(())
 }
 
 /// The base name of new key files when -o is not given: keys that can sign are
@@ -546,12 +1007,12 @@ fn read_passphrase(
         return Ok(Zeroizing::new(t.to_string()));
     }
     let a = Zeroizing::new(
-        rpassword::prompt_password(prompt)
+        rpassword::prompt_password(paint(color_err(), CYAN, prompt))
             .map_err(|e| Error::Io("reading passphrase from the console".into(), e))?,
     );
     if confirm {
         let b = Zeroizing::new(
-            rpassword::prompt_password("Repeat passphrase: ")
+            rpassword::prompt_password(paint(color_err(), CYAN, "Repeat passphrase: "))
                 .map_err(|e| Error::Io("reading passphrase from the console".into(), e))?,
         );
         if *a != *b {
@@ -607,33 +1068,45 @@ fn show_generated(profile: Profile) -> Result<Zeroizing<String>, CliError> {
     }
     let p = wordlist::generate(profile, wordlist::min_words(profile))?;
     let mut out = std::io::stdout().lock();
-    let _ = write!(out, "{}", Zeroizing::new(passphrase_block(&p)).as_str());
+    let _ = write!(
+        out,
+        "{}",
+        Zeroizing::new(passphrase_block(&p, color_out())).as_str()
+    );
     let _ = out.flush();
     Ok(p)
 }
 
 /// The generated passphrase as shown on the console: set apart by blank lines,
-/// the words indented on lines of at most 5 (balanced: 10 words as 5 + 5,
-/// 8 as 4 + 4), with single spaces as in the passphrase itself.
-fn passphrase_block(p: &str) -> String {
-    let words: Vec<&str> = p.split(' ').collect();
-    let lines = words.len().div_ceil(5).max(1);
-    let per_line = words.len().div_ceil(lines).max(1);
+/// on one line from the left edge (single spaces, as typed), so a copied line
+/// carries no extra spaces.
+/// On a console the heading is bold white and the passphrase bold green; the
+/// colour codes sit outside the words, so a copied line is still only the words.
+fn passphrase_block(p: &str, color: bool) -> String {
     // Sized up front so the string never reallocates (no stray copies to wipe).
-    let mut s = String::with_capacity(p.len() + 256);
-    s.push_str("\n  Your passphrase (shown once, stored nowhere):\n\n");
-    // Built word by word, so the only copy is `s`, which the caller wipes.
-    for chunk in words.chunks(per_line) {
-        s.push_str("     ");
-        for w in chunk {
-            s.push(' ');
-            s.push_str(w);
-        }
-        s.push('\n');
+    let mut s = String::with_capacity(p.len() + 160);
+    s.push('\n');
+    s.push_str(&paint(
+        color,
+        HEADING,
+        "Your passphrase (shown once, stored nowhere):",
+    ));
+    s.push_str("\n\n");
+    if color {
+        s.push_str("\x1b[");
+        s.push_str(PASSPHRASE);
+        s.push('m');
     }
-    s.push_str("\n  Write it down now; type the words with single spaces.\n\n");
+    s.push_str(p);
+    if color {
+        s.push_str("\x1b[0m");
+    }
+    s.push_str("\n\nWrite it down now. Type the words with single spaces.\n\n");
     s
 }
+
+/// Column where `done` starts on a finished progress line, so they line up.
+const DONE_COL: usize = 41;
 
 /// Set when a progress line was shown; the first result line after it is
 /// preceded by a blank line on the console (see `Ui::line`).
@@ -650,7 +1123,9 @@ fn step<T, E>(label: &str, f: impl FnOnce() -> Result<T, E>) -> Result<T, E> {
     let start = std::time::Instant::now();
     eprint!("{label}");
     STEP_SHOWN.store(true, std::sync::atomic::Ordering::Relaxed);
-    let max_dots = WIDTH.saturating_sub(label.chars().count() + 1 + " done (99 s)".len());
+    // Dots fill up to DONE_COL; the finished line is rewritten so `done` lines up.
+    let fill = DONE_COL.saturating_sub(label.chars().count() + 2).max(3);
+    let max_dots = fill;
     let (tx, rx) = std::sync::mpsc::channel::<()>();
     let r = std::thread::scope(|s| {
         s.spawn(move || {
@@ -660,7 +1135,8 @@ fn step<T, E>(label: &str, f: impl FnOnce() -> Result<T, E>) -> Result<T, E> {
             {
                 if dots < max_dots {
                     // The first dot brings the space after the label.
-                    eprint!("{}", if dots == 0 { " ." } else { "." });
+                    let dot = paint(color_err(), GREY, ".");
+                    eprint!("{}{dot}", if dots == 0 { " " } else { "" });
                     dots += 1;
                 }
             }
@@ -670,11 +1146,17 @@ fn step<T, E>(label: &str, f: impl FnOnce() -> Result<T, E>) -> Result<T, E> {
         r
     });
     let secs = start.elapsed().as_secs();
-    match (&r, secs) {
-        (Ok(_), 0) => eprintln!(" done"),
-        (Ok(_), n) => eprintln!(" done ({n} s)"),
-        (Err(_), _) => eprintln!(" stopped"),
-    }
+    let tail = match (&r, secs) {
+        (Ok(_), 0) => "done".to_string(),
+        (Ok(_), n) => format!("done ({n} s)"),
+        (Err(_), _) => "stopped".to_string(),
+    };
+    let tail_code = if r.is_ok() { GREEN } else { RED };
+    eprintln!(
+        "\r{label} {} {}",
+        paint(color_err(), GREY, &".".repeat(fill)),
+        paint(color_err(), tail_code, &tail)
+    );
     r
 }
 
@@ -781,6 +1263,7 @@ fn keygen(
         }
     }
     let pass = new_standard_passphrase(pf, generate)?;
+    make_keys_dir(&key_path)?;
     let sb = step("Generating keys", || {
         SecretBundle::generate(Profile::Standard, sign)
     })?;
@@ -797,14 +1280,17 @@ fn keygen(
     f.write_all(&sb.public.to_bytes())
         .map_err(|e| Error::Io(format!("writing {}", pub_path.display()), e))?;
     let fp = sb.public.fingerprint();
-    ui.line("public", pub_path.display());
-    ui.line(
+    let pp = pub_path.display().to_string();
+    ui.line_marked("public", &pp, &[(&pp, BLUE)]);
+    let kp = key_path.display().to_string();
+    ui.line_marked(
         "secret",
         format!(
             "{} (PBKDF2-HMAC-SHA-384, {} iterations)",
             key_path.display(),
             group(iterations as u64)
         ),
+        &[(&kp, BLUE)],
     );
     ui.line(
         "profile",
@@ -836,6 +1322,7 @@ fn keygen_max(
         }
     }
     let (pass, kf) = new_max_factors(pf, keyfile, yubikey, generate, "keygen --profile max")?;
+    make_keys_dir(&key_path)?;
     let sk = step("Generating keys", || MaxSecret::generate(sign))?;
     let params = PasswordParams::FLOOR;
     step("Locking the key (Argon2id, 2 GiB)", || {
@@ -849,8 +1336,10 @@ fn keygen_max(
     f.write_all(&sk.public.to_bytes())
         .map_err(|e| Error::Io(format!("writing {}", pub_path.display()), e))?;
     let fp = sk.public.fingerprint();
-    ui.line("public", pub_path.display());
-    ui.line(
+    let pp = pub_path.display().to_string();
+    ui.line_marked("public", &pp, &[(&pp, BLUE)]);
+    let kp = key_path.display().to_string();
+    ui.line_marked(
         "secret",
         format!(
             "{} (Argon2id {} MiB, {} passes, {} lanes -> PBKDF2-HMAC-SHA-512 {}{})",
@@ -861,6 +1350,7 @@ fn keygen_max(
             group(params.pbkdf2_iterations as u64),
             if kf.is_some() { " -> key file" } else { "" }
         ),
+        &[(&kp, BLUE)],
     );
     ui.line("profile", if sign { "max, signing" } else { "max" });
     ui.line("fingerprint", fingerprint_hex(&fp));
@@ -883,6 +1373,7 @@ fn passphrase(profile: Option<ProfileArg>, words: Option<usize>) -> Res {
     let n = words.unwrap_or(wordlist::min_words(p));
     let pass = wordlist::generate(p, n).map_err(|e| CliError {
         err: e,
+        cause: None,
         remedy: Some("use --words with at least 8 (standard) or 10 (max) and at most 64"),
     })?;
     println!("{}", pass.as_str());
@@ -964,9 +1455,12 @@ fn encrypt(
                 ));
             }
             let pass = read_passphrase(spf, &format!("Passphrase for {}: ", k.display()), false)?;
-            Some(step("Unlocking the key (PBKDF2)", || {
-                payload::read_secret_key_file(k, pass.as_bytes())
-            })?)
+            Some(
+                step("Unlocking the key (PBKDF2)", || {
+                    payload::read_secret_key_file(k, pass.as_bytes())
+                })
+                .map_err(wrong_passphrase(k, false, false))?,
+            )
         }
         None => None,
     };
@@ -1013,12 +1507,13 @@ fn encrypt(
         ));
     }
     ui.line("recipients", who.join(", "));
-    ui.line(
+    ui.line_marked(
         "signed",
         match &signer {
             Some(s) => format!("yes, {}", fingerprint_short(&s.public.fingerprint())),
             None => "no".into(),
         },
+        &[("yes", GREEN)],
     );
     Ok(())
 }
@@ -1065,9 +1560,12 @@ fn encrypt_max(
                 false,
                 &format!("Passphrase for {}: ", k.display()),
             )?;
-            Some(step("Unlocking the key (Argon2id, 2 GiB)", || {
-                max::read_secret_key_file(k, factors(&pass, &kf))
-            })?)
+            Some(
+                step("Unlocking the key (Argon2id, 2 GiB)", || {
+                    max::read_secret_key_file(k, factors(&pass, &kf))
+                })
+                .map_err(wrong_passphrase(k, true, kf.is_some()))?,
+            )
         }
         None => None,
     };
@@ -1119,12 +1617,13 @@ fn encrypt_max(
         ));
     }
     ui.line("recipients", who.join(", "));
-    ui.line(
+    ui.line_marked(
         "signed",
         match &signer {
             Some(s) => format!("yes, {}", fingerprint_short(&s.public.fingerprint())),
             None => "no".into(),
         },
+        &[("yes", GREEN)],
     );
     Ok(())
 }
@@ -1136,7 +1635,8 @@ fn decrypt(
     password: bool,
     input: &Path,
     output: Option<&Path>,
-    signer: Option<&Path>,
+    signers: &[PathBuf],
+    auto: bool,
     pf: Option<&Path>,
     keyfile: Option<&Path>,
     yubikey: bool,
@@ -1149,7 +1649,7 @@ fn decrypt(
     };
     if file_profile == Profile::Max.code() {
         return decrypt_max(
-            ui, identity, password, input, &dest, signer, pf, keyfile, yubikey,
+            ui, identity, password, input, &dest, signers, auto, pf, keyfile, yubikey,
         );
     }
     if keyfile.is_some() {
@@ -1163,35 +1663,41 @@ fn decrypt(
             return Err(mixing("the -i key is a Max key and the file is Standard"));
         }
     }
-    let signer = match signer.map(AnyPublic::read).transpose()? {
-        Some(AnyPublic::Max(_)) => {
-            return Err(mixing(
-                "the --signer key is a Max key and the file is Standard",
-            ));
+    let mut sigs: Vec<PublicBundle> = Vec::new();
+    for p in signers {
+        match AnyPublic::read(p)? {
+            AnyPublic::Max(_) => {
+                return Err(mixing(
+                    "the --signer key is a Max key and the file is Standard",
+                ));
+            }
+            AnyPublic::Standard(s) => sigs.push(s),
         }
-        Some(AnyPublic::Standard(s)) => Some(s),
-        None => None,
-    };
+    }
+    let signer_refs: Vec<&PublicBundle> = sigs.iter().collect();
     let (path, d) = match (identity, password) {
         (Some(k), false) => {
             let pass = read_passphrase(pf, &format!("Passphrase for {}: ", k.display()), false)?;
             let sb = step("Unlocking the key (PBKDF2)", || {
                 payload::read_secret_key_file(k, pass.as_bytes())
-            })?;
+            })
+            .map_err(wrong_passphrase(k, false, false))?;
             step("Decrypting", || {
-                payload::decrypt_file(input, &dest, &Identity::Secret(&sb), signer.as_ref())
-            })?
+                payload::decrypt_file_signers(input, &dest, &Identity::Secret(&sb), &signer_refs)
+            })
+            .map_err(signer_error(auto))?
         }
         (None, true) => {
             let pass = read_passphrase(pf, "Passphrase: ", false)?;
             step("Decrypting", || {
-                payload::decrypt_file(
+                payload::decrypt_file_signers(
                     input,
                     &dest,
                     &Identity::Passphrase(pass.as_bytes()),
-                    signer.as_ref(),
+                    &signer_refs,
                 )
-            })?
+            })
+            .map_err(signer_error(auto))?
         }
         _ => {
             return Err(
@@ -1205,13 +1711,18 @@ fn decrypt(
     );
     ui.line("size", format!("{} bytes", group(d.meta.size)));
     if let Some(fp) = d.signer_fingerprint {
-        ui.line(
+        ui.line_marked(
             "signature",
             format!(
                 "verified (ML-DSA-87 + ECDSA P-384), {}",
                 fingerprint_short(&fp)
             ),
+            &[("verified", GREEN)],
         );
+        if let Some(i) = sigs.iter().position(|s| auto && s.fingerprint() == fp) {
+            let sp = signers[i].display().to_string();
+            ui.line_marked("signed by", &sp, &[(&sp, BLUE)]);
+        }
     }
     Ok(())
 }
@@ -1223,20 +1734,24 @@ fn decrypt_max(
     password: bool,
     input: &Path,
     dest: &Destination,
-    signer: Option<&Path>,
+    signers: &[PathBuf],
+    auto: bool,
     pf: Option<&Path>,
     keyfile: Option<&Path>,
     yubikey: bool,
 ) -> Res {
-    let signer = match signer.map(AnyPublic::read).transpose()? {
-        Some(AnyPublic::Standard(_)) => {
-            return Err(mixing(
-                "the --signer key is a Standard key and the file is Max",
-            ));
+    let mut sigs: Vec<MaxPublic> = Vec::new();
+    for p in signers {
+        match AnyPublic::read(p)? {
+            AnyPublic::Standard(_) => {
+                return Err(mixing(
+                    "the --signer key is a Standard key and the file is Max",
+                ));
+            }
+            AnyPublic::Max(m) => sigs.push(m),
         }
-        Some(AnyPublic::Max(m)) => Some(m),
-        None => None,
-    };
+    }
+    let signer_refs: Vec<&MaxPublic> = sigs.iter().collect();
     let (path, d) = match (identity, password) {
         (Some(k), false) => {
             if max::peek_profile(k)? != Profile::Max.code() {
@@ -1250,17 +1765,20 @@ fn decrypt_max(
             )?;
             let sk = step("Unlocking the key (Argon2id, 2 GiB)", || {
                 max::read_secret_key_file(k, factors(&pass, &kf))
-            })?;
+            })
+            .map_err(wrong_passphrase(k, true, kf.is_some()))?;
             step("Decrypting", || {
-                max::decrypt_file(input, dest, &MaxIdentity::Secret(&sk), signer.as_ref())
-            })?
+                max::decrypt_file_signers(input, dest, &MaxIdentity::Secret(&sk), &signer_refs)
+            })
+            .map_err(signer_error(auto))?
         }
         (None, true) => {
             let (pass, kf) = entered_max_factors(pf, keyfile, yubikey, "Passphrase: ")?;
             let id = MaxIdentity::Password(factors(&pass, &kf));
             step("Decrypting", || {
-                max::decrypt_file(input, dest, &id, signer.as_ref())
-            })?
+                max::decrypt_file_signers(input, dest, &id, &signer_refs)
+            })
+            .map_err(signer_error(auto))?
         }
         _ => {
             return Err(
@@ -1274,13 +1792,18 @@ fn decrypt_max(
     );
     ui.line("size", format!("{} bytes", group(d.meta.size)));
     if let Some(fp) = d.signer_fingerprint {
-        ui.line(
+        ui.line_marked(
             "signature",
             format!(
                 "verified (ML-DSA-87 + SLH-DSA-SHAKE-256s + ECDSA P-521), {}",
                 fingerprint_short(&fp)
             ),
+            &[("verified", GREEN)],
         );
+        if let Some(i) = sigs.iter().position(|s| auto && s.fingerprint() == fp) {
+            let sp = signers[i].display().to_string();
+            ui.line_marked("signed by", &sp, &[(&sp, BLUE)]);
+        }
     }
     Ok(())
 }
@@ -1513,27 +2036,51 @@ mod tests {
     }
 
     #[test]
-    fn passphrase_is_set_apart_on_balanced_lines() {
+    fn passphrase_is_one_line_set_apart() {
         let max =
             "declared mumps defrost matador monogamy implosive plasma evacuee single enviable";
-        let b = passphrase_block(max);
-        assert!(b.starts_with("\n  Your passphrase (shown once, stored nowhere):\n\n"));
-        assert!(b.contains("\n      declared mumps defrost matador monogamy\n"));
-        assert!(b.contains("\n      implosive plasma evacuee single enviable\n"));
-        assert!(b.ends_with("\n\n  Write it down now; type the words with single spaces.\n\n"));
-        // 8 words (Standard) as 4 + 4; every line fits 60 columns.
-        let std8 = "aaaa bbbb cccc dddd eeee ffff gggg hhhh";
-        let b = passphrase_block(std8);
-        assert!(b.contains("\n      aaaa bbbb cccc dddd\n      eeee ffff gggg hhhh\n"));
-        assert!(b.lines().all(|l| l.chars().count() <= WIDTH));
-        // The words, joined by single spaces, are exactly the passphrase.
-        let block = passphrase_block(max);
-        let shown: Vec<&str> = block
-            .lines()
-            .filter(|l| l.starts_with("      "))
-            .flat_map(str::split_whitespace)
-            .collect();
-        assert_eq!(shown.join(" "), max);
+        let b = passphrase_block(max, false);
+        assert_eq!(
+            b,
+            format!(
+                "\nYour passphrase (shown once, stored nowhere):\n\n{max}\n\nWrite it down now. Type the words with single spaces.\n\n"
+            )
+        );
+        // The passphrase line is exactly the passphrase: no indent, no extra spaces.
+        assert!(b.lines().any(|l| l == max));
+        // In colour the codes sit outside the words: green, bold, then reset.
+        let c = passphrase_block(max, true);
+        assert!(c.contains(&format!("\n\x1b[1;92m{max}\x1b[0m\n")));
+        assert!(c.contains("\x1b[1;97mYour passphrase (shown once, stored nowhere):\x1b[0m"));
+    }
+
+    #[test]
+    fn colour_marks_and_blocks_keep_the_text() {
+        let strip = |s: &str| {
+            let mut out = String::new();
+            let mut esc = false;
+            for ch in s.chars() {
+                match (esc, ch) {
+                    (false, '\x1b') => esc = true,
+                    (true, 'm') => esc = false,
+                    (true, _) => {}
+                    (false, c) => out.push(c),
+                }
+            }
+            out
+        };
+        let block = wrap(
+            "  cause   ",
+            "wrong passphrase for keys\\pqmax-with-sig.key and some more words to wrap",
+            10,
+        );
+        let tinted = tint_block(true, &block, 10, YELLOW);
+        assert_ne!(tinted, block);
+        assert_eq!(strip(&tinted), block);
+        assert!(tinted.starts_with("\x1b[90m  cause   \x1b[0m\x1b[93mwrong"));
+        assert_eq!(tint_block(false, &block, 10, YELLOW), block);
+        assert_eq!(paint(false, GREEN, "done"), "done");
+        assert_eq!(paint(true, GREEN, "done"), "\x1b[92mdone\x1b[0m");
     }
 
     #[test]
